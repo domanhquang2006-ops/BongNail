@@ -1,0 +1,60 @@
+/**
+ * BONG BEAUTY SALON — BADGE COMPONENT
+ * Phạm vi: Tái sử dụng (Reusable Component)
+ * Mục đích: Hiển thị trạng thái lịch hẹn, danh mục và thẻ thành viên.
+ */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  line-height: 1.2;
+}
+
+/* Appointment Status Badges */
+.badge-pending {
+  background-color: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
+  border-color: var(--color-status-pending-border);
+}
+
+.badge-confirmed {
+  background-color: var(--color-status-confirmed-bg);
+  color: var(--color-status-confirmed-text);
+  border-color: var(--color-status-confirmed-border);
+}
+
+.badge-checked_in {
+  background-color: var(--color-status-checkedin-bg);
+  color: var(--color-status-checkedin-text);
+  border-color: var(--color-status-checkedin-border);
+}
+
+.badge-in_progress {
+  background-color: var(--color-status-inprogress-bg);
+  color: var(--color-status-inprogress-text);
+  border-color: var(--color-status-inprogress-border);
+}
+
+.badge-completed {
+  background-color: var(--color-status-completed-bg);
+  color: var(--color-status-completed-text);
+  border-color: var(--color-status-completed-border);
+}
+
+.badge-cancelled {
+  background-color: var(--color-status-cancelled-bg);
+  color: var(--color-status-cancelled-text);
+  border-color: var(--color-status-cancelled-border);
+}
+
+.badge-no_show {
+  background-color: var(--color-status-noshow-bg);
+  color: var(--color-status-noshow-text);
+  border-color: var(--color-status-noshow-border);
+}

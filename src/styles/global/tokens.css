@@ -1,0 +1,135 @@
+/**
+ * BONG BEAUTY SALON — DESIGN TOKENS
+ * Phạm vi: Toàn cục (Global Tokens)
+ * Mục đích: Định nghĩa bảng màu, kiểu chữ, khoảng cách, bo góc và bóng đổ dùng chung cho toàn bộ dự án.
+ */
+
+:root {
+  /* --- PALETTE MÀU CHỦ ĐẠO (PREMIUM SALON PALETTE) --- */
+  --color-ivory: #FAF9F6;
+  --color-ivory-light: #FFFFFF;
+  --color-ivory-dark: #F3EFEA;
+
+  --color-rose-soft: #E8D5D5;
+  --color-rose-light: #F7EFEF;
+  --color-rose-deep: #D4A5A5;
+
+  --color-charcoal: #2C302E;
+  --color-charcoal-light: #3D4240;
+  --color-charcoal-dark: #1F2220;
+
+  --color-gold: #C5A880;
+  --color-gold-light: #DFCAAE;
+  --color-gold-dark: #9F7E53;
+
+  /* --- MÀU TRUNG TÍNH (NEUTRALS) --- */
+  --color-gray-50: #F9FAFB;
+  --color-gray-100: #F3F4F6;
+  --color-gray-200: #E5E7EB;
+  --color-gray-300: #D1D5DB;
+  --color-gray-400: #9CA3AF;
+  --color-gray-500: #6B7280;
+  --color-gray-600: #4B5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1F2937;
+  --color-gray-900: #111827;
+
+  /* --- MÀU TRẠNG THÁI NGHIỆP VỤ SALON (APPOINTMENT & SYSTEM STATUSES) --- */
+  --color-status-pending-bg: #FEF3C7;
+  --color-status-pending-text: #92400E;
+  --color-status-pending-border: #FCD34D;
+
+  --color-status-confirmed-bg: #DBEAFE;
+  --color-status-confirmed-text: #1E40AF;
+  --color-status-confirmed-border: #93C5FD;
+
+  --color-status-checkedin-bg: #EDE9FE;
+  --color-status-checkedin-text: #5B21B6;
+  --color-status-checkedin-border: #C4B5FD;
+
+  --color-status-inprogress-bg: #CCFBF1;
+  --color-status-inprogress-text: #115E59;
+  --color-status-inprogress-border: #5EEAD4;
+
+  --color-status-completed-bg: #D1FAE5;
+  --color-status-completed-text: #065F46;
+  --color-status-completed-border: #6EE7B7;
+
+  --color-status-cancelled-bg: #F3F4F6;
+  --color-status-cancelled-text: #4B5563;
+  --color-status-cancelled-border: #D1D5DB;
+
+  --color-status-noshow-bg: #FEE2E2;
+  --color-status-noshow-text: #991B1B;
+  --color-status-noshow-border: #FCA5A5;
+
+  /* --- CÁC MÀU HỆ THỐNG (SYSTEM FEEDBACK) --- */
+  --color-success: #10B981;
+  --color-error: #EF4444;
+  --color-warning: #F59E0B;
+  --color-info: #3B82F6;
+
+  /* --- TYPOGRAPHY TOKENS --- */
+  --font-family-primary: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-display: "Playfair Display", Georgia, "Times New Roman", serif;
+
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-4xl: 2.25rem;   /* 36px */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+
+  /* --- SPACING TOKENS --- */
+  --space-0-5: 0.125rem; /* 2px */
+  --space-1: 0.25rem;    /* 4px */
+  --space-2: 0.5rem;     /* 8px */
+  --space-3: 0.75rem;    /* 12px */
+  --space-4: 1rem;       /* 16px */
+  --space-5: 1.25rem;    /* 20px */
+  --space-6: 1.5rem;     /* 24px */
+  --space-8: 2rem;       /* 32px */
+  --space-10: 2.5rem;    /* 40px */
+  --space-12: 3rem;      /* 48px */
+  --space-16: 4rem;      /* 64px */
+
+  /* --- BORDER RADIUS TOKENS --- */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* --- BOX SHADOW TOKENS --- */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+
+  /* --- TRANSITION TOKENS --- */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* --- Z-INDEX LAYERS --- */
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-fixed: 1030;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-toast: 1060;
+}

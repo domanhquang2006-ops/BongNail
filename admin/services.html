@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Dịch vụ — BongBeauty Admin</title>
+
+  <!-- CSS Design System -->
+  <link rel="stylesheet" href="/src/styles/global/tokens.css">
+  <link rel="stylesheet" href="/src/styles/global/reset.css">
+  <link rel="stylesheet" href="/src/styles/global/base.css">
+  <link rel="stylesheet" href="/src/styles/components/button.css">
+  <link rel="stylesheet" href="/src/styles/components/badge.css">
+  <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <link rel="stylesheet" href="/src/styles/pages/dashboard.css">
+</head>
+<body>
+
+  <div class="admin-layout">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        ✨ BongBeauty
+      </div>
+      
+      <nav class="admin-nav">
+        <a href="./" class="admin-nav-item">
+          <span>📊</span>
+          <span data-i18n="nav.dashboard">Tổng quan</span>
+        </a>
+        <a href="appointments.html" class="admin-nav-item">
+          <span>📅</span>
+          <span data-i18n="nav.appointments">Lịch hẹn</span>
+        </a>
+        <a href="categories.html" class="admin-nav-item">
+          <span>🏷️</span>
+          <span>Danh mục</span>
+        </a>
+        <a href="services.html" class="admin-nav-item is-active">
+          <span>💆‍♀️</span>
+          <span data-i18n="nav.services">Dịch vụ</span>
+        </a>
+        <a href="staff.html" class="admin-nav-item">
+          <span>👩‍💼</span>
+          <span data-i18n="nav.staff">Nhân viên</span>
+        </a>
+        <a href="customers.html" class="admin-nav-item">
+          <span>👥</span>
+          <span data-i18n="nav.customers">Khách hàng</span>
+        </a>
+      </nav>
+
+      <div style="border-top: 1px solid var(--color-charcoal-light); padding-top: var(--space-4); margin-top: auto;">
+        <a href="../index.html" class="btn btn-sm btn-outline" style="width: 100%; color: var(--color-gray-300); border-color: var(--color-charcoal-light);" data-i18n="common.backToHome">
+          &larr; Về trang chủ
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="admin-main">
+      
+      <!-- Topbar -->
+      <header class="admin-topbar">
+        <h1 style="font-size: var(--font-size-xl);" data-i18n="services.managementTitle">Quản lý Dịch vụ Salon</h1>
+        
+        <div class="d-flex align-center" style="gap: var(--space-3);">
+          <button class="btn btn-sm btn-outline" data-action="reset-demo" data-i18n="common.resetDemo">
+            Đặt lại dữ liệu mẫu
+          </button>
+          
+          <div class="d-flex align-center" style="gap: var(--space-1); border-left: 1px solid var(--color-gray-200); padding-left: var(--space-3);">
+            <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
+            <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
+          </div>
+
+          <div style="width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--color-gold); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: var(--font-size-xs);">
+            AD
+          </div>
+        </div>
+      </header>
+
+      <!-- Admin Content View -->
+      <div class="admin-content">
+        
+        <!-- Toolbar: Search, Filters, and Add Button -->
+        <div class="admin-toolbar">
+          <div class="toolbar-group">
+            <div class="search-input-wrap">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="service-search-input" placeholder="Tìm kiếm dịch vụ theo tên hoặc mô tả...">
+            </div>
+
+            <select id="service-category-filter" class="filter-select">
+              <option value="all">Tất cả danh mục</option>
+            </select>
+
+            <select id="service-status-filter" class="filter-select">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="active">Đang hoạt động</option>
+              <option value="inactive">Ngưng hoạt động</option>
+            </select>
+
+            <select id="service-sort-select" class="filter-select">
+              <option value="name_asc">Tên (A &rarr; Z)</option>
+              <option value="price_asc">Giá (Thấp &rarr; Cao)</option>
+              <option value="price_desc">Giá (Cao &rarr; Thấp)</option>
+              <option value="duration_asc">Thời lượng (Ngắn &rarr; Dài)</option>
+            </select>
+          </div>
+
+          <div>
+            <button id="btn-add-service" class="btn btn-primary">
+              <span>➕</span>
+              <span>Thêm Dịch vụ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Services Data Table Card -->
+        <div class="admin-card">
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th style="width: 70px;">Hình ảnh</th>
+                  <th>Tên & Mô tả Dịch vụ</th>
+                  <th style="width: 140px;">Danh mục</th>
+                  <th style="width: 130px;">Giá tiền</th>
+                  <th style="width: 110px;">Thời lượng</th>
+                  <th style="width: 140px;">Trạng thái</th>
+                  <th style="width: 180px; text-align: center;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="services-table-body">
+                <!-- Data rows rendered dynamically by services.page.js -->
+              </tbody>
+            </table>
+          </div>
+          
+          <div style="padding: var(--space-4) var(--space-6); background: #FFFFFF; border-top: 1px solid var(--color-gray-200); display: flex; justify-content: space-between; align-items: center; font-size: var(--font-size-xs); color: var(--color-gray-500);">
+            <div id="services-count-text">Hiển thị 0 dịch vụ</div>
+            <div>Hệ thống Quản lý Salon BongBeauty &copy; 2026</div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Modal Tạo / Sửa Dịch vụ -->
+  <div class="modal-overlay d-none" id="modal-service" role="dialog" aria-modal="true" aria-labelledby="modal-service-title">
+    <div class="modal-container" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-service-title">Thêm Dịch vụ Mới</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-service-modal" aria-label="Đóng">&times;</button>
+      </div>
+
+      <form id="service-form" novalidate>
+        <input type="hidden" id="service-id-input" value="">
+
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label required" for="service-name-input">Tên Dịch vụ</label>
+            <input type="text" id="service-name-input" class="form-control" placeholder="Nhập tên dịch vụ (ví dụ: Massage Cổ Vai Gáy)" required>
+            <div class="form-error-msg d-none" id="error-service-name">Tên dịch vụ bắt buộc và phải có ít nhất 3 ký tự.</div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
+            <div class="form-group">
+              <label class="form-label required" for="service-category-input">Danh mục</label>
+              <select id="service-category-input" class="form-control" required>
+                <!-- Populated dynamically by services.page.js -->
+              </select>
+              <div class="form-error-msg d-none" id="error-service-category">Vui lòng chọn danh mục hợp lệ.</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required" for="service-status-input">Trạng thái Hoạt động</label>
+              <select id="service-status-input" class="form-control" required>
+                <option value="active">Đang hoạt động (Hiển thị đặt lịch)</option>
+                <option value="inactive">Ngưng hoạt động (Tạm ẩn)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
+            <div class="form-group">
+              <label class="form-label required" for="service-price-input">Giá Tiền (VND)</label>
+              <input type="number" id="service-price-input" class="form-control" placeholder="250000" min="1000" step="1000" required>
+              <div class="form-error-msg d-none" id="error-service-price">Giá tiền phải là số dương lớn hơn 0.</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required" for="service-duration-input">Thời Lượng (Phút)</label>
+              <input type="number" id="service-duration-input" class="form-control" placeholder="60" min="5" max="360" step="5" required>
+              <div class="form-error-msg d-none" id="error-service-duration">Thời lượng phải từ 5 đến 360 phút.</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="service-desc-input">Mô Tả Chi Tiết</label>
+            <textarea id="service-desc-input" class="form-control" rows="3" placeholder="Mô tả các bước thực hiện, công dụng hoặc ghi chú dịch vụ..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="service-image-input">Đường Dẫn Ảnh (Tùy chọn)</label>
+            <input type="text" id="service-image-input" class="form-control" placeholder="assets/images/services/goi-dau.jpg">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-service-modal">Hủy bỏ</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-service">Lưu Dịch vụ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Xác nhận Xóa / Xóa mềm -->
+  <div class="modal-overlay d-none" id="modal-delete" role="dialog" aria-modal="true" aria-labelledby="modal-delete-title">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-delete-title" style="color: var(--color-error);">Xác nhận Xóa Dịch vụ</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-delete-modal" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-modal-msg" style="line-height: var(--line-height-relaxed); color: var(--color-charcoal);">
+          Mày có chắc chắn muốn xóa dịch vụ này không?
+        </p>
+        <div id="delete-modal-warning" class="d-none" style="margin-top: var(--space-3); padding: var(--space-3); background-color: #FFFBEB; border-left: 4px solid var(--color-warning); font-size: var(--font-size-xs); color: #92400E;">
+          ⚠️ <strong>Bảo toàn dữ liệu:</strong> Dịch vụ này đã có lịch hẹn liên kết trong hệ thống. Để bảo toàn lịch sử đặt lịch của khách hàng, dịch vụ sẽ được chuyển sang trạng thái <em>Ngưng hoạt động (Xóa mềm)</em> thay vì xóa vĩnh viễn khỏi cơ sở dữ liệu.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-cancel-delete-modal">Hủy bỏ</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-delete">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controller Script -->
+  <script type="module" src="/src/pages/services.page.js"></script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Danh mục Dịch vụ — BongBeauty Admin</title>
+
+  <!-- Google Fonts: Playfair Display & Montserrat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+  <!-- Core CSS System -->
+  <link rel="stylesheet" href="/src/styles/global/tokens.css">
+  <link rel="stylesheet" href="/src/styles/global/reset.css">
+  <link rel="stylesheet" href="/src/styles/global/base.css">
+  <link rel="stylesheet" href="/src/styles/components/button.css">
+  <link rel="stylesheet" href="/src/styles/components/badge.css">
+  <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <link rel="stylesheet" href="/src/styles/pages/dashboard.css">
+
+  <style>
+    .cat-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: var(--space-4);
+      margin-bottom: var(--space-5);
+    }
+    .cat-stat-card {
+      background: #FFFFFF;
+      padding: var(--space-4);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-gray-200);
+      box-shadow: var(--shadow-sm);
+    }
+    .cat-stat-label {
+      font-size: var(--font-size-xs);
+      color: var(--color-gray-500);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: var(--space-1);
+    }
+    .cat-stat-value {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-charcoal-dark);
+      font-family: var(--font-serif);
+    }
+  </style>
+</head>
+<body class="admin-body">
+
+  <div class="admin-layout">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        <h2>BongBeauty</h2>
+        <span>Salon Admin Portal</span>
+      </div>
+
+      <nav class="admin-nav">
+        <a href="./" class="admin-nav-item">
+          <span>📊</span>
+          <span data-i18n="nav.dashboard">Bảng điều khiển</span>
+        </a>
+        <a href="appointments.html" class="admin-nav-item">
+          <span>📅</span>
+          <span data-i18n="nav.appointments">Lịch hẹn</span>
+        </a>
+        <a href="categories.html" class="admin-nav-item is-active">
+          <span>🏷️</span>
+          <span>Danh mục</span>
+        </a>
+        <a href="services.html" class="admin-nav-item">
+          <span>✨</span>
+          <span data-i18n="nav.services">Dịch vụ</span>
+        </a>
+        <a href="staff.html" class="admin-nav-item">
+          <span>👩‍💼</span>
+          <span data-i18n="nav.staff">Nhân viên</span>
+        </a>
+        <a href="customers.html" class="admin-nav-item">
+          <span>👥</span>
+          <span data-i18n="nav.customers">Khách hàng</span>
+        </a>
+      </nav>
+
+      <div style="border-top: 1px solid var(--color-charcoal-light); padding-top: var(--space-4); margin-top: auto;">
+        <a href="../index.html" class="btn btn-sm btn-outline" style="width: 100%; color: var(--color-gray-300); border-color: var(--color-charcoal-light);" data-i18n="common.backToHome">
+          &larr; Về trang chủ
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="admin-main">
+      
+      <!-- Topbar -->
+      <header class="admin-topbar">
+        <h1 style="font-size: var(--font-size-xl);">Quản lý Danh mục Dịch vụ Salon</h1>
+        
+        <div class="d-flex align-center" style="gap: var(--space-3);">
+          <button class="btn btn-sm btn-outline" data-action="reset-demo" data-i18n="common.resetDemo">
+            Đặt lại dữ liệu mẫu
+          </button>
+          
+          <div class="d-flex align-center" style="gap: var(--space-1); border-left: 1px solid var(--color-gray-200); padding-left: var(--space-3);">
+            <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
+            <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
+          </div>
+
+          <div style="width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--color-gold); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: var(--font-size-xs);">
+            AD
+          </div>
+        </div>
+      </header>
+
+      <!-- Admin Content View -->
+      <div class="admin-content">
+
+        <!-- Disclaimer Alert -->
+        <div style="padding: var(--space-3) var(--space-4); background-color: #EFF6FF; border-left: 4px solid var(--color-info); border-radius: var(--radius-md); font-size: var(--font-size-xs); color: #1E40AF; margin-bottom: var(--space-4);">
+          ℹ️ <strong>Cấu hình Danh mục Động (Customizable Salon Categories):</strong> Chủ tiệm toàn quyền thêm, sửa, đổi tên, sắp xếp thứ tự và ẩn/hiện danh mục cho phù hợp với loại hình salon (Nail, Spa, Hair, Barber). Toàn bộ danh mục hiển thị trên trang Đặt lịch của khách hàng đều được nạp động từ đây.
+        </div>
+        
+        <!-- Summary Statistics Cards -->
+        <div class="cat-stat-grid">
+          <div class="cat-stat-card">
+            <div class="cat-stat-label">Tổng Danh Mục</div>
+            <div class="cat-stat-value" id="stat-total-categories">0</div>
+          </div>
+
+          <div class="cat-stat-card">
+            <div class="cat-stat-label">Đang Hoạt Động</div>
+            <div class="cat-stat-value" id="stat-active-categories" style="color: var(--color-success);">0</div>
+          </div>
+
+          <div class="cat-stat-card">
+            <div class="cat-stat-label">Tổng Dịch Vụ Phân Bổ</div>
+            <div class="cat-stat-value" id="stat-total-services" style="color: var(--color-gold);">0</div>
+          </div>
+        </div>
+
+        <!-- Toolbar: Search, Filters & Add Button -->
+        <div class="admin-toolbar">
+          <div class="toolbar-group" style="flex: 1 1 100%; justify-content: space-between;">
+            <div style="display: flex; gap: var(--space-3); flex-wrap: wrap; flex-grow: 1;">
+              <div class="search-input-wrap" style="min-width: 280px;">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="category-search-input" placeholder="Tìm theo tên danh mục hoặc mã slug...">
+              </div>
+
+              <select id="category-status-filter" class="filter-select">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động</option>
+                <option value="inactive">Tạm ngưng</option>
+              </select>
+            </div>
+
+            <div>
+              <button id="btn-add-category" class="btn btn-primary">
+                <span>➕</span>
+                <span>Thêm Danh mục Mới</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Data Table Card -->
+        <div class="admin-card">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 70px; text-align: center;">Thứ Tự</th>
+                  <th>Tên Danh Mục & Mã Slug</th>
+                  <th>Mô Tả Danh Mục</th>
+                  <th style="width: 140px; text-align: center;">Số Dịch Vụ</th>
+                  <th style="width: 130px;">Trạng Thái</th>
+                  <th style="width: 180px; text-align: center;">Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="category-table-body">
+                <!-- Dynamic rows rendered by categories.page.js -->
+              </tbody>
+            </table>
+          </div>
+          
+          <div style="padding: var(--space-4) var(--space-6); background: #FFFFFF; border-top: 1px solid var(--color-gray-200); display: flex; justify-content: space-between; align-items: center; font-size: var(--font-size-xs); color: var(--color-gray-500);">
+            <div id="category-count-text">Hiển thị 0 danh mục</div>
+            <div>Hệ thống Quản lý Salon BongBeauty &copy; 2026</div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Modal Thêm / Chỉnh Sửa Danh Mục -->
+  <div class="modal-overlay d-none" id="modal-category" role="dialog" aria-modal="true" aria-labelledby="modal-category-title">
+    <div class="modal-container" style="max-width: 540px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-category-title">Thêm Danh Mục Dịch Vụ</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-category-modal" aria-label="Đóng">&times;</button>
+      </div>
+
+      <form id="category-form" novalidate>
+        <input type="hidden" id="category-id-input" value="">
+
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label required" for="category-name-input">Tên Danh Mục</label>
+            <input type="text" id="category-name-input" class="form-control" placeholder="Ví dụ: Đắp Bột & Nối Móng" required>
+            <div class="form-error-msg d-none" id="error-category-name">Tên danh mục bắt buộc (ít nhất 2 ký tự).</div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
+            <div class="form-group">
+              <label class="form-label required" for="category-slug-input">Mã Slug (Định danh)</label>
+              <input type="text" id="category-slug-input" class="form-control" placeholder="dap-bot-noi-mong" required>
+              <div class="form-error-msg d-none" id="error-category-slug">Mã slug bắt buộc (chỉ gồm chữ thường, số, dấu gạch nối).</div>
+              <div class="form-error-msg d-none" id="error-category-slug-duplicate">Mã slug này đã tồn tại trong salon!</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required" for="category-order-input">Thứ Tự Hiển Thị</label>
+              <input type="number" id="category-order-input" class="form-control" value="1" min="1" required>
+              <div class="form-error-msg d-none" id="error-category-order">Thứ tự phải là số nguyên dương.</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label required" for="category-status-input">Trạng Thái Hoạt Động</label>
+            <select id="category-status-input" class="form-control" required>
+              <option value="active">Đang hoạt động (Hiển thị cho khách đặt)</option>
+              <option value="inactive">Tạm ngưng (Ẩn khỏi đặt lịch)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="category-desc-input">Mô Tả Ngắn</label>
+            <textarea id="category-desc-input" class="form-control" rows="2" placeholder="Mô tả tóm tắt dịch vụ thuộc danh mục này..."></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-category-modal">Hủy bỏ</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-category">Lưu Danh Mục</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Xác Nhận Xóa Danh Mục -->
+  <div class="modal-overlay d-none" id="modal-delete-category" role="dialog" aria-modal="true" aria-labelledby="modal-delete-category-title">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-delete-category-title" style="color: var(--color-error);">Xác nhận Xóa Danh Mục</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-delete-category" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-category-msg" style="line-height: var(--line-height-relaxed); color: var(--color-charcoal);">
+          Mày có chắc chắn muốn xóa danh mục này không?
+        </p>
+        <div id="delete-category-services-alert" class="d-none" style="margin-top: var(--space-3); padding: var(--space-3); background-color: #FEF2F2; border-left: 4px solid var(--color-error); font-size: var(--font-size-xs); color: #991B1B;">
+          🚨 <strong>Chặn thao tác (Toàn vẹn dữ liệu):</strong> Danh mục này hiện đang có <strong id="delete-services-count">0</strong> dịch vụ trực thuộc! Mày phải chuyển toàn bộ các dịch vụ này sang danh mục khác trước khi thực hiện xóa.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-cancel-delete-category">Hủy bỏ</button>
+        <button type="submit" class="btn btn-danger" id="btn-confirm-delete-category">Xác nhận Xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Page Controller Script -->
+  <script type="module" src="/src/pages/categories.page.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BongBeauty — Beauty Salon Booking & Management System</title>
+  
+  <!-- CSS Design System: Global Tokens -> Reset -> Base -> Components -->
+  <link rel="stylesheet" href="/src/styles/global/tokens.css">
+  <link rel="stylesheet" href="/src/styles/global/reset.css">
+  <link rel="stylesheet" href="/src/styles/global/base.css">
+  <link rel="stylesheet" href="/src/styles/components/button.css">
+  <link rel="stylesheet" href="/src/styles/components/badge.css">
+  <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/components/modal.css">
+
+  <style>
+    .portal-hero {
+      padding: var(--space-12) 0;
+      text-align: center;
+      background: linear-gradient(180deg, var(--color-rose-light) 0%, var(--color-ivory) 100%);
+      border-bottom: 1px solid var(--color-gray-200);
+    }
+    .portal-title {
+      font-size: var(--font-size-4xl);
+      color: var(--color-charcoal-dark);
+      margin-bottom: var(--space-3);
+    }
+    .portal-subtitle {
+      font-size: var(--font-size-lg);
+      color: var(--color-gray-600);
+      max-width: 600px;
+      margin: 0 auto var(--space-6) auto;
+    }
+    .portal-apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: var(--space-8);
+      margin-top: var(--space-8);
+    }
+    .app-card {
+      background: #FFFFFF;
+      border-radius: var(--radius-2xl);
+      padding: var(--space-8);
+      border: 1px solid var(--color-gray-200);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all var(--transition-normal);
+    }
+    .app-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-xl);
+      border-color: var(--color-gold);
+    }
+    .app-card-title {
+      font-size: var(--font-size-2xl);
+      margin-bottom: var(--space-3);
+      color: var(--color-charcoal-dark);
+    }
+    .app-card-desc {
+      color: var(--color-gray-600);
+      margin-bottom: var(--space-6);
+      line-height: var(--line-height-relaxed);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header & Language Switcher -->
+  <header style="background: #FFFFFF; border-bottom: 1px solid var(--color-gray-200); padding: var(--space-3) 0;">
+    <div class="container d-flex justify-between align-center">
+      <div style="font-family: var(--font-family-display); font-size: var(--font-size-xl); font-weight: bold; color: var(--color-charcoal);">
+        ✨ BongBeauty
+      </div>
+      <div class="d-flex align-center" style="gap: var(--space-2);">
+        <span style="font-size: var(--font-size-xs); color: var(--color-gray-500);" data-i18n="common.language">Ngôn ngữ:</span>
+        <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
+        <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="portal-hero">
+    <div class="container">
+      <h1 class="portal-title" data-i18n="common.appName">BongBeauty</h1>
+      <p class="portal-subtitle" data-i18n="common.salonTagline">
+        Hệ thống Đặt lịch & Quản lý Salon Chuyên nghiệp
+      </p>
+      <div class="d-flex justify-center" style="gap: var(--space-4);">
+        <a href="booking.html" class="btn btn-accent btn-lg" data-i18n="common.viewBooking">Đặt lịch ngay</a>
+        <a href="admin/" class="btn btn-primary btn-lg" data-i18n="common.viewAdmin">Vào Quản trị</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Navigation Cards to Customer App & Admin App -->
+  <main class="container" style="padding-top: var(--space-8); padding-bottom: var(--space-12);">
+    <div class="portal-apps-grid">
+      
+      <!-- Customer Booking App Card -->
+      <article class="app-card">
+        <div>
+          <div style="margin-bottom: var(--space-4);">
+            <span class="badge badge-completed">Customer Facing</span>
+          </div>
+          <h2 class="app-card-title">Customer Booking App</h2>
+          <p class="app-card-desc">
+            Dành cho khách hàng salon trải nghiệm: xem dịch vụ (Nail, Hair Spa, Skincare), chọn nhiều dịch vụ, chọn chuyên viên yêu thích, tra cứu khung giờ trống và xác nhận lịch hẹn tức thì.
+          </p>
+        </div>
+        <div>
+          <a href="booking.html" class="btn btn-accent" style="width: 100%;">Truy cập Giao diện Đặt lịch &rarr;</a>
+        </div>
+      </article>
+
+      <!-- Admin Management App Card -->
+      <article class="app-card">
+        <div>
+          <div style="margin-bottom: var(--space-4);">
+            <span class="badge badge-confirmed">Admin Portal</span>
+          </div>
+          <h2 class="app-card-title">Admin Management App</h2>
+          <p class="app-card-desc">
+            Dành cho quản lý salon: Bảng điều khiển Dashboard chỉ số kinh doanh, quản lý toàn diện lịch hẹn (CRUD), quản lý danh mục dịch vụ, ca làm việc kỹ thuật viên và hồ sơ khách hàng.
+          </p>
+        </div>
+        <div>
+          <a href="admin/" class="btn btn-primary" style="width: 100%;">Truy cập Giao diện Quản trị &rarr;</a>
+        </div>
+      </article>
+
+    </div>
+  </main>
+
+  <footer style="background: var(--color-charcoal-dark); color: var(--color-gray-400); padding: var(--space-6) 0; text-align: center; font-size: var(--font-size-xs);">
+    <div class="container">
+      <p>BongBeauty Salon Booking & Management System &copy; 2026. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Bootstrap Script -->
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+{
+  "salon_settings_v1": {
+    "name": "BongBeauty Spa & Salon",
+    "hotline": "0988 123 456",
+    "address": "Số 88 Phố Vọng, Hai Bà Trưng, Hà Nội",
+    "openTime": "09:00",
+    "closeTime": "20:00",
+    "slotInterval": 30,
+    "bufferTime": 10
+  },
+  "salon_services_v1": [
+    {
+      "id": "srv_001",
+      "name": "Gội đầu dưỡng sinh thảo dược chuyên sâu",
+      "category": "hair_spa",
+      "description": "Massage bấm huyệt đầu, cổ, vai gáy, ngâm tóc thảo dược thiên nhiên và sấy tạo kiểu",
+      "price": 250000,
+      "duration": 60,
+      "image": "assets/images/services/goi-dau-duong-sinh.jpg",
+      "status": "active",
+      "createdAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-01T08:00:00.000Z"
+    },
+    {
+      "id": "srv_002",
+      "name": "Làm móng Gel Hàn Quốc cao cấp",
+      "category": "nail",
+      "description": "Cắt da, tạo form móng chuẩn Hàn, sơn gel 3 lớp dưỡng móng bền đẹp",
+      "price": 320000,
+      "duration": 75,
+      "image": "assets/images/services/nail-gel.jpg",
+      "status": "active",
+      "createdAt": "2026-10-01T08:30:00.000Z",
+      "updatedAt": "2026-10-01T08:30:00.000Z"
+    },
+    {
+      "id": "srv_003",
+      "name": "Chăm sóc da mặt căng bóng Bio-Light",
+      "category": "skincare",
+      "description": "Làm sạch sâu đa tầng, điện di tinh chất collagen và chiếu ánh sáng sinh học",
+      "price": 450000,
+      "duration": 90,
+      "image": "assets/images/services/skincare-bio.jpg",
+      "status": "active",
+      "createdAt": "2026-10-01T09:00:00.000Z",
+      "updatedAt": "2026-10-01T09:00:00.000Z"
+    },
+    {
+      "id": "srv_004",
+      "name": "Massage trị liệu cổ vai gáy tinh dầu quế",
+      "category": "hair_spa",
+      "description": "Giải tỏa căng cứng cơ, bấm huyệt lưu thông khí huyết kết hợp chườm thảo dược",
+      "price": 280000,
+      "duration": 45,
+      "image": "assets/images/services/massage-co-vai-gay.jpg",
+      "status": "active",
+      "createdAt": "2026-10-02T10:00:00.000Z",
+      "updatedAt": "2026-10-02T10:00:00.000Z"
+    },
+    {
+      "id": "srv_005",
+      "name": "Vẽ móng nghệ thuật Design Ombre",
+      "category": "nail",
+      "description": "Phối màu Ombre tinh tế, đính đá phụ kiện phong cách tiểu thư sang trọng",
+      "price": 380000,
+      "duration": 60,
+      "image": "assets/images/services/nail-ombre.jpg",
+      "status": "active",
+      "createdAt": "2026-10-02T11:00:00.000Z",
+      "updatedAt": "2026-10-02T11:00:00.000Z"
+    },
+    {
+      "id": "srv_006",
+      "name": "Thải độc da than hoạt tính Carbon",
+      "category": "skincare",
+      "description": "Hút sạch bã nhờn, se khít lỗ chân lông và phục hồi hàng rào bảo vệ da",
+      "price": 390000,
+      "duration": 60,
+      "image": "assets/images/services/skincare-detox.jpg",
+      "status": "active",
+      "createdAt": "2026-10-02T14:00:00.000Z",
+      "updatedAt": "2026-10-02T14:00:00.000Z"
+    }
+  ],
+  "salon_staff_v1": [
+    {
+      "id": "stf_001",
+      "fullName": "Nguyễn Thị Ánh",
+      "phone": "0901234567",
+      "position": "Chuyên viên Dưỡng sinh & Nail",
+      "assignedServiceIds": ["srv_001", "srv_002", "srv_004", "srv_005"],
+      "workingHours": {
+        "start": "09:00",
+        "end": "18:00"
+      },
+      "daysOff": [1],
+      "status": "active"
+    },
+    {
+      "id": "stf_002",
+      "fullName": "Trần Thu Hà",
+      "phone": "0912345678",
+      "position": "Chuyên viên Da liễu & Skincare",
+      "assignedServiceIds": ["srv_001", "srv_003", "srv_006"],
+      "workingHours": {
+        "start": "10:00",
+        "end": "20:00"
+      },
+      "daysOff": [2],
+      "status": "active"
+    },
+    {
+      "id": "stf_003",
+      "fullName": "Lê Hoàng Yến",
+      "phone": "0923456789",
+      "position": "Chuyên viên Nail Master",
+      "assignedServiceIds": ["srv_002", "srv_004", "srv_005"],
+      "workingHours": {
+        "start": "09:00",
+        "end": "19:00"
+      },
+      "daysOff": [0],
+      "status": "active"
+    }
+  ],
+  "salon_customers_v1": [
+    {
+      "id": "cus_001",
+      "fullName": "Phạm Mai Phương",
+      "phone": "0987654321",
+      "email": "maiphuong@example.com",
+      "notes": "Da nhạy cảm, thích massage lực nhẹ nhàng",
+      "membershipTier": "silver",
+      "createdAt": "2026-10-05T09:00:00.000Z"
+    },
+    {
+      "id": "cus_002",
+      "fullName": "Vũ Thu Trang",
+      "phone": "0976543210",
+      "email": "thutrang@example.com",
+      "notes": "Ưa chuộng phong cách móng pastel",
+      "membershipTier": "gold",
+      "createdAt": "2026-10-06T14:30:00.000Z"
+    },
+    {
+      "id": "cus_003",
+      "fullName": "Lê Thị Hồng",
+      "phone": "0965432109",
+      "email": "hongle@example.com",
+      "notes": "Thường xuyên đau mỏi vai gáy",
+      "membershipTier": "standard",
+      "createdAt": "2026-10-07T11:20:00.000Z"
+    }
+  ],
+  "salon_appointments_v1": [
+    {
+      "id": "apt_001",
+      "bookingCode": "BB-261012-101",
+      "customerId": "cus_001",
+      "customerName": "Phạm Mai Phương",
+      "phone": "0987654321",
+      "email": "maiphuong@example.com",
+      "serviceIds": ["srv_001"],
+      "staffId": "stf_001",
+      "appointmentDate": "2026-10-15",
+      "startTime": "09:30",
+      "endTime": "10:30",
+      "totalDuration": 60,
+      "totalPrice": 250000,
+      "status": "confirmed",
+      "notes": "Khách sẽ đến sớm 10 phút để uống trà thảo mộc",
+      "isDeleted": false,
+      "createdAt": "2026-10-12T08:00:00.000Z",
+      "updatedAt": "2026-10-12T08:00:00.000Z"
+    },
+    {
+      "id": "apt_002",
+      "bookingCode": "BB-261012-102",
+      "customerId": "cus_002",
+      "customerName": "Vũ Thu Trang",
+      "phone": "0976543210",
+      "email": "thutrang@example.com",
+      "serviceIds": ["srv_002", "srv_005"],
+      "staffId": "stf_003",
+      "appointmentDate": "2026-10-15",
+      "startTime": "14:00",
+      "endTime": "16:15",
+      "totalDuration": 135,
+      "totalPrice": 700000,
+      "status": "pending",
+      "notes": "Đặt làm combo móng cô dâu",
+      "isDeleted": false,
+      "createdAt": "2026-10-12T09:15:00.000Z",
+      "updatedAt": "2026-10-12T09:15:00.000Z"
+    },
+    {
+      "id": "apt_003",
+      "bookingCode": "BB-261012-103",
+      "customerId": "cus_003",
+      "customerName": "Lê Thị Hồng",
+      "phone": "0965432109",
+      "email": "hongle@example.com",
+      "serviceIds": ["srv_004"],
+      "staffId": "stf_001",
+      "appointmentDate": "2026-10-12",
+      "startTime": "11:00",
+      "endTime": "11:45",
+      "totalDuration": 45,
+      "totalPrice": 280000,
+      "status": "completed",
+      "notes": "Đã thanh toán tại quầy",
+      "isDeleted": false,
+      "createdAt": "2026-10-12T07:30:00.000Z",
+      "updatedAt": "2026-10-12T12:00:00.000Z"
+    }
+  ]
+}

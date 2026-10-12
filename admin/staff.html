@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Kỹ thuật viên & Ca làm việc — BongBeauty Admin</title>
+
+  <!-- CSS Design System -->
+  <link rel="stylesheet" href="/src/styles/global/tokens.css">
+  <link rel="stylesheet" href="/src/styles/global/reset.css">
+  <link rel="stylesheet" href="/src/styles/global/base.css">
+  <link rel="stylesheet" href="/src/styles/components/button.css">
+  <link rel="stylesheet" href="/src/styles/components/badge.css">
+  <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <link rel="stylesheet" href="/src/styles/pages/dashboard.css">
+</head>
+<body>
+
+  <div class="admin-layout">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        ✨ BongBeauty
+      </div>
+      
+      <nav class="admin-nav">
+        <a href="./" class="admin-nav-item">
+          <span>📊</span>
+          <span data-i18n="nav.dashboard">Tổng quan</span>
+        </a>
+        <a href="appointments.html" class="admin-nav-item">
+          <span>📅</span>
+          <span data-i18n="nav.appointments">Lịch hẹn</span>
+        </a>
+        <a href="categories.html" class="admin-nav-item">
+          <span>🏷️</span>
+          <span>Danh mục</span>
+        </a>
+        <a href="services.html" class="admin-nav-item">
+          <span>💆‍♀️</span>
+          <span data-i18n="nav.services">Dịch vụ</span>
+        </a>
+        <a href="staff.html" class="admin-nav-item is-active">
+          <span>👩‍💼</span>
+          <span data-i18n="nav.staff">Nhân viên</span>
+        </a>
+        <a href="customers.html" class="admin-nav-item">
+          <span>👥</span>
+          <span data-i18n="nav.customers">Khách hàng</span>
+        </a>
+      </nav>
+
+      <div style="border-top: 1px solid var(--color-charcoal-light); padding-top: var(--space-4); margin-top: auto;">
+        <a href="../index.html" class="btn btn-sm btn-outline" style="width: 100%; color: var(--color-gray-300); border-color: var(--color-charcoal-light);" data-i18n="common.backToHome">
+          &larr; Về trang chủ
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="admin-main">
+      
+      <!-- Topbar -->
+      <header class="admin-topbar">
+        <h1 style="font-size: var(--font-size-xl);" data-i18n="staff.managementTitle">Quản lý Kỹ thuật viên & Ca làm việc</h1>
+        
+        <div class="d-flex align-center" style="gap: var(--space-3);">
+          <button class="btn btn-sm btn-outline" data-action="reset-demo" data-i18n="common.resetDemo">
+            Đặt lại dữ liệu mẫu
+          </button>
+          
+          <div class="d-flex align-center" style="gap: var(--space-1); border-left: 1px solid var(--color-gray-200); padding-left: var(--space-3);">
+            <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
+            <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
+          </div>
+
+          <div style="width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--color-gold); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: var(--font-size-xs);">
+            AD
+          </div>
+        </div>
+      </header>
+
+      <!-- Admin Content View -->
+      <div class="admin-content">
+        
+        <!-- Toolbar: Search, Filters & Add Button -->
+        <div class="admin-toolbar">
+          <div class="toolbar-group" style="flex: 1 1 100%; justify-content: space-between;">
+            <div style="display: flex; gap: var(--space-3); flex-wrap: wrap; flex-grow: 1;">
+              <div class="search-input-wrap" style="min-width: 280px;">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="staff-search-input" placeholder="Tìm theo tên kỹ thuật viên hoặc chức vụ...">
+              </div>
+
+              <select id="staff-status-filter" class="filter-select">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="active">Đang làm việc</option>
+                <option value="inactive">Tạm ngưng / Nghỉ</option>
+              </select>
+            </div>
+
+            <div>
+              <button id="btn-add-staff" class="btn btn-primary">
+                <span>➕</span>
+                <span>Thêm Kỹ thuật viên</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Staff Data Table Card -->
+        <div class="admin-card">
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th style="width: 80px;">Ảnh</th>
+                  <th>Họ Tên & Liên Hệ</th>
+                  <th style="width: 180px;">Chức Vụ</th>
+                  <th>Chuyên Môn Dịch Vụ</th>
+                  <th style="width: 170px;">Ca Làm & Nghỉ Trưa</th>
+                  <th style="width: 130px;">Ngày Nghỉ Tuần</th>
+                  <th style="width: 130px;">Trạng Thái</th>
+                  <th style="width: 180px; text-align: center;">Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="staff-table-body">
+                <!-- Data rows rendered dynamically by staff.page.js -->
+              </tbody>
+            </table>
+          </div>
+          
+          <div style="padding: var(--space-4) var(--space-6); background: #FFFFFF; border-top: 1px solid var(--color-gray-200); display: flex; justify-content: space-between; align-items: center; font-size: var(--font-size-xs); color: var(--color-gray-500);">
+            <div id="staff-count-text">Hiển thị 0 chuyên viên</div>
+            <div>Hệ thống Quản lý Salon BongBeauty &copy; 2026</div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Modal Thêm / Chỉnh Sửa Kỹ Thuật Viên -->
+  <div class="modal-overlay d-none" id="modal-staff" role="dialog" aria-modal="true" aria-labelledby="modal-staff-title">
+    <div class="modal-container" style="max-width: 680px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-staff-title">Thêm Kỹ Thuật Viên Mới</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-staff-modal" aria-label="Đóng">&times;</button>
+      </div>
+
+      <form id="staff-form" novalidate>
+        <input type="hidden" id="staff-id-input" value="">
+
+        <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+          
+          <!-- Thông tin cá nhân -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
+            <div class="form-group">
+              <label class="form-label required" for="staff-name-input">Họ và Tên</label>
+              <input type="text" id="staff-name-input" class="form-control" placeholder="Ví dụ: Nguyễn Thị Ánh" required>
+              <div class="form-error-msg d-none" id="error-staff-name">Họ tên bắt buộc và phải có ít nhất 3 ký tự.</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required" for="staff-phone-input">Số Điện Thoại</label>
+              <input type="tel" id="staff-phone-input" class="form-control" placeholder="0901234567" required>
+              <div class="form-error-msg d-none" id="error-staff-phone">Số điện thoại bắt buộc (10 chữ số).</div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
+            <div class="form-group">
+              <label class="form-label required" for="staff-position-input">Chức Danh / Vị Trí</label>
+              <input type="text" id="staff-position-input" class="form-control" placeholder="Ví dụ: Chuyên viên Dưỡng sinh & Nail" required>
+              <div class="form-error-msg d-none" id="error-staff-position">Vui lòng nhập chức danh chuyên viên.</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required" for="staff-status-input">Trạng Thái Hoạt Động</label>
+              <select id="staff-status-input" class="form-control" required>
+                <option value="active">Đang làm việc (Cho phép đặt lịch)</option>
+                <option value="inactive">Tạm ngưng / Nghỉ phép (Ẩn khỏi đặt lịch)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Ca làm việc & Giờ nghỉ giữa ca -->
+          <div style="background-color: var(--color-gray-50); padding: var(--space-4); border-radius: var(--radius-lg); margin-bottom: var(--space-4); border: 1px solid var(--color-gray-200);">
+            <h4 style="font-size: var(--font-size-sm); color: var(--color-charcoal-dark); margin-bottom: var(--space-3);">
+              ⏰ Ca Làm Việc & Thời Gian Nghỉ Giữa Ca (Break Time)
+            </h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-bottom: var(--space-3);">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label required" for="staff-shift-start">Giờ Bắt Đầu Ca</label>
+                <input type="time" id="staff-shift-start" class="form-control" value="09:00" required>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label required" for="staff-shift-end">Giờ Kết Thúc Ca</label>
+                <input type="time" id="staff-shift-end" class="form-control" value="18:00" required>
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="staff-break-start">Nghỉ Giữa Ca Từ (Tùy chọn)</label>
+                <input type="time" id="staff-break-start" class="form-control" value="12:00">
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="staff-break-end">Đến (Tùy chọn)</label>
+                <input type="time" id="staff-break-end" class="form-control" value="13:00">
+              </div>
+            </div>
+            <div class="form-error-msg d-none" id="error-staff-hours">Giờ kết thúc ca phải sau giờ bắt đầu ca.</div>
+          </div>
+
+          <!-- Ngày nghỉ cố định trong tuần -->
+          <div style="margin-bottom: var(--space-4);">
+            <label class="form-label required">Ngày Nghỉ Cố Định Trong Tuần (Days Off)</label>
+            <div style="display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2);" id="days-off-checkbox-group">
+              <label style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" name="day-off" value="1"> Thứ 2
+              </label>
+              <label style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" name="day-off" value="2"> Thứ 3
+              </label>
+              <label style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" name="day-off" value="3"> Thứ 4
+              </label>
+              <label style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" name="day-off" value="4"> Thứ 5
+              </label>
+              <label style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" name="day-off" value="5"> Thứ 6
+              </label>
+              <label style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" name="day-off" value="6"> Thứ 7
+              </label>
+              <label style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" name="day-off" value="0"> Chủ nhật
+              </label>
+            </div>
+          </div>
+
+          <!-- Chuyên môn dịch vụ đảm nhận -->
+          <div style="margin-bottom: var(--space-4);">
+            <label class="form-label required">Chuyên Môn Dịch Vụ Đảm Nhận (Services Assignment)</label>
+            <p style="font-size: var(--font-size-xs); color: var(--color-gray-500); margin-bottom: var(--space-2);">
+              Chọn các dịch vụ kỹ thuật viên có đủ chứng chỉ và năng lực thực hiện:
+            </p>
+            <div id="staff-services-checklist" style="max-height: 160px; overflow-y: auto; border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); padding: var(--space-3); background: #FFFFFF;">
+              <!-- Dynamic checkboxes rendered by staff.page.js -->
+            </div>
+            <div class="form-error-msg d-none" id="error-staff-services">Kỹ thuật viên phải có ít nhất 1 dịch vụ chuyên môn.</div>
+          </div>
+
+          <!-- Hộp cảnh báo xung đột lịch hẹn (Schedule Conflict Alert) -->
+          <div id="staff-conflict-alert" class="d-none" style="padding: var(--space-3); background: #FFFBEB; border-left: 4px solid var(--color-warning); border-radius: var(--radius-md); font-size: var(--font-size-xs); color: #92400E; margin-bottom: var(--space-3);">
+            ⚠️ <strong>Cảnh Báo Xung Đột Lịch Hẹn:</strong> Thay đổi ca làm việc hoặc ngày nghỉ mới này làm xung đột với <strong id="conflict-count">0</strong> lịch hẹn sắp tới của chuyên viên! Hãy xem xét điều chuyển lịch hẹn trước khi xác nhận.
+            <ul id="conflict-list" style="margin-top: var(--space-2); padding-left: var(--space-4);"></ul>
+          </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-staff-modal">Hủy bỏ</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-staff">Lưu Kỹ Thuật Viên</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Xác nhận Xóa / Tạm Ngưng Chuyên Viên -->
+  <div class="modal-overlay d-none" id="modal-delete-staff" role="dialog" aria-modal="true" aria-labelledby="modal-delete-staff-title">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-delete-staff-title" style="color: var(--color-error);">Xác nhận Xóa Chuyên Viên</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-delete-staff" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-staff-msg" style="line-height: var(--line-height-relaxed); color: var(--color-charcoal);">
+          Mày có chắc chắn muốn xóa chuyên viên này không?
+        </p>
+        <div id="delete-staff-warning" class="d-none" style="margin-top: var(--space-3); padding: var(--space-3); background-color: #FFFBEB; border-left: 4px solid var(--color-warning); font-size: var(--font-size-xs); color: #92400E;">
+          ⚠️ <strong>Bảo toàn lịch sử:</strong> Kỹ thuật viên này đã có lịch hẹn liên kết trong quá khứ hoặc hiện tại. Để bảo toàn lịch sử và báo cáo salon, chuyên viên sẽ được chuyển sang trạng thái <em>Tạm ngưng / Xóa mềm</em> thay vì xóa vĩnh viễn.
+        </div>
+        <div id="delete-staff-upcoming-alert" class="d-none" style="margin-top: var(--space-3); padding: var(--space-3); background-color: #FEF2F2; border-left: 4px solid var(--color-error); font-size: var(--font-size-xs); color: #991B1B;">
+          🚨 <strong>Lưu ý quan trọng:</strong> Chuyên viên này còn <strong id="delete-upcoming-count">0</strong> lịch hẹn sắp tới chưa phục vụ! Vui lòng vào mục Quản lý Lịch hẹn để điều chuyển cho chuyên viên khác.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-cancel-delete-staff">Hủy bỏ</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-delete-staff">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controller Script -->
+  <script type="module" src="/src/pages/staff.page.js"></script>
+</body>
+</html>

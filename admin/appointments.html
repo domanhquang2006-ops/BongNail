@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Lịch hẹn — BongBeauty Admin</title>
+
+  <!-- CSS Design System -->
+  <link rel="stylesheet" href="/src/styles/global/tokens.css">
+  <link rel="stylesheet" href="/src/styles/global/reset.css">
+  <link rel="stylesheet" href="/src/styles/global/base.css">
+  <link rel="stylesheet" href="/src/styles/components/button.css">
+  <link rel="stylesheet" href="/src/styles/components/badge.css">
+  <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <link rel="stylesheet" href="/src/styles/pages/dashboard.css">
+</head>
+<body>
+
+  <div class="admin-layout">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        ✨ BongBeauty
+      </div>
+      
+      <nav class="admin-nav">
+        <a href="./" class="admin-nav-item">
+          <span>📊</span>
+          <span data-i18n="nav.dashboard">Tổng quan</span>
+        </a>
+        <a href="appointments.html" class="admin-nav-item is-active">
+          <span>📅</span>
+          <span data-i18n="nav.appointments">Lịch hẹn</span>
+        </a>
+        <a href="categories.html" class="admin-nav-item">
+          <span>🏷️</span>
+          <span>Danh mục</span>
+        </a>
+        <a href="services.html" class="admin-nav-item">
+          <span>💆‍♀️</span>
+          <span data-i18n="nav.services">Dịch vụ</span>
+        </a>
+        <a href="staff.html" class="admin-nav-item">
+          <span>👩‍💼</span>
+          <span data-i18n="nav.staff">Nhân viên</span>
+        </a>
+        <a href="customers.html" class="admin-nav-item">
+          <span>👥</span>
+          <span data-i18n="nav.customers">Khách hàng</span>
+        </a>
+      </nav>
+
+      <div style="border-top: 1px solid var(--color-charcoal-light); padding-top: var(--space-4); margin-top: auto;">
+        <a href="../index.html" class="btn btn-sm btn-outline" style="width: 100%; color: var(--color-gray-300); border-color: var(--color-charcoal-light);" data-i18n="common.backToHome">
+          &larr; Về trang chủ
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="admin-main">
+      
+      <!-- Topbar -->
+      <header class="admin-topbar">
+        <h1 style="font-size: var(--font-size-xl);" data-i18n="appointments.managementTitle">Quản lý Lịch hẹn Salon</h1>
+        
+        <div class="d-flex align-center" style="gap: var(--space-3);">
+          <button class="btn btn-sm btn-outline" data-action="reset-demo" data-i18n="common.resetDemo">
+            Đặt lại dữ liệu mẫu
+          </button>
+          
+          <div class="d-flex align-center" style="gap: var(--space-1); border-left: 1px solid var(--color-gray-200); padding-left: var(--space-3);">
+            <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
+            <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
+          </div>
+
+          <div style="width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--color-gold); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: var(--font-size-xs);">
+            AD
+          </div>
+        </div>
+      </header>
+
+      <!-- Admin Content View -->
+      <div class="admin-content">
+        
+        <!-- Toolbar: Search, Filters & Sorters -->
+        <div class="admin-toolbar">
+          <div class="toolbar-group" style="flex: 1 1 100%;">
+            <div class="search-input-wrap" style="flex-grow: 1;">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="appointment-search-input" placeholder="Tìm theo mã lịch hẹn, tên khách hàng hoặc số điện thoại...">
+            </div>
+
+            <input type="date" id="appointment-date-filter" class="filter-select" title="Lọc theo ngày hẹn">
+
+            <select id="appointment-status-filter" class="filter-select">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ xác nhận</option>
+              <option value="confirmed">Đã xác nhận</option>
+              <option value="checked_in">Khách đã đến</option>
+              <option value="completed">Hoàn thành</option>
+              <option value="cancelled">Đã hủy</option>
+            </select>
+
+            <select id="appointment-staff-filter" class="filter-select">
+              <option value="all">Tất cả nhân viên</option>
+            </select>
+
+            <select id="appointment-sort-select" class="filter-select">
+              <option value="date_asc">Ngày hẹn (Sắp tới trước)</option>
+              <option value="date_desc">Ngày hẹn (Xa nhất trước)</option>
+              <option value="price_desc">Tổng tiền (Cao &rarr; Thấp)</option>
+              <option value="created_desc">Đặt gần đây nhất</option>
+            </select>
+
+            <button type="button" id="btn-clear-filters" class="btn btn-sm btn-outline" title="Đặt lại bộ lọc">
+              🔄 Xóa lọc
+            </button>
+          </div>
+        </div>
+
+        <!-- Appointments Data Table Card -->
+        <div class="admin-card">
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th style="width: 140px;">Mã Lịch Hẹn</th>
+                  <th>Khách Hàng</th>
+                  <th>Dịch Vụ</th>
+                  <th style="width: 130px;">Kỹ Thuật Viên</th>
+                  <th style="width: 160px;">Ngày & Giờ</th>
+                  <th style="width: 120px;">Tổng Tiền</th>
+                  <th style="width: 130px;">Trạng Thái</th>
+                  <th style="width: 200px; text-align: center;">Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="appointments-table-body">
+                <!-- Data rows rendered dynamically by appointments.page.js -->
+              </tbody>
+            </table>
+          </div>
+          
+          <div style="padding: var(--space-4) var(--space-6); background: #FFFFFF; border-top: 1px solid var(--color-gray-200); display: flex; justify-content: space-between; align-items: center; font-size: var(--font-size-xs); color: var(--color-gray-500);">
+            <div id="appointments-count-text">Hiển thị 0 lịch hẹn</div>
+            <div>Hệ thống Quản lý Salon BongBeauty &copy; 2026</div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Modal Xem Chi Tiết & Chuyển Trạng Thái Lịch Hẹn -->
+  <div class="modal-overlay d-none" id="modal-appointment-detail" role="dialog" aria-modal="true" aria-labelledby="modal-detail-title">
+    <div class="modal-container" style="max-width: 640px;">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-detail-title">Chi Tiết Lịch Hẹn</h3>
+          <div id="detail-booking-code" style="font-size: var(--font-size-xs); color: var(--color-gold); font-weight: bold; margin-top: var(--space-1);"></div>
+        </div>
+        <button type="button" class="modal-close-btn" id="btn-close-detail-modal" aria-label="Đóng">&times;</button>
+      </div>
+
+      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+        
+        <!-- Khối Thông Tin Khách Hàng -->
+        <div style="background-color: var(--color-gray-50); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4); border: 1px solid var(--color-gray-200);">
+          <h4 style="font-size: var(--font-size-sm); color: var(--color-charcoal-dark); margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-gray-200); padding-bottom: var(--space-2);">
+            👤 Thông Tin Khách Hàng
+          </h4>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); font-size: var(--font-size-sm);">
+            <div><strong>Họ tên:</strong> <span id="detail-customer-name"></span></div>
+            <div><strong>Số điện thoại:</strong> <span id="detail-customer-phone"></span></div>
+            <div><strong>Email:</strong> <span id="detail-customer-email"></span></div>
+            <div><strong>Chuyên viên phục vụ:</strong> <span id="detail-staff-name"></span></div>
+          </div>
+          <div id="detail-notes-wrap" style="margin-top: var(--space-3); font-size: var(--font-size-xs); color: var(--color-gray-600);">
+            <strong>Ghi chú:</strong> <span id="detail-customer-notes"></span>
+          </div>
+        </div>
+
+        <!-- Khối Thông Tin Lịch & Dịch Vụ Cố Định (Snapshot) -->
+        <div style="background-color: #FFFFFF; border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4); border: 1px solid var(--color-gray-200);">
+          <div class="d-flex justify-between align-center" style="margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-gray-200); padding-bottom: var(--space-2);">
+            <h4 style="font-size: var(--font-size-sm); color: var(--color-charcoal-dark); margin: 0;">
+              💆‍♀️ Dịch Vụ Đã Đặt & Thời Lượng Cố Định
+            </h4>
+            <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);" id="detail-datetime-badge"></div>
+          </div>
+
+          <div id="detail-services-list" style="margin-bottom: var(--space-3);">
+            <!-- Danh sách dịch vụ kèm giá đóng băng lúc đặt -->
+          </div>
+
+          <div style="border-top: 1px dashed var(--color-gray-300); padding-top: var(--space-3); display: flex; justify-content: space-between; align-items: center;">
+            <div style="font-size: var(--font-size-sm); color: var(--color-gray-600);">
+              Tổng thời lượng: <strong id="detail-total-duration"></strong>
+            </div>
+            <div style="font-size: var(--font-size-base); color: var(--color-charcoal-dark);">
+              Tổng thanh toán: <strong id="detail-total-price" style="color: var(--color-success); font-size: var(--font-size-lg);"></strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Khối Quy Trình Chuyển Đổi Trạng Thái Nghiệp Vụ (Strict Workflow) -->
+        <div style="background-color: #FFFDF8; border-radius: var(--radius-lg); padding: var(--space-4); border: 1px solid var(--color-gold); box-shadow: var(--shadow-sm);">
+          <h4 style="font-size: var(--font-size-sm); color: var(--color-charcoal-dark); margin-bottom: var(--space-2);">
+            ⚡ Quy Trình Nghiệp Vụ Salon (Status Workflow)
+          </h4>
+          <div class="d-flex align-center" style="gap: var(--space-3); margin-bottom: var(--space-3); font-size: var(--font-size-sm);">
+            <span>Trạng thái hiện tại:</span>
+            <span id="detail-current-status-badge"></span>
+          </div>
+
+          <div id="workflow-control-area">
+            <div class="form-group" style="margin-bottom: var(--space-3);">
+              <label class="form-label" for="select-next-status">Chuyển sang trạng thái tiếp theo hợp lệ:</label>
+              <select id="select-next-status" class="form-control">
+                <!-- Các trạng thái hợp lệ được sinh động theo VALID_STATUS_TRANSITIONS -->
+              </select>
+            </div>
+
+            <div class="form-group d-none" id="cancel-reason-group">
+              <label class="form-label required" for="input-cancel-reason">Lý do hủy lịch:</label>
+              <input type="text" id="input-cancel-reason" class="form-control" placeholder="Nhập lý do hủy (ví dụ: Khách bận đột xuất, Salon hết phòng...)">
+            </div>
+
+            <div class="d-flex justify-between align-center" style="margin-top: var(--space-3);">
+              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);" id="workflow-hint"></div>
+              <button type="button" class="btn btn-primary" id="btn-apply-transition">
+                Cập nhật Trạng thái
+              </button>
+            </div>
+          </div>
+
+          <div id="workflow-terminal-notice" class="d-none" style="padding: var(--space-3); background-color: var(--color-gray-100); border-radius: var(--radius-md); font-size: var(--font-size-xs); color: var(--color-gray-600); text-align: center;">
+            🔒 Lịch hẹn này đã ở trạng thái kết thúc (<span id="terminal-status-name"></span>). Theo quy trình nghiệp vụ salon, trạng thái này không thể đảo ngược hoặc sửa đổi thêm.
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-dismiss-detail-modal">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xác Nhận Hủy Lịch Nhanh -->
+  <div class="modal-overlay d-none" id="modal-quick-cancel" role="dialog" aria-modal="true" aria-labelledby="modal-cancel-title">
+    <div class="modal-container" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-cancel-title" style="color: var(--color-error);">Xác nhận Hủy Lịch Hẹn</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-quick-cancel" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: var(--font-size-sm); color: var(--color-charcoal); line-height: var(--line-height-relaxed);">
+          Mày có chắc chắn muốn hủy lịch hẹn <strong id="quick-cancel-code"></strong>?
+        </p>
+        <div style="margin-top: var(--space-3);">
+          <label class="form-label" for="quick-cancel-reason">Lý do hủy (tùy chọn):</label>
+          <input type="text" id="quick-cancel-reason" class="form-control" placeholder="Ví dụ: Khách bận đột xuất...">
+        </div>
+        <div style="margin-top: var(--space-3); padding: var(--space-2) var(--space-3); background: #FEF2F2; border-left: 3px solid var(--color-error); font-size: var(--font-size-xs); color: #991B1B;">
+          ℹ️ Khi hủy lịch, khung giờ đã đặt của kỹ thuật viên sẽ lập tức được giải phóng trên hệ thống Booking của khách hàng.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-dismiss-quick-cancel">Quay lại</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-quick-cancel">Xác nhận Hủy Lịch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controller Script -->
+  <script type="module" src="/src/pages/appointments.page.js"></script>
+</body>
+</html>
