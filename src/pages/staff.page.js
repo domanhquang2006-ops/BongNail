@@ -7,6 +7,7 @@
 
 import { store } from "../core/store.js";
 import { toast } from "../components/toast.js";
+import { escapeHtml } from "../utils/helpers.js";
 import { initI18n, t } from "../locales/i18n.js";
 
 const DAY_LABELS = {
@@ -204,13 +205,16 @@ class StaffPageController {
     this.dom.servicesChecklist.innerHTML = this.state.servicesList
       .map((srv) => {
         const isChecked = assignedIds.includes(srv.id);
+        const safeId = escapeHtml(srv.id);
+        const safeName = escapeHtml(srv.name || "Dịch vụ");
+        const safeCat = escapeHtml(srv.category || "");
         return `
           <label style="display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px dashed var(--color-gray-100); font-size: var(--font-size-xs); cursor: pointer;">
             <div style="display: flex; align-items: center; gap: var(--space-2);">
-              <input type="checkbox" name="assigned-service" value="${srv.id}" ${isChecked ? "checked" : ""}>
-              <strong>${srv.name}</strong>
+              <input type="checkbox" name="assigned-service" value="${safeId}" ${isChecked ? "checked" : ""}>
+              <strong>${safeName}</strong>
             </div>
-            <span class="text-muted">⏱ ${srv.duration}p | ${srv.category}</span>
+            <span class="text-muted">⏱ ${Number(srv.duration) || 0}p | ${safeCat}</span>
           </label>
         `;
       })
@@ -269,42 +273,52 @@ class StaffPageController {
           ? stf.daysOff.map((d) => DAY_LABELS[d] || `T${d}`).join(", ")
           : "Không nghỉ cố định";
 
+        const safeId = escapeHtml(stf.id);
+        const safeName = escapeHtml(fullName);
+        const safePhone = escapeHtml(stf.phone || "Chưa có SĐT");
+        const safePosition = escapeHtml(stf.position || "Kỹ thuật viên");
+        const safeAssigned = escapeHtml(assignedNames);
+        const safeShift = escapeHtml(shiftStr);
+        const safeBreak = escapeHtml(breakStr);
+        const safeDaysOff = escapeHtml(daysOffStr);
+        const safeInitials = escapeHtml(initials);
+
         return `
-          <tr data-staff-id="${stf.id}">
+          <tr data-staff-id="${safeId}">
             <td>
               <div style="width: 44px; height: 44px; border-radius: var(--radius-full); background: var(--color-gold-light, #F4EBE1); color: var(--color-gold); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: var(--font-size-sm); border: 1px solid var(--color-gold);">
-                ${initials}
+                ${safeInitials}
               </div>
             </td>
             <td>
-              <div style="font-weight: var(--font-weight-semibold); color: var(--color-charcoal-dark);">${fullName}</div>
-              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">${stf.phone || "Chưa có SĐT"}</div>
+              <div style="font-weight: var(--font-weight-semibold); color: var(--color-charcoal-dark);">${safeName}</div>
+              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">${safePhone}</div>
             </td>
             <td>
-              <span class="badge badge-pending" style="font-size: 11px;">${stf.position || "Kỹ thuật viên"}</span>
+              <span class="badge badge-pending" style="font-size: 11px;">${safePosition}</span>
             </td>
             <td>
-              <div class="service-meta-desc" style="max-width: 220px;" title="${assignedNames}">${assignedNames}</div>
+              <div class="service-meta-desc" style="max-width: 220px;" title="${safeAssigned}">${safeAssigned}</div>
             </td>
             <td>
-              <div style="font-weight: var(--font-weight-medium);">${shiftStr}</div>
-              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">${breakStr}</div>
+              <div style="font-weight: var(--font-weight-medium);">${safeShift}</div>
+              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">${safeBreak}</div>
             </td>
             <td>
-              <span style="font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); color: var(--color-charcoal);">${daysOffStr}</span>
+              <span style="font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); color: var(--color-charcoal);">${safeDaysOff}</span>
             </td>
             <td>
               ${statusBadge}
             </td>
             <td>
               <div class="action-buttons justify-center">
-                <button type="button" class="btn btn-sm btn-outline btn-edit-staff" data-id="${stf.id}" title="Chỉnh sửa hồ sơ và ca làm">
+                <button type="button" class="btn btn-sm btn-outline btn-edit-staff" data-id="${safeId}" title="Chỉnh sửa hồ sơ và ca làm">
                   ✏️ Sửa
                 </button>
-                <button type="button" class="btn btn-sm btn-outline btn-toggle-staff" data-id="${stf.id}" title="${isActive ? 'Tạm ngưng làm việc' : 'Kích hoạt lại'}">
+                <button type="button" class="btn btn-sm btn-outline btn-toggle-staff" data-id="${safeId}" title="${isActive ? 'Tạm ngưng làm việc' : 'Kích hoạt lại'}">
                   ${isActive ? "⏸ Tắt" : "▶ Bật"}
                 </button>
-                <button type="button" class="btn btn-sm btn-danger btn-delete-staff" data-id="${stf.id}" title="Xóa chuyên viên">
+                <button type="button" class="btn btn-sm btn-danger btn-delete-staff" data-id="${safeId}" title="Xóa chuyên viên">
                   🗑
                 </button>
               </div>
@@ -498,7 +512,8 @@ class StaffPageController {
       const conflictResult = store.staff.checkScheduleConflict(id, {
         workingHours,
         breakTime,
-        daysOff
+        daysOff,
+        assignedServiceIds
       });
 
       if (conflictResult.hasConflict) {
@@ -507,7 +522,7 @@ class StaffPageController {
           .map(
             (c) => `
               <li>
-                Lịch <strong>${c.appointment.bookingCode}</strong> (${c.appointment.appointmentDate} ${c.appointment.startTime}-${c.appointment.endTime}): ${c.reason}
+                Lịch <strong>${escapeHtml(c.appointment.bookingCode)}</strong> (${escapeHtml(c.appointment.appointmentDate)} ${escapeHtml(c.appointment.startTime)}-${escapeHtml(c.appointment.endTime)}): ${escapeHtml(c.reason)}
               </li>
             `
           )
@@ -576,7 +591,7 @@ class StaffPageController {
     const isReferenced = store.staff.isReferenced(id);
     const upcoming = store.staff.getUpcomingAppointments(id);
 
-    this.dom.deleteStaffMsg.innerHTML = `Mày có chắc chắn muốn xóa chuyên viên <strong>${name}</strong>?`;
+    this.dom.deleteStaffMsg.innerHTML = `Mày có chắc chắn muốn xóa chuyên viên <strong>${escapeHtml(name)}</strong>?`;
 
     if (isReferenced) {
       this.dom.deleteStaffWarning.classList.remove("d-none");

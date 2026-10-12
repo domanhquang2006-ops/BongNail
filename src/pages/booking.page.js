@@ -11,6 +11,7 @@ import { availabilityEngine } from "../services/availability.service.js";
 import { validationService } from "../services/validation.service.js";
 import { bookingService } from "../services/booking.service.js";
 import { formatCurrency, formatDuration, formatDate } from "../utils/formatters.js";
+import { escapeHtml } from "../utils/helpers.js";
 import { toast } from "../components/toast.js";
 import { modal } from "../components/modal.js";
 import { t } from "../locales/i18n.js";
@@ -170,6 +171,8 @@ export class BookingPageController {
 
     services.forEach((srv) => {
       const isSelected = this.state.selectedServiceIds.has(srv.id);
+      const safeName = escapeHtml(srv.name || "Dịch vụ");
+      const safeDesc = escapeHtml(srv.description || "");
 
       const card = document.createElement("article");
       card.className = `service-card ${isSelected ? "is-selected" : ""}`;
@@ -177,10 +180,10 @@ export class BookingPageController {
 
       card.innerHTML = `
         <div class="service-card-header">
-          <h3 class="service-card-title">${srv.name}</h3>
-          <input type="checkbox" class="service-checkbox" ${isSelected ? "checked" : ""} aria-label="${srv.name}">
+          <h3 class="service-card-title">${safeName}</h3>
+          <input type="checkbox" class="service-checkbox" ${isSelected ? "checked" : ""} aria-label="${safeName}">
         </div>
-        <p class="service-card-desc">${srv.description || ""}</p>
+        <p class="service-card-desc">${safeDesc}</p>
         <div class="service-card-footer">
           <span class="badge badge-confirmed">${formatDuration(srv.duration)}</span>
           <span class="service-card-price">${formatCurrency(srv.price)}</span>
@@ -237,6 +240,23 @@ export class BookingPageController {
     const selectedIds = Array.from(this.state.selectedServiceIds);
     const availableStaff = store.staff.getStaffForServices(selectedIds);
 
+    // Nếu khách đã chọn dịch vụ nhưng dịch vụ đó chưa có thợ nào phụ trách
+    if (selectedIds.length > 0 && availableStaff.length === 0) {
+      this.dom.staffContainer.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1; padding: var(--space-4); text-align: center; background: var(--color-gray-50); border: 1px dashed var(--color-gray-300); border-radius: var(--radius-md);">
+          <div style="font-size: 1.5rem; margin-bottom: var(--space-1);">⚠️</div>
+          <strong style="font-size: var(--font-size-sm); color: var(--color-charcoal-dark); display: block; margin-bottom: 2px;">
+            Chưa có chuyên viên khả dụng cho dịch vụ này
+          </strong>
+          <span class="text-muted" style="font-size: var(--font-size-xs);">
+            Dịch vụ vừa chọn hiện đang chờ salon phân công kỹ thuật viên. Quý khách vui lòng chọn dịch vụ khác hoặc liên hệ hotline.
+          </span>
+        </div>
+      `;
+      this.state.staffId = null;
+      return;
+    }
+
     // 1. Thẻ "Chuyên viên bất kỳ"
     const anyCard = document.createElement("div");
     anyCard.className = `staff-card ${this.state.staffId === "any" ? "is-selected" : ""}`;
@@ -252,17 +272,20 @@ export class BookingPageController {
     // 2. Thẻ các kỹ thuật viên cụ thể
     availableStaff.forEach((stf) => {
       const isSelected = this.state.staffId === stf.id;
-      const initials = stf.fullName.split(" ").map((w) => w[0]).join("").slice(-2);
+      const initials = (stf.fullName || stf.name || "KTV").split(" ").map((w) => w[0]).join("").slice(-2);
+      const safeName = escapeHtml(stf.fullName || stf.name || "Kỹ thuật viên");
+      const safePos = escapeHtml(stf.position || "Kỹ thuật viên");
+      const safeShift = `${escapeHtml(stf.workingHours?.start || "09:00")} - ${escapeHtml(stf.workingHours?.end || "19:00")}`;
 
       const card = document.createElement("div");
       card.className = `staff-card ${isSelected ? "is-selected" : ""}`;
       card.dataset.staffId = stf.id;
       card.innerHTML = `
-        <div class="staff-avatar">${initials}</div>
-        <strong style="font-size: var(--font-size-sm); display: block; margin-bottom: 2px;">${stf.fullName}</strong>
-        <span class="text-muted" style="font-size: var(--font-size-xs);">${stf.position}</span>
+        <div class="staff-avatar">${escapeHtml(initials)}</div>
+        <strong style="font-size: var(--font-size-sm); display: block; margin-bottom: 2px;">${safeName}</strong>
+        <span class="text-muted" style="font-size: var(--font-size-xs);">${safePos}</span>
         <div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">
-          Ca làm: ${stf.workingHours?.start} - ${stf.workingHours?.end}
+          Ca làm: ${safeShift}
         </div>
       `;
       card.addEventListener("click", () => this.selectStaff(stf.id));
@@ -330,6 +353,16 @@ export class BookingPageController {
       serviceIds: selectedIds
     });
 
+    const availableStaff = store.staff.getStaffForServices(selectedIds);
+    if (availableStaff.length === 0) {
+      this.dom.slotsContainer.innerHTML = `
+        <div class="text-muted" style="grid-column: 1 / -1; padding: var(--space-4); text-align: center;">
+          Chưa có khung giờ khả dụng do dịch vụ chưa có chuyên viên phụ trách. Vui lòng chọn dịch vụ khác.
+        </div>
+      `;
+      return;
+    }
+
     if (slots.length === 0) {
       this.dom.slotsContainer.innerHTML = `
         <div class="text-muted" style="grid-column: 1 / -1; padding: var(--space-4); text-align: center;">
@@ -379,7 +412,7 @@ export class BookingPageController {
           const item = document.createElement("div");
           item.className = "summary-service-item";
           item.innerHTML = `
-            <span>${srv.name} (${srv.duration}p)</span>
+            <span>${escapeHtml(srv.name)} (${Number(srv.duration) || 0}p)</span>
             <strong>${formatCurrency(srv.price)}</strong>
           `;
           this.dom.summaryServicesList.appendChild(item);
@@ -540,26 +573,26 @@ export class BookingPageController {
       <div style="background: var(--color-rose-light); border: 2px dashed var(--color-gold); border-radius: var(--radius-lg); padding: var(--space-4); text-align: center; margin-bottom: var(--space-4);">
         <span style="font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-gray-600);">${t("booking.bookingCode")}</span>
         <div style="font-size: var(--font-size-3xl); font-weight: bold; color: var(--color-charcoal-dark); letter-spacing: 0.05em; margin-top: 4px;">
-          ${bookingCode}
+          ${escapeHtml(bookingCode)}
         </div>
       </div>
 
       <div style="border-top: 1px solid var(--color-gray-200); padding-top: var(--space-3); font-size: var(--font-size-sm);">
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
           <span class="text-muted">Khách hàng:</span>
-          <strong>${appointment.customerName} (${appointment.phone})</strong>
+          <strong>${escapeHtml(appointment.customerName)} (${escapeHtml(appointment.phone)})</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
           <span class="text-muted">Chuyên viên:</span>
-          <strong>${staff ? staff.fullName : "Chuyên viên salon"}</strong>
+          <strong>${escapeHtml(staff ? (staff.fullName || staff.name) : "Chuyên viên salon")}</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
           <span class="text-muted">Thời gian:</span>
-          <strong>${appointment.startTime} - ${appointment.endTime} (${formatDate(appointment.appointmentDate)})</strong>
+          <strong>${escapeHtml(appointment.startTime)} - ${escapeHtml(appointment.endTime)} (${escapeHtml(formatDate(appointment.appointmentDate))})</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
           <span class="text-muted">Dịch vụ (${services.length}):</span>
-          <span style="text-align: right; max-width: 60%;">${services.map((s) => s.name).join(", ")}</span>
+          <span style="text-align: right; max-width: 60%;">${escapeHtml(services.map((s) => s.name).join(", "))}</span>
         </div>
         <div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--color-gray-200); font-size: var(--font-size-base);">
           <span>Tổng thanh toán:</span>

@@ -173,49 +173,8 @@ class StorageRepository {
         }
       });
 
-      // 3. DI CHUYỂN DỮ LIỆU DANH MỤC & DỊCH VỤ SANG categoryId
-      // Đảm bảo salon_categories_v1 chỉ nạp danh mục cơ sở khi khóa chưa từng tồn tại (null)
-      let categories = this.getItem(STORAGE_KEYS.CATEGORIES, null);
-      if (categories === null) {
-        categories = [
-          {
-            id: "cat_001",
-            salonId: "salon_default",
-            name: "Gội đầu Dưỡng sinh",
-            slug: "hair-spa",
-            description: "Chăm sóc tóc, bấm huyệt thư giãn đầu vai gáy",
-            order: 1,
-            status: "active",
-            isDeleted: false,
-            createdAt: new Date().toISOString()
-          },
-          {
-            id: "cat_002",
-            salonId: "salon_default",
-            name: "Làm móng (Nail)",
-            slug: "nail",
-            description: "Chăm sóc móng tay móng chân, sơn gel và tạo form nghệ thuật",
-            order: 2,
-            status: "active",
-            isDeleted: false,
-            createdAt: new Date().toISOString()
-          },
-          {
-            id: "cat_003",
-            salonId: "salon_default",
-            name: "Chăm sóc da (Skincare)",
-            slug: "skincare",
-            description: "Liệu trình trẻ hóa, làm sạch sâu và điện di dưỡng chất",
-            order: 3,
-            status: "active",
-            isDeleted: false,
-            createdAt: new Date().toISOString()
-          }
-        ];
-        this.setItem(STORAGE_KEYS.CATEGORIES, categories);
-      }
-
-      // Di chuyển các dịch vụ cũ có category dạng chuỗi ("hair_spa", "nail", "skincare") sang categoryId
+      // 3. DI CHUYỂN DỊCH VỤ CŨ SANG categoryId (Nếu có dữ liệu cũ cần chuẩn hóa)
+      // Dữ liệu danh mục mẫu chỉ được nạp qua initSeedData() có kiểm soát, không gắn cứng trong hàm kỹ thuật này.
       const services = this.getItem(STORAGE_KEYS.SERVICES, null);
       if (Array.isArray(services)) {
         let hasServiceChanges = false;
@@ -230,9 +189,20 @@ class StorageRepository {
           let changed = false;
           let categoryId = srv.categoryId;
 
-          if (!categoryId && srv.category && legacySlugMap[srv.category]) {
-            categoryId = legacySlugMap[srv.category];
-            changed = true;
+          if (!categoryId && srv.category) {
+            if (legacySlugMap[srv.category]) {
+              categoryId = legacySlugMap[srv.category];
+              changed = true;
+            } else {
+              const existingCats = this.getItem(STORAGE_KEYS.CATEGORIES, []);
+              const foundCat = Array.isArray(existingCats)
+                ? existingCats.find((c) => c && (c.slug === srv.category || c.id === srv.category))
+                : null;
+              if (foundCat) {
+                categoryId = foundCat.id;
+                changed = true;
+              }
+            }
           }
 
           const salonId = srv.salonId || "salon_default";

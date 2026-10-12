@@ -133,6 +133,27 @@ class StaffRepository extends BaseRepository {
             appointment: apt,
             reason: `Trùng giờ nghỉ giữa ca mới (${newSchedule.breakTime.start} - ${newSchedule.breakTime.end})`
           });
+          return;
+        }
+      }
+
+      // 4. Kiểm tra nếu lịch hẹn chứa dịch vụ bị gỡ khỏi chuyên môn của thợ
+      if (Array.isArray(newSchedule.assignedServiceIds) && Array.isArray(apt.serviceIds)) {
+        const missingServiceIds = apt.serviceIds.filter(
+          (sId) => !newSchedule.assignedServiceIds.includes(sId)
+        );
+        if (missingServiceIds.length > 0) {
+          const rawServices = storageRepo.getItem(STORAGE_KEYS.SERVICES, []);
+          const missingNames = missingServiceIds
+            .map((sId) => {
+              const s = rawServices.find((srv) => srv.id === sId);
+              return s ? s.name : sId;
+            })
+            .join(", ");
+          conflicts.push({
+            appointment: apt,
+            reason: `Chứa dịch vụ (${missingNames}) không còn thuộc chuyên môn được phân công của thợ`
+          });
         }
       }
     });

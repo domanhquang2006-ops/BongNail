@@ -8,6 +8,7 @@
 
 import { store } from "../core/store.js";
 import { formatCurrency, formatDate } from "../utils/formatters.js";
+import { escapeHtml } from "../utils/helpers.js";
 import { toast } from "../components/toast.js";
 import { initI18n, t } from "../locales/i18n.js";
 import { VALID_STATUS_TRANSITIONS } from "../repositories/appointment.repository.js";
@@ -353,54 +354,62 @@ class AppointmentsPageController {
         const formattedDate = formatDate(apt.appointmentDate);
         const timeRange = `${apt.startTime} - ${apt.endTime}`;
 
+        const safeCode = escapeHtml(apt.bookingCode || apt.id);
+        const safeCustomer = escapeHtml(apt.customerName || "Khách");
+        const safePhone = escapeHtml(apt.phone || "");
+        const safeStaff = escapeHtml(staffName);
+        const safeServices = escapeHtml(servicesSummary);
+        const safeDate = escapeHtml(formattedDate);
+        const safeTime = escapeHtml(timeRange);
+
         // Quick transition button
         let actionButtonsHtml = `
-          <button type="button" class="btn btn-sm btn-outline btn-view-apt" data-id="${apt.id}" title="Xem chi tiết & chuyển trạng thái">
+          <button type="button" class="btn btn-sm btn-outline btn-view-apt" data-id="${escapeHtml(apt.id)}" title="Xem chi tiết & chuyển trạng thái">
             👁 Chi tiết
           </button>
         `;
 
         if (statusCfg.quickAction) {
           actionButtonsHtml += `
-            <button type="button" class="btn btn-sm ${statusCfg.quickAction.btnClass} btn-quick-transition" data-id="${apt.id}" data-next="${statusCfg.quickAction.next}">
-              ${statusCfg.quickAction.label}
+            <button type="button" class="btn btn-sm ${statusCfg.quickAction.btnClass} btn-quick-transition" data-id="${escapeHtml(apt.id)}" data-next="${escapeHtml(statusCfg.quickAction.next)}">
+              ${escapeHtml(statusCfg.quickAction.label)}
             </button>
           `;
         }
 
         if (apt.status !== "completed" && apt.status !== "cancelled") {
           actionButtonsHtml += `
-            <button type="button" class="btn btn-sm btn-outline btn-quick-cancel" data-id="${apt.id}" style="color: var(--color-error); border-color: var(--color-gray-300);" title="Hủy lịch hẹn">
+            <button type="button" class="btn btn-sm btn-outline btn-quick-cancel" data-id="${escapeHtml(apt.id)}" style="color: var(--color-error); border-color: var(--color-gray-300);" title="Hủy lịch hẹn">
               ✕
             </button>
           `;
         }
 
         return `
-          <tr data-appointment-id="${apt.id}">
+          <tr data-appointment-id="${escapeHtml(apt.id)}">
             <td>
-              <strong style="color: var(--color-gold); font-family: monospace; font-size: var(--font-size-sm);">${apt.bookingCode || apt.id}</strong>
+              <strong style="color: var(--color-gold); font-family: monospace; font-size: var(--font-size-sm);">${safeCode}</strong>
             </td>
             <td>
-              <div style="font-weight: var(--font-weight-semibold); color: var(--color-charcoal-dark);">${apt.customerName}</div>
-              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">${apt.phone}</div>
+              <div style="font-weight: var(--font-weight-semibold); color: var(--color-charcoal-dark);">${safeCustomer}</div>
+              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">${safePhone}</div>
             </td>
             <td>
-              <div class="service-meta-desc" style="max-width: 200px;" title="${servicesSummary}">${servicesSummary}</div>
-              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">⏱ ${apt.totalDuration} phút</div>
+              <div class="service-meta-desc" style="max-width: 200px;" title="${safeServices}">${safeServices}</div>
+              <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">⏱ ${Number(apt.totalDuration) || 0} phút</div>
             </td>
             <td>
-              <span>👩‍💼 ${staffName}</span>
+              <span>👩‍💼 ${safeStaff}</span>
             </td>
             <td>
-              <div style="font-weight: var(--font-weight-medium);">${formattedDate}</div>
-              <div style="font-size: var(--font-size-xs); color: var(--color-gold); font-weight: bold;">${timeRange}</div>
+              <div style="font-weight: var(--font-weight-medium);">${safeDate}</div>
+              <div style="font-size: var(--font-size-xs); color: var(--color-gold); font-weight: bold;">${safeTime}</div>
             </td>
             <td>
               <strong style="color: var(--color-success);">${formatCurrency(apt.totalPrice)}</strong>
             </td>
             <td>
-              <span class="badge ${statusCfg.badgeClass}">${statusCfg.label}</span>
+              <span class="badge ${statusCfg.badgeClass}">${escapeHtml(statusCfg.label)}</span>
             </td>
             <td>
               <div class="action-buttons justify-center">
@@ -477,8 +486,8 @@ class AppointmentsPageController {
           (s) => `
             <div style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) 0; border-bottom: 1px dashed var(--color-gray-200); font-size: var(--font-size-sm);">
               <div>
-                <strong>${s.name}</strong>
-                <span class="text-muted" style="font-size: var(--font-size-xs); margin-left: var(--space-2);">⏱ ${s.duration} phút</span>
+                <strong>${escapeHtml(s.name)}</strong>
+                <span class="text-muted" style="font-size: var(--font-size-xs); margin-left: var(--space-2);">⏱ ${Number(s.duration) || 0} phút</span>
               </div>
               <strong style="color: var(--color-charcoal-dark);">${formatCurrency(s.price)}</strong>
             </div>
@@ -491,10 +500,10 @@ class AppointmentsPageController {
           const s = this.state.servicesMap.get(srvId);
           const name = s ? s.name : srvId;
           const price = s ? formatCurrency(s.price) : "";
-          const dur = s ? `⏱ ${s.duration} phút` : "";
+          const dur = s ? `⏱ ${Number(s.duration) || 0} phút` : "";
           return `
             <div style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) 0; border-bottom: 1px dashed var(--color-gray-200); font-size: var(--font-size-sm);">
-              <div><strong>${name}</strong> <span class="text-muted" style="font-size: var(--font-size-xs); margin-left: var(--space-2);">${dur}</span></div>
+              <div><strong>${escapeHtml(name)}</strong> <span class="text-muted" style="font-size: var(--font-size-xs); margin-left: var(--space-2);">${dur}</span></div>
               <strong style="color: var(--color-charcoal-dark);">${price}</strong>
             </div>
           `;

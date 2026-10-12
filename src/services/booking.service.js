@@ -130,6 +130,7 @@ class BookingService {
       serviceIds: bookingData.serviceIds,
       servicesSnapshot: services.map((s) => ({
         id: s.id,
+        categoryId: s.categoryId || "",
         name: s.name,
         price: s.price,
         duration: s.duration,

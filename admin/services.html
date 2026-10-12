@@ -90,7 +90,7 @@
           <div class="toolbar-group">
             <div class="search-input-wrap">
               <span class="search-icon">🔍</span>
-              <input type="text" id="service-search-input" placeholder="Tìm kiếm dịch vụ theo tên hoặc mô tả...">
+              <input type="text" id="service-search-input" placeholder="Tìm kiếm dịch vụ theo tên hoặc mô tả..." aria-label="Tìm kiếm dịch vụ theo tên hoặc mô tả">
             </div>
 
             <select id="service-category-filter" class="filter-select">
@@ -209,6 +209,16 @@
           <div class="form-group">
             <label class="form-label" for="service-image-input">Đường Dẫn Ảnh (Tùy chọn)</label>
             <input type="text" id="service-image-input" class="form-control" placeholder="assets/images/services/goi-dau.jpg">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Phân công Chuyên viên phụ trách (Tùy chọn)</label>
+            <div id="service-staff-checklist" style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); max-height: 140px; overflow-y: auto; padding: var(--space-2); background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--radius-md);">
+              <!-- Rendered dynamically by services.page.js -->
+            </div>
+            <div style="font-size: var(--font-size-xs); color: var(--color-gray-500); margin-top: 4px;">
+              Chọn các chuyên viên có kỹ năng làm dịch vụ này để hiển thị khung giờ khả dụng cho khách đặt lịch.
+            </div>
           </div>
         </div>
 

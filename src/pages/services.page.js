@@ -6,6 +6,7 @@
 
 import { store } from "../core/store.js";
 import { formatCurrency } from "../utils/formatters.js";
+import { escapeHtml } from "../utils/helpers.js";
 import { t, initI18n } from "../locales/i18n.js";
 import { toast } from "../components/toast.js";
 
@@ -55,6 +56,7 @@ class ServicesPageController {
       serviceDurationInput: document.getElementById("service-duration-input"),
       serviceDescInput: document.getElementById("service-desc-input"),
       serviceImageInput: document.getElementById("service-image-input"),
+      serviceStaffChecklist: document.getElementById("service-staff-checklist"),
       btnCloseServiceModal: document.getElementById("btn-close-service-modal"),
       btnCancelServiceModal: document.getElementById("btn-cancel-service-modal"),
       btnSubmitService: document.getElementById("btn-submit-service"),
@@ -216,6 +218,45 @@ class ServicesPageController {
     }
   }
 
+  renderStaffChecklist(selectedStaffIds = []) {
+    if (!this.dom.serviceStaffChecklist) return;
+    this.dom.serviceStaffChecklist.innerHTML = "";
+
+    const activeStaff = store.staff.getActive();
+    if (activeStaff.length === 0) {
+      this.dom.serviceStaffChecklist.innerHTML = `
+        <span class="text-muted" style="grid-column: 1 / -1; font-size: var(--font-size-xs); padding: 4px;">
+          Tiệm chưa có nhân viên nào đang hoạt động.
+        </span>
+      `;
+      return;
+    }
+
+    activeStaff.forEach((stf) => {
+      const isChecked = selectedStaffIds.includes(stf.id);
+      const safeName = escapeHtml(stf.fullName || stf.name || "KTV");
+      const safePos = escapeHtml(stf.position || "Kỹ thuật viên");
+
+      const label = document.createElement("label");
+      label.style.display = "flex";
+      label.style.alignItems = "center";
+      label.style.gap = "var(--space-2)";
+      label.style.fontSize = "var(--font-size-xs)";
+      label.style.cursor = "pointer";
+      label.style.padding = "4px 8px";
+      label.style.background = "#fff";
+      label.style.border = "1px solid var(--color-gray-200)";
+      label.style.borderRadius = "var(--radius-sm)";
+
+      label.innerHTML = `
+        <input type="checkbox" value="${escapeHtml(stf.id)}" ${isChecked ? "checked" : ""}>
+        <span><strong>${safeName}</strong> <span class="text-muted">(${safePos})</span></span>
+      `;
+
+      this.dom.serviceStaffChecklist.appendChild(label);
+    });
+  }
+
   getFilteredServices() {
     let list = [...this.state.services];
 
@@ -308,36 +349,41 @@ class ServicesPageController {
 
         const FALLBACK_THUMB = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' fill='%23F4EBE1'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='18' fill='%23C5A880'%3E✨%3C/text%3E%3C/svg%3E";
 
+        const safeId = escapeHtml(srv.id);
+        const safeName = escapeHtml(srv.name || "Dịch vụ");
+        const safeDesc = escapeHtml(srv.description || "Chưa có mô tả chi tiết");
+        const safeImage = srv.image ? escapeHtml(srv.image) : FALLBACK_THUMB;
+
         return `
-          <tr data-service-id="${srv.id}">
+          <tr data-service-id="${safeId}">
             <td>
-              <img src="${srv.image || FALLBACK_THUMB}" alt="${srv.name}" class="service-thumb">
+              <img src="${safeImage}" alt="${safeName}" class="service-thumb">
             </td>
             <td>
-              <div class="service-meta-title">${srv.name}</div>
-              <div class="service-meta-desc">${srv.description || "Chưa có mô tả chi tiết"}</div>
+              <div class="service-meta-title">${safeName}</div>
+              <div class="service-meta-desc">${safeDesc}</div>
             </td>
             <td>
-              <span class="badge ${catInfo.badgeClass}">${catInfo.label}</span>
+              <span class="badge ${catInfo.badgeClass}">${escapeHtml(catInfo.label)}</span>
             </td>
             <td>
               <strong style="color: var(--color-charcoal-dark);">${formatCurrency(srv.price)}</strong>
             </td>
             <td>
-              <span>⏱ ${srv.duration} phút</span>
+              <span>⏱ ${Number(srv.duration) || 0} phút</span>
             </td>
             <td>
               ${statusBadge}
             </td>
             <td>
               <div class="action-buttons justify-center">
-                <button type="button" class="btn btn-sm btn-outline btn-edit-srv" data-id="${srv.id}" title="Chỉnh sửa dịch vụ">
+                <button type="button" class="btn btn-sm btn-outline btn-edit-srv" data-id="${safeId}" title="Chỉnh sửa dịch vụ">
                   ✏️ Sửa
                 </button>
-                <button type="button" class="btn btn-sm btn-outline btn-toggle-srv" data-id="${srv.id}" title="${isActive ? 'Tạm ngưng kích hoạt' : 'Kích hoạt lại'}">
+                <button type="button" class="btn btn-sm btn-outline btn-toggle-srv" data-id="${safeId}" title="${isActive ? 'Tạm ngưng kích hoạt' : 'Kích hoạt lại'}">
                   ${isActive ? "⏸ Tắt" : "▶ Bật"}
                 </button>
-                <button type="button" class="btn btn-sm btn-danger btn-delete-srv" data-id="${srv.id}" title="Xóa dịch vụ">
+                <button type="button" class="btn btn-sm btn-danger btn-delete-srv" data-id="${safeId}" title="Xóa dịch vụ">
                   🗑
                 </button>
               </div>
@@ -391,6 +437,7 @@ class ServicesPageController {
 
   openCreateModal() {
     this.populateCategorySelects();
+    this.renderStaffChecklist([]);
     this.resetServiceForm();
     this.dom.modalServiceTitle.textContent = "Thêm Dịch vụ Mới";
     this.dom.serviceIdInput.value = "";
@@ -407,6 +454,12 @@ class ServicesPageController {
     }
 
     this.populateCategorySelects();
+    const activeStaff = store.staff.getActive();
+    const assignedStaffIds = activeStaff
+      .filter((s) => Array.isArray(s.assignedServiceIds) && s.assignedServiceIds.includes(id))
+      .map((s) => s.id);
+    this.renderStaffChecklist(assignedStaffIds);
+
     this.resetServiceForm();
     this.dom.modalServiceTitle.textContent = "Chỉnh sửa Dịch vụ";
     this.dom.serviceIdInput.value = srv.id;
@@ -503,6 +556,8 @@ class ServicesPageController {
     const catObj = store.categories.getById(categoryId);
     const categorySlug = catObj ? catObj.slug : categoryId;
 
+    let targetServiceId = id;
+
     if (id) {
       // Cập nhật dịch vụ hiện có
       const updated = store.services.update(id, {
@@ -525,6 +580,7 @@ class ServicesPageController {
     } else {
       // Tạo mới dịch vụ
       const newId = `srv_${Date.now()}`;
+      targetServiceId = newId;
       const created = store.services.create({
         id: newId,
         name,
@@ -545,6 +601,46 @@ class ServicesPageController {
       }
     }
 
+    // Đồng bộ phân công chuyên viên phụ trách an toàn (Tùy chọn)
+    if (targetServiceId && this.dom.serviceStaffChecklist) {
+      const selectedStaffIds = Array.from(
+        this.dom.serviceStaffChecklist.querySelectorAll('input[type="checkbox"]:checked')
+      ).map((cb) => cb.value);
+
+      const allActiveStaff = store.staff.getActive();
+      const blockedStaffNames = [];
+
+      allActiveStaff.forEach((stf) => {
+        const hasSrv = Array.isArray(stf.assignedServiceIds) && stf.assignedServiceIds.includes(targetServiceId);
+        const shouldHave = selectedStaffIds.includes(stf.id);
+
+        if (shouldHave && !hasSrv) {
+          const currentList = Array.isArray(stf.assignedServiceIds) ? stf.assignedServiceIds : [];
+          store.staff.update(stf.id, {
+            assignedServiceIds: Array.from(new Set([...currentList, targetServiceId]))
+          });
+        } else if (!shouldHave && hasSrv) {
+          // Kiểm tra xem thợ có lịch hẹn tương lai chứa dịch vụ này không
+          const upcoming = store.staff.getUpcomingAppointments(stf.id);
+          const hasUpcomingForService = upcoming.some(
+            (apt) => Array.isArray(apt.serviceIds) && apt.serviceIds.includes(targetServiceId)
+          );
+          if (hasUpcomingForService) {
+            blockedStaffNames.push(stf.fullName || stf.name || stf.id);
+            return; // Chặn gỡ phân công của thợ này
+          }
+          const filteredList = (stf.assignedServiceIds || []).filter((sId) => sId !== targetServiceId);
+          store.staff.update(stf.id, { assignedServiceIds: filteredList });
+        }
+      });
+
+      if (blockedStaffNames.length > 0) {
+        toast.warning(
+          `Cảnh báo: Không thể gỡ chuyên viên (${blockedStaffNames.join(", ")}) do đang có lịch hẹn tương lai đặt dịch vụ này. Vui lòng điều chuyển lịch hẹn trước!`
+        );
+      }
+    }
+
     this.closeServiceModal();
     this.loadData();
     this.render();
@@ -557,16 +653,17 @@ class ServicesPageController {
     this.state.targetDeleteId = id;
     const isReferenced = store.services.isReferenced(id);
     this.state.targetDeleteReferenced = isReferenced;
+    const safeName = escapeHtml(srv.name || "Dịch vụ");
 
     if (isReferenced) {
       this.dom.deleteModalMsg.innerHTML = `
-        Dịch vụ <strong>${srv.name}</strong> đã có lịch hẹn liên kết trong hệ thống.
+        Dịch vụ <strong>${safeName}</strong> đã có lịch hẹn liên kết trong hệ thống.
       `;
       this.dom.deleteModalWarning.classList.remove("d-none");
       this.dom.btnConfirmDelete.textContent = "Xác nhận Ngưng hoạt động (Xóa mềm)";
     } else {
       this.dom.deleteModalMsg.innerHTML = `
-        Mày có chắc chắn muốn xóa vĩnh viễn dịch vụ <strong>${srv.name}</strong>? Thao tác này không thể hoàn tác.
+        Mày có chắc chắn muốn xóa vĩnh viễn dịch vụ <strong>${safeName}</strong>? Thao tác này không thể hoàn tác.
       `;
       this.dom.deleteModalWarning.classList.add("d-none");
       this.dom.btnConfirmDelete.textContent = "Xóa vĩnh viễn";
@@ -592,6 +689,14 @@ class ServicesPageController {
       if (result.softDeleted) {
         toast.info(`Dịch vụ "${serviceName}" đã được chuyển sang trạng thái ngưng hoạt động (xóa mềm) để bảo toàn lịch sử.`);
       } else {
+        // Dọn dẹp liên kết kỹ năng khỏi nhân viên khi xóa cứng
+        const allStaff = store.staff.getAll(true);
+        allStaff.forEach((stf) => {
+          if (Array.isArray(stf.assignedServiceIds) && stf.assignedServiceIds.includes(this.state.targetDeleteId)) {
+            const filtered = stf.assignedServiceIds.filter((id) => id !== this.state.targetDeleteId);
+            store.staff.update(stf.id, { assignedServiceIds: filtered });
+          }
+        });
         toast.success(`Đã xóa vĩnh viễn dịch vụ "${serviceName}".`);
       }
     } else {
