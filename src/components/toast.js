@@ -68,3 +68,9 @@ class ToastManager {
 }
 
 export const toast = new ToastManager();
+
+// Cho phép tầng dữ liệu/service phát sự kiện "showToast" mà không phải import UI
+window.addEventListener("showToast", (e) => {
+  const { message, type = "info", duration } = e.detail || {};
+  if (message) toast.show(message, type, duration);
+});

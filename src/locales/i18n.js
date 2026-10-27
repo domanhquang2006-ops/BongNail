@@ -62,6 +62,9 @@ export function setLocale(lang) {
   );
 }
 
+/** Alias tương thích */
+export const setLanguage = setLocale;
+
 /**
  * Tra cứu bản dịch theo key phân cấp (ví dụ: "common.save" hoặc "booking.step1")
  * @param {string} key 

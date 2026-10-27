@@ -1,61 +1,274 @@
 /**
- * BONG BEAUTY SALON — BOOKING PAGE STYLES
+ * BONG BEAUTY SALON — LUXURY EDITORIAL BOOKING PAGE STYLES
  * Phạm vi: Riêng cho trang Đặt lịch (Page-specific CSS)
+ * Thẩm mỹ: Luxury Beauty đồng bộ BongbeautyLanding (Charcoal / Champagne Gold / Warm Ivory)
  */
 
-.booking-header {
-  background-color: #FFFFFF;
-  border-bottom: 1px solid var(--color-gray-200);
-  padding: var(--space-4) 0;
+:root {
+  --lux-bg: #09090b;
+  --lux-surface: #121214;
+  --lux-surface-card: #18181b;
+  --lux-surface-hover: #222226;
+  --lux-border: #26262a;
+  --lux-border-subtle: #323238;
+  --lux-gold: #ff98a2;
+  --lux-gold-light: #ffb3bc;
+  --lux-gold-glow: rgba(255, 152, 162, 0.25);
+  --lux-gold-bg: rgba(255, 152, 162, 0.12);
+  --lux-text-primary: #efefef;
+  --lux-text-secondary: #d4d4d8;
+  --lux-text-muted: #a1a1aa;
+  --lux-text-dim: #71717a;
+  --lux-error: #f87171;
+  --lux-error-bg: rgba(239, 68, 68, 0.12);
+}
+
+body {
+  background-color: var(--lux-bg);
+  color: var(--lux-text-primary);
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+/* ==========================================================================
+   1. LUXURY STICKY HEADER & PROGRESS STRIP
+   ========================================================================== */
+.luxury-header {
+  background-color: rgba(9, 9, 11, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--lux-border);
+  padding: var(--space-3) 0 0 0;
   position: sticky;
   top: 0;
-  z-index: var(--z-sticky);
+  z-index: 100;
+  transition: all 0.3s ease;
+}
+
+.btn-luxury-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--lux-border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--lux-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.btn-luxury-back:hover {
+  border-color: var(--lux-gold);
+  color: var(--lux-gold);
+  background: var(--lux-gold-bg);
+}
+
+.btn-luxury-back .back-arrow {
+  font-size: 14px;
+  transition: transform 0.2s ease;
+}
+
+.btn-luxury-back:hover .back-arrow {
+  transform: translateX(-3px);
+}
+
+.luxury-brand-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.luxury-brand-logo .logo-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--lux-gold-bg);
+  border: 1px solid rgba(255, 152, 162, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lux-gold);
+  font-family: 'Noto Serif', serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.luxury-brand-logo .logo-text {
+  font-family: 'Noto Serif', serif;
+  font-size: 18px;
+  letter-spacing: 0.15em;
+  color: var(--lux-text-primary);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.btn-lang-toggle {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--lux-border-subtle);
+  background: transparent;
+  color: var(--lux-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: monospace;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-lang-toggle:hover {
+  color: var(--lux-gold);
+  border-color: var(--lux-gold);
+}
+
+.btn-lang-toggle.is-active {
+  background: var(--lux-gold);
+  color: #09090b;
+  border-color: var(--lux-gold);
+}
+
+/* Progress Steps Bar */
+.booking-progress-strip {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  margin-top: var(--space-3);
+  padding: 8px 0;
+  background: rgba(9, 9, 11, 0.6);
+}
+
+.progress-steps-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.progress-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--lux-text-dim);
+  transition: all 0.25s ease;
+  user-select: none;
+}
+
+.progress-step .step-idx {
+  font-family: monospace;
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--lux-border);
+}
+
+.progress-step.is-active {
+  color: var(--lux-gold);
+  font-weight: 600;
+}
+
+.progress-step.is-active .step-idx {
+  background: var(--lux-gold-bg);
+  border-color: var(--lux-gold);
+  color: var(--lux-gold);
+}
+
+.progress-step.is-done {
+  color: var(--lux-text-secondary);
+}
+
+.progress-step.is-done .step-idx {
+  background: rgba(255, 152, 162, 0.2);
+  border-color: var(--lux-gold);
+  color: var(--lux-gold);
+}
+
+.progress-line {
+  flex: 1;
+  height: 1px;
+  background: var(--lux-border);
+  margin: 0 8px;
+  transition: background 0.3s ease;
+}
+
+.progress-line.is-done {
+  background: var(--lux-gold);
+}
+
+/* ==========================================================================
+   2. MAIN BOOKING LAYOUT
+   ========================================================================= */
+.booking-main-container {
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-12);
 }
 
 .booking-layout {
   display: grid;
   grid-template-columns: 1fr 380px;
   gap: var(--space-8);
-  padding: var(--space-8) 0;
+  align-items: start;
 }
 
 @media (max-width: 992px) {
   .booking-layout {
     grid-template-columns: 1fr;
+    gap: var(--space-6);
   }
 }
 
+/* ==========================================================================
+   3. BOOKING STEP SECTIONS
+   ========================================================================== */
 .booking-step {
-  background: #FFFFFF;
-  border-radius: var(--radius-xl);
+  background: var(--lux-surface);
+  border-radius: var(--radius-lg);
   padding: var(--space-6);
   margin-bottom: var(--space-6);
-  border: 1px solid var(--color-gray-200);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--lux-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.25s ease;
+}
+
+.booking-step:hover {
+  border-color: var(--lux-border-subtle);
 }
 
 .booking-step-title {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
+  font-family: 'Noto Serif', serif;
   font-size: var(--font-size-xl);
+  color: var(--lux-text-primary);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .step-number {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-rose-soft);
-  color: var(--color-charcoal);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--lux-gold-bg);
+  border: 1px solid rgba(255, 152, 162, 0.35);
+  color: var(--lux-gold);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
+  font-size: 12px;
+  font-family: monospace;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
-/* Category Filter Tabs */
+/* ==========================================================================
+   4. STEP 1: CATEGORY TABS & SERVICE CARDS
+   ========================================================================== */
 .category-filter-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -64,29 +277,32 @@
 }
 
 .category-tab-btn {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-gray-300);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  background: #FFFFFF;
-  color: var(--color-gray-700);
+  padding: 7px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--lux-border);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--lux-text-muted);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: all 0.2s ease;
 }
 
 .category-tab-btn:hover {
-  border-color: var(--color-gold);
-  color: var(--color-charcoal);
+  border-color: var(--lux-gold);
+  color: var(--lux-text-primary);
+  background: rgba(255, 152, 162, 0.08);
 }
 
 .category-tab-btn.is-active {
-  background-color: var(--color-charcoal);
-  color: var(--color-ivory);
-  border-color: var(--color-charcoal);
+  background: var(--lux-gold);
+  color: #09090b;
+  border-color: var(--lux-gold);
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(255, 152, 162, 0.25);
 }
 
-/* Service Selection Grid */
+/* Services Grid */
 .service-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -94,12 +310,12 @@
 }
 
 .service-card {
-  border: 1px solid var(--color-gray-200);
+  border: 1px solid var(--lux-border);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: all var(--transition-fast);
-  background-color: #FFFFFF;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  background-color: var(--lux-surface-card);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -107,14 +323,16 @@
 }
 
 .service-card:hover {
-  border-color: var(--color-gold);
-  box-shadow: var(--shadow-md);
+  border-color: var(--lux-gold);
+  transform: translateY(-2px);
+  background-color: var(--lux-surface-hover);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 12px rgba(255, 152, 162, 0.1);
 }
 
 .service-card.is-selected {
-  border-color: var(--color-gold-dark);
-  background-color: var(--color-rose-light);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--lux-gold);
+  background-color: rgba(255, 152, 162, 0.08);
+  box-shadow: 0 0 0 1px var(--lux-gold), 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
 .service-card-header {
@@ -122,177 +340,245 @@
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: var(--space-2);
+  gap: var(--space-2);
 }
 
 .service-card-title {
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-charcoal-dark);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--lux-text-primary);
+  line-height: 1.4;
+}
+
+.service-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--lux-gold);
+  cursor: pointer;
+  border-radius: 4px;
 }
 
 .service-card-desc {
-  font-size: var(--font-size-xs);
-  color: var(--color-gray-600);
-  line-height: var(--line-height-normal);
+  font-size: 12px;
+  color: var(--lux-text-muted);
+  line-height: 1.5;
   margin-bottom: var(--space-3);
+  flex-grow: 1;
 }
 
 .service-card-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid var(--color-gray-100);
-  padding-top: var(--space-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: var(--space-3);
+  margin-top: auto;
+}
+
+.service-duration-badge,
+.service-card .badge,
+.service-card .badge-confirmed {
+  font-size: 11px;
+  color: var(--lux-text-secondary) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--lux-border) !important;
+  font-weight: 500;
 }
 
 .service-card-price {
-  font-weight: var(--font-weight-bold);
-  color: var(--color-gold-dark);
+  font-weight: 700;
+  color: var(--lux-gold);
   font-size: var(--font-size-sm);
+  letter-spacing: 0.02em;
 }
 
-.service-checkbox {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--color-gold);
-  cursor: pointer;
-}
-
-/* Staff Selection Cards */
+/* ==========================================================================
+   5. STEP 2: STAFF CARDS
+   ========================================================================== */
 .staff-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: var(--space-4);
   margin-top: var(--space-4);
 }
 
 .staff-card {
-  border: 1px solid var(--color-gray-200);
+  border: 1px solid var(--lux-border);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: all var(--transition-fast);
-  background: #FFFFFF;
+  transition: all 0.25s ease;
+  background: var(--lux-surface-card);
   text-align: center;
 }
 
 .staff-card:hover {
-  border-color: var(--color-gold);
+  border-color: var(--lux-gold);
+  background-color: var(--lux-surface-hover);
+  transform: translateY(-2px);
 }
 
 .staff-card.is-selected {
-  border-color: var(--color-gold-dark);
-  background-color: var(--color-rose-light);
+  border-color: var(--lux-gold);
+  background-color: rgba(255, 152, 162, 0.08);
+  box-shadow: 0 0 0 1px var(--lux-gold);
 }
 
 .staff-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-rose-soft);
-  color: var(--color-charcoal);
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-sm);
+  background: var(--lux-gold-bg);
+  border: 1px solid rgba(255, 152, 162, 0.4);
+  color: var(--lux-gold);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto var(--space-2) auto;
-  font-weight: var(--font-weight-bold);
+  margin: 0 auto var(--space-3) auto;
+  font-weight: 700;
+  font-family: 'Noto Serif', serif;
+  font-size: 16px;
 }
 
-/* Time Slots Grid */
+.staff-name {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--lux-text-primary);
+  margin-bottom: 2px;
+}
+
+.staff-role {
+  font-size: 11px;
+  color: var(--lux-text-muted);
+}
+
+/* ==========================================================================
+   6. STEP 3: DATE & TIME SLOTS
+   ========================================================================== */
 .time-slots-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .time-slot-btn {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-gray-300);
-  background: #FFFFFF;
-  color: var(--color-charcoal);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--lux-border);
+  background: var(--lux-surface-card);
+  color: var(--lux-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  font-family: monospace;
   text-align: center;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: all 0.2s ease;
 }
 
 .time-slot-btn:hover:not(:disabled) {
-  border-color: var(--color-gold);
-  background: var(--color-gray-50);
+  border-color: var(--lux-gold);
+  background: var(--lux-surface-hover);
+  color: var(--lux-gold);
 }
 
 .time-slot-btn.is-selected {
-  background-color: var(--color-charcoal);
-  color: var(--color-ivory);
-  border-color: var(--color-charcoal);
+  background-color: var(--lux-gold);
+  color: #09090b;
+  border-color: var(--lux-gold);
+  box-shadow: 0 4px 12px rgba(255, 152, 162, 0.3);
 }
 
 .time-slot-btn:disabled {
-  background-color: var(--color-gray-100);
-  color: var(--color-gray-400);
-  border-color: var(--color-gray-200);
+  background-color: rgba(255, 255, 255, 0.02);
+  color: var(--lux-text-dim);
+  border-color: rgba(255, 255, 255, 0.04);
   cursor: not-allowed;
-  opacity: 0.65;
+  opacity: 0.4;
   text-decoration: line-through;
 }
 
-/* Form Styles */
+/* ==========================================================================
+   7. STEP 4: CUSTOMER FORM INPUTS
+   ========================================================================== */
 .form-group {
   margin-bottom: var(--space-4);
 }
 
 .form-label {
   display: block;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-charcoal);
-  margin-bottom: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--lux-text-secondary);
+  margin-bottom: 6px;
+  letter-spacing: 0.02em;
 }
 
 .form-input,
 .form-select,
 .form-textarea {
   width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-gray-300);
-  background-color: #FFFFFF;
-  color: var(--color-charcoal);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--lux-border);
+  background-color: var(--lux-surface-card);
+  color: var(--lux-text-primary);
   font-size: var(--font-size-sm);
-  transition: border-color var(--transition-fast);
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
 }
 
 .form-input:focus,
 .form-select:focus,
 .form-textarea:focus {
-  border-color: var(--color-gold);
+  border-color: var(--lux-gold);
   outline: none;
+  background-color: var(--lux-surface-hover);
+  box-shadow: 0 0 0 2px var(--lux-gold-glow);
 }
 
 .form-input.is-invalid {
-  border-color: var(--color-error);
-  background-color: #FEF2F2;
+  border-color: var(--lux-error);
+  background-color: var(--lux-error-bg);
 }
 
 .form-error-msg {
-  color: var(--color-error);
-  font-size: var(--font-size-xs);
-  margin-top: var(--space-1);
+  color: var(--lux-error);
+  font-size: 11px;
+  margin-top: 4px;
   display: block;
 }
 
-/* Floating Booking Summary */
+/* Custom styling for date picker in dark theme */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.8) sepia(0.3) saturate(2) hue-rotate(5deg);
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   8. FLOATING SUMMARY CARD (DESKTOP)
+   ========================================================================== */
 .booking-summary-card {
-  background: #FFFFFF;
-  border-radius: var(--radius-xl);
+  background: var(--lux-surface);
+  border-radius: var(--radius-lg);
   padding: var(--space-6);
-  border: 1px solid var(--color-gray-200);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--lux-border);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
   position: sticky;
-  top: 100px;
+  top: 130px;
+}
+
+.summary-card-title {
+  font-family: 'Noto Serif', serif;
+  font-size: var(--font-size-lg);
+  color: var(--lux-text-primary);
+  margin-bottom: var(--space-4);
+  font-weight: 600;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--lux-border);
 }
 
 .selected-services-summary-list {
@@ -305,7 +591,250 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--space-2) 0;
-  border-bottom: 1px dashed var(--color-gray-200);
+  padding: 8px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+  font-size: var(--font-size-xs);
+  color: var(--lux-text-secondary);
+}
+
+.summary-details-block {
+  border-top: 1px solid var(--lux-border);
+  padding: var(--space-3) 0;
+}
+
+.summary-row {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.summary-label {
+  color: var(--lux-text-muted);
+}
+
+.summary-value {
+  color: var(--lux-text-primary);
+  font-weight: 500;
+}
+
+.summary-totals-block {
+  border-top: 1px solid var(--lux-border);
+  padding: var(--space-3) 0 var(--space-2) 0;
+}
+
+.summary-total-row {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.summary-total-label {
   font-size: var(--font-size-sm);
+  color: var(--lux-text-secondary);
+  font-weight: 600;
+}
+
+.summary-total-price {
+  color: var(--lux-gold);
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  letter-spacing: 0.02em;
+}
+
+/* Luxury Gold Button */
+.btn-luxury-gold {
+  background-color: var(--lux-gold);
+  color: #09090b;
+  border: 1px solid var(--lux-gold);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 16px rgba(255, 152, 162, 0.2);
+}
+
+.btn-luxury-gold:hover:not(:disabled) {
+  background-color: var(--lux-gold-light);
+  border-color: var(--lux-gold-light);
+  box-shadow: 0 6px 20px rgba(255, 152, 162, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-luxury-gold:disabled {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: transparent;
+  color: var(--lux-text-dim);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* ==========================================================================
+   9. MOBILE STICKY SUMMARY BAR & RESPONSIVE
+   ========================================================================== */
+.mobile-sticky-summary {
+  display: none;
+}
+
+@media (max-width: 992px) {
+  /* Show Mobile Sticky Summary Bar */
+  .mobile-sticky-summary {
+    display: block;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 120;
+    background: rgba(18, 18, 20, 0.95);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255, 152, 162, 0.35);
+    padding: 10px 16px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 14px));
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.7);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+  }
+
+  .mobile-summary-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .mobile-summary-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .mobile-summary-status-line {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--lux-gold);
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  .mobile-summary-values {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .mobile-summary-price {
+    font-size: 16px;
+    color: var(--lux-text-primary);
+    font-weight: 700;
+  }
+
+  .mobile-summary-duration {
+    font-size: 11px;
+    color: var(--lux-text-muted);
+  }
+
+  .mobile-action-btn {
+    padding: 8px 18px;
+    font-size: 12px;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Cushion space at the bottom of the body so nothing is obscured */
+  body {
+    padding-bottom: calc(85px + env(safe-area-inset-bottom, 16px));
+  }
+
+  /* Hide Desktop Summary Card when on Mobile */
+  .booking-summary-column {
+    display: none;
+  }
+
+  .booking-step {
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+
+  .service-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .luxury-header .container {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-actions-wrap {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 480px) {
+  .staff-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .btn-luxury-back {
+    padding: 5px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .luxury-header .container {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-actions-wrap {
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  #btn-open-lookup {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .luxury-brand-logo .logo-text {
+    font-size: 16px;
+  }
+
+  .progress-step .step-name {
+    display: none;
+  }
+
+  .progress-step .step-idx {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+}
+
+/* Handling short viewports or virtual keyboard */
+@media (max-height: 480px) {
+  .booking-progress-strip {
+    display: none;
+  }
+
+  .mobile-sticky-summary {
+    padding: 6px 12px;
+  }
 }

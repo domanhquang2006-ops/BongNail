@@ -26,11 +26,15 @@ export const en = {
     english: "English",
     backToHome: "Back to Home",
     viewAdmin: "Admin Portal",
-    viewBooking: "Book Now"
+    viewBooking: "Book Now",
+    clearFilters: "Clear Filters",
+    clearFiltersNow: "Clear filters now",
+    resetFiltersTitle: "Reset filters"
   },
   nav: {
     dashboard: "Dashboard",
     appointments: "Appointments",
+    categories: "Categories",
     services: "Services",
     staff: "Staff",
     customers: "Customers",
@@ -58,7 +62,19 @@ export const en = {
     confirmBooking: "Confirm Booking",
     bookingSuccess: "Booking Confirmed!",
     bookingCode: "Your Booking Code",
-    keepCodeNote: "Please present this code when arriving at the salon."
+    keepCodeNote: "Please present this code when arriving at the salon.",
+    lookupBtn: "Lookup Booking",
+    lookupModalTitle: "Lookup Salon Appointment",
+    lookupCodeLabel: "Booking code (e.g. BB7K3QX2)",
+    lookupPhoneLabel: "Phone number used when booking",
+    lookupSubmit: "Lookup",
+    lookupNotFound: "No matching appointment found. Please verify your exact Booking Code and Phone number.",
+    cancelBookingBtn: "Cancel Appointment",
+    cancelConfirmTitle: "Confirm Appointment Cancellation",
+    cancelReasonLabel: "Cancellation Reason:",
+    cancelSuccess: "Appointment cancelled successfully! The time slot has been released.",
+    cancelPastError: "Cannot cancel an appointment that occurred in the past.",
+    cancelInvalidStatusError: "The appointment cannot be cancelled in its current status."
   },
   status: {
     pending: "Pending",
@@ -69,17 +85,93 @@ export const en = {
     cancelled: "Cancelled",
     no_show: "No Show"
   },
+  appointments: {
+    managementTitle: "Appointment Management — BongBeauty Admin",
+    title: "Appointment Management",
+    noMatchTitle: "No appointments match your filters",
+    noMatchSub: "Try changing date, status, or clearing your search keywords.",
+    createBtn: "Create Appointment",
+    createModalTitle: "Create New Salon Appointment",
+    createSuccess: "Appointment created successfully!",
+    newCustomerOption: "+ Enter new / Walk-in customer"
+  },
+  settings: {
+    title: "Salon Settings",
+    modalTitle: "⚙️ Salon Operational Settings",
+    salonName: "Salon Name",
+    hotline: "Hotline Phone",
+    openTime: "Opening Time",
+    closeTime: "Closing Time",
+    slotInterval: "Slot Interval (mins)",
+    bufferTime: "Buffer / Turnaround Time (mins)",
+    saveBtn: "Save Settings",
+    saveSuccess: "Salon settings updated successfully!",
+    errNameRequired: "Salon name cannot be empty.",
+    errInvalidTime: "Closing time must be after opening time on the same day.",
+    errInvalidHotline: "Invalid hotline phone format."
+  },
+  customers: {
+    addTitle: "Add Customer Profile",
+    editTitle: "Edit Customer Profile",
+    fullName: "Full Name",
+    phone: "Phone Number",
+    email: "Email (Optional)",
+    tier: "Membership Tier",
+    status: "Profile Status",
+    notes: "Customer Notes & Preferences",
+    errName: "Full name is required (at least 2 characters).",
+    errPhone: "Phone number is required (10 digits).",
+    errPhoneDuplicate: "This phone number is already registered!",
+    errEmail: "Invalid email format.",
+    saveBtn: "Save Customer",
+    noMatchTitle: "No customers found",
+    noMatchSub: "Try changing your search keyword or adjusting filters."
+  },
+  services: {
+    noMatchTitle: "No services found",
+    noMatchSub: "Try changing your search terms or adjusting filters."
+  },
+  staff: {
+    noMatchTitle: "No staff found",
+    noMatchSub: "Try changing your search terms or adjusting the status filter."
+  },
+  categories: {
+    noMatchTitle: "No categories found",
+    noMatchSub: "Try changing your search terms or adjusting filters.",
+    noCategoriesTitle: "No categories yet",
+    noCategoriesSub: "Click \"+ Add New Category\" to start setting up salon services."
+  },
   dashboard: {
     title: "Salon Management Dashboard",
+    periodFilter: "Time Period",
+    periodToday: "Today",
+    period7Days: "Last 7 Days",
+    periodWeek: "This Week",
+    periodThisMonth: "This Month",
+    periodMonth: "This Month",
+    periodAll: "All Time",
     totalBookings: "Total Bookings",
     todayBookings: "Today's Bookings",
     pendingBookings: "Pending Review",
     completedBookings: "Completed",
-    estimatedRevenue: "Estimated Revenue",
-    totalCustomers: "Total Customers",
-    totalStaff: "Total Staff",
-    popularServices: "Popular Services",
-    recentAppointments: "Recent Appointments"
+    cancelledBookings: "Cancelled",
+    activeBookingsValue: "Active Bookings Value",
+    completedServicesValue: "Completed Services Value",
+    markedAsPaidValue: "Collected revenue",
+    currentResources: "Current Salon Resources",
+    activeCustomers: "Active Customers",
+    activeServices: "Active Services",
+    activeStaff: "Active Staff",
+    upcomingAppointments: "Upcoming Appointments",
+    topServices: "Top Booked Services",
+    completionRate: "Completion Rate",
+    noUpcoming: "No upcoming appointments found in the system.",
+    noTopServices: "No service statistics available for this period.",
+    paidDemoNote: "Money actually received (SePay transfers + cash at counter)",
+    activeValueNote: "Total value of non-cancelled bookings in period",
+    completedValueNote: "Total value of services fully completed",
+    viewAll: "View All →",
+    details: "Details"
   },
   validation: {
     required: "This field is required.",
@@ -97,5 +189,19 @@ export const en = {
     deleteSuccess: "Record deleted successfully.",
     saveSuccess: "Information saved successfully.",
     errorOccurred: "An error occurred. Please try again."
+  },
+  landing: {
+    heroMeta: "PROFESSIONAL BEAUTY SALON BOOKING SYSTEM • EST. 2026",
+    heroTagline: "Herbal Wellness Sanctuary & Contemporary Nail Artistry",
+    bookNowBtn: "Book Appointment Now",
+    exploreBtn: "Explore Services",
+    whyTitle: "WHY BONGBEAUTY?",
+    whySub: "UNCOMPROMISING SERVICE STANDARDS",
+    stickyRunwayText: "ELEVATING SALON EXPERIENCES",
+    stickyRunwaySub: "THE NEW BENCHMARK FOR MODERN BEAUTY OPERATIONS",
+    portalClientTitle: "Customer Booking App",
+    portalClientDesc: "Browse services, choose preferred specialists, query real-time availability and manage appointments online seamlessly.",
+    portalAdminTitle: "Salon Management Portal",
+    portalAdminDesc: "Complete operational control over bookings, service catalog, staff shift schedules, and salon parameters."
   }
 };

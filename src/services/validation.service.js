@@ -5,6 +5,7 @@
  */
 
 import { t } from "../locales/i18n.js";
+import { getSalonNow, normalizePhone } from "../utils/helpers.js";
 
 class ValidationService {
   /**
@@ -14,7 +15,7 @@ class ValidationService {
    */
   isValidVietnamesePhone(phone) {
     if (!phone || typeof phone !== "string") return false;
-    const cleanPhone = phone.replace(/[\s.-]/g, "");
+    const cleanPhone = normalizePhone(phone); // chấp nhận 0912 345 678, 0912.345.678, +84912345678
     const regex = /^0\d{9}$/;
     return regex.test(cleanPhone);
   }
@@ -37,13 +38,8 @@ class ValidationService {
    */
   isNotPastDate(dateStr) {
     if (!dateStr) return false;
-    const selectedDate = new Date(dateStr);
-    selectedDate.setHours(0, 0, 0, 0);
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    return selectedDate.getTime() >= today.getTime();
+    // So sánh chuỗi YYYY-MM-DD với "hôm nay" theo giờ salon (không phụ thuộc múi giờ trình duyệt)
+    return dateStr >= getSalonNow().date;
   }
 
   /**

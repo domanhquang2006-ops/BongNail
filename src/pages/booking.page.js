@@ -11,10 +11,21 @@ import { availabilityEngine } from "../services/availability.service.js";
 import { validationService } from "../services/validation.service.js";
 import { bookingService } from "../services/booking.service.js";
 import { formatCurrency, formatDuration, formatDate } from "../utils/formatters.js";
-import { escapeHtml } from "../utils/helpers.js";
+import { escapeHtml, createModalA11y, generateIdempotencyKey, getSalonNow, normalizePhone } from "../utils/helpers.js";
+import { scrollLockManager } from "../utils/scroll-lock.js";
 import { toast } from "../components/toast.js";
 import { modal } from "../components/modal.js";
 import { t } from "../locales/i18n.js";
+import { isRemote } from "../core/config.js";
+import { syncNow } from "../core/sync.service.js";
+import { SALON_EVENTS } from "../core/events.js";
+import {
+  isPaymentEnabled,
+  buildQrUrl,
+  describePayment,
+  formatCountdown,
+  watchPayment
+} from "../services/payment.service.js";
 
 export class BookingPageController {
   constructor() {
@@ -28,47 +39,257 @@ export class BookingPageController {
       customerName: "",
       phone: "",
       email: "",
-      notes: ""
+      notes: "",
+      // Khóa chống gửi trùng: sinh khi bấm đặt lịch, giữ cùng bản nháp; đổi nội dung đặt thì bỏ khóa
+      idempotencyKey: null
     };
 
+    this.isSubmitting = false;
     this.dom = {};
+    this.lookupModalA11y = null;
+    this.cancelModalA11y = null;
+    this.targetCancelAptId = null;
+    this.targetCancelCode = null;
+    this.isLookupInitialized = false;
+    this.isInitialized = false;
+    this.dataReady = false;
+    this.draftRestored = false;
+    this.keySignature = null;
+    this.draftTimer = null;
+    this.stopPaymentWatch = null;
+    this.countdownTimer = null;
   }
 
+  /** "Hôm nay" theo giờ salon (không phụ thuộc múi giờ trình duyệt) */
   getTodayDateString() {
-    const today = new Date();
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, "0");
-    const dd = String(today.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
+    return getSalonNow().date;
   }
 
+  /** Cộng n ngày vào chuỗi YYYY-MM-DD (không lệch múi giờ) */
+  addDays(dateStr, days) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  getMaxBookingDate() {
+    const horizon = Number(store.getSettings().bookingHorizonDays) || 60;
+    return this.addDays(this.getTodayDateString(), horizon);
+  }
+
+  getLandingUrl() {
+    const isDev = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+
+    // 1. Môi trường phát triển cục bộ (dev):
+    if (isDev) {
+      if (window.BONG_BEAUTY_CONFIG?.landingUrlDev) {
+        return window.BONG_BEAUTY_CONFIG.landingUrlDev;
+      }
+      const metaDev = document.querySelector('meta[name="landing-url-dev"]');
+      if (metaDev?.getAttribute("content")) {
+        return metaDev.getAttribute("content");
+      }
+      return "http://localhost:5174/";
+    }
+
+    // 2. Môi trường Production:
+    // a. Cấu hình tường minh toàn cục (khi Landing và Booking deploy domain riêng biệt)
+    if (window.BONG_BEAUTY_CONFIG?.landingUrl) {
+      return window.BONG_BEAUTY_CONFIG.landingUrl;
+    }
+    // b. Cấu hình tường minh qua thẻ meta
+    const metaProd = document.querySelector('meta[name="landing-url"]');
+    const prodContent = metaProd?.getAttribute("content");
+    if (prodContent && prodContent !== "") {
+      return prodContent;
+    }
+    // c. Fallback mặc định
+    return `${window.location.origin}/`;
+  }
+
+  /**
+   * Khởi tạo trang. Chỉ gắn sự kiện MỘT lần; các lần gọi sau (khi dữ liệu sẵn sàng/được làm mới)
+   * chỉ vẽ lại giao diện, tránh nhân đôi listener.
+   */
   init() {
+    if (this.isInitialized) {
+      this.refresh();
+      return;
+    }
+    this.isInitialized = true;
     this.cacheDomElements();
+    this.dataReady = store.categories.getAll().length > 0;
+
+    // Thiết lập điều hướng quay lại Landing theo cấu hình môi trường
+    if (this.dom.backLink) {
+      this.dom.backLink.href = this.getLandingUrl();
+    }
+
+    this.initDatePicker();
+    this.tryRestoreDraft();
     this.renderCategoryFilter();
     this.renderServicesList();
     this.renderStaffOptions();
-    this.initDatePicker();
     this.refreshTimeSlots();
     this.updateSummary();
     this.bindEvents();
+    this.initBookingLookup();
+    this.bindOfflineBanner();
 
     // Lắng nghe sự kiện chuyển đổi ngôn ngữ để cập nhật lại nhãn động
-    window.addEventListener("languageChanged", () => {
-      this.renderCategoryFilter();
-      this.renderServicesList();
-      this.renderStaffOptions();
-      this.refreshTimeSlots();
-      this.updateSummary();
+    window.addEventListener("languageChanged", () => this.refresh());
+
+    // Dữ liệu (catalog/khung giờ bận) được làm mới từ Supabase hoặc từ tab admin => vẽ lại, không gắn lại sự kiện
+    window.addEventListener("salonStorageUpdated", () => this.refresh());
+  }
+
+  /** Vẽ lại giao diện theo dữ liệu mới nhất (không gắn thêm listener) */
+  refresh() {
+    if (!this.dataReady && store.categories.getAll().length > 0) this.dataReady = true;
+    this.tryRestoreDraft();
+    this.renderCategoryFilter();
+    this.renderServicesList();
+    this.renderStaffOptions();
+    this.refreshTimeSlots();
+    this.updateSummary();
+  }
+
+  /** main.js báo dữ liệu đã sẵn sàng (đã nạp seed hoặc đã đồng bộ lần đầu) */
+  markDataReady() {
+    this.dataReady = true;
+    this.init();
+  }
+
+  /* ---------------- Bản nháp & khóa chống gửi trùng ---------------- */
+
+  /** Chuỗi đặc trưng của nội dung đặt lịch; đổi nội dung thì khóa chống gửi trùng cũ không còn đúng */
+  getBookingSignature() {
+    return JSON.stringify([
+      Array.from(this.state.selectedServiceIds).sort(),
+      this.state.staffId,
+      this.state.date,
+      this.state.startTime,
+      this.state.customerName.trim(),
+      normalizePhone(this.state.phone),
+      this.state.email.trim(),
+      this.state.notes.trim()
+    ]);
+  }
+
+  buildDraftPayload() {
+    return {
+      serviceIds: Array.from(this.state.selectedServiceIds),
+      staffId: this.state.staffId,
+      date: this.state.date,
+      startTime: this.state.startTime,
+      customerName: this.state.customerName,
+      phone: this.state.phone,
+      email: this.state.email,
+      notes: this.state.notes,
+      idempotencyKey: this.state.idempotencyKey
+    };
+  }
+
+  /** Lưu bản nháp (debounce 400ms) — gọi mỗi khi khách đổi bất kỳ lựa chọn nào */
+  scheduleDraftSave() {
+    if (this.state.idempotencyKey && this.getBookingSignature() !== this.keySignature) {
+      this.state.idempotencyKey = null;
+    }
+    clearTimeout(this.draftTimer);
+    this.draftTimer = setTimeout(() => store.saveBookingDraft(this.buildDraftPayload()), 400);
+  }
+
+  /**
+   * Khôi phục bản nháp còn hạn (≤ 24h) khi dữ liệu catalog đã sẵn sàng.
+   * Chỉ giữ dịch vụ/thợ còn hợp lệ; giờ hẹn được kiểm tra lại bởi refreshTimeSlots().
+   */
+  tryRestoreDraft() {
+    if (this.draftRestored || !this.dataReady) return;
+    this.draftRestored = true;
+
+    const draft = store.getBookingDraft();
+    if (!draft) return;
+
+    const validServiceIds = (draft.serviceIds || []).filter((id) => {
+      const srv = store.services.getById(id);
+      return srv && srv.status === "active" && !srv.isDeleted;
     });
 
-    // Lắng nghe cập nhật kho lưu trữ từ admin để cập nhật lại danh mục và dịch vụ
-    window.addEventListener("salonStorageUpdated", () => {
-      this.renderCategoryFilter();
-      this.renderServicesList();
-      this.renderStaffOptions();
-      this.refreshTimeSlots();
-      this.updateSummary();
+    const today = this.getTodayDateString();
+    const dateOk = draft.date && draft.date >= today && draft.date <= this.getMaxBookingDate();
+    const staffOk =
+      !draft.staffId ||
+      draft.staffId === "any" ||
+      store.staff.getStaffForServices(validServiceIds).some((stf) => stf.id === draft.staffId);
+
+    this.state.selectedServiceIds = new Set(validServiceIds);
+    this.state.staffId = staffOk && draft.staffId ? draft.staffId : "any";
+    this.state.date = dateOk ? draft.date : today;
+    this.state.startTime = dateOk ? draft.startTime || null : null;
+    this.state.customerName = draft.customerName || "";
+    this.state.phone = draft.phone || "";
+    this.state.email = draft.email || "";
+    this.state.notes = draft.notes || "";
+    this.state.idempotencyKey = draft.idempotencyKey || null;
+    this.keySignature = this.state.idempotencyKey ? this.getBookingSignature() : null;
+
+    if (this.dom.dateInput) this.dom.dateInput.value = this.state.date;
+    if (this.dom.inputName) this.dom.inputName.value = this.state.customerName;
+    if (this.dom.inputPhone) this.dom.inputPhone.value = this.state.phone;
+    if (this.dom.inputEmail) this.dom.inputEmail.value = this.state.email;
+    if (this.dom.inputNotes) this.dom.inputNotes.value = this.state.notes;
+
+    const hadContent = validServiceIds.length > 0 || this.state.customerName || this.state.phone;
+    if (hadContent) this.showDraftNotice();
+  }
+
+  showDraftNotice() {
+    const box = document.getElementById("draft-notice");
+    if (!box) return;
+    box.classList.remove("d-none");
+    const btn = document.getElementById("btn-discard-draft");
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        clearTimeout(this.draftTimer);
+        store.clearBookingDraft();
+        box.classList.add("d-none");
+        this.resetBookingForm();
+      });
+    }
+  }
+
+  /* ---------------- Banner mất mạng ---------------- */
+
+  bindOfflineBanner() {
+    const banner = document.getElementById("offline-banner");
+    const retryBtn = document.getElementById("btn-offline-retry");
+    if (!banner) return;
+
+    retryBtn?.addEventListener("click", async () => {
+      retryBtn.disabled = true;
+      await syncNow();
+      retryBtn.disabled = false;
     });
+
+    window.addEventListener(SALON_EVENTS.SYNC_STATUS, (e) => {
+      const { ok, isNetwork } = e.detail || {};
+      if (ok) this.setOfflineBanner(false);
+      else if (isNetwork) this.setOfflineBanner(true);
+    });
+    window.addEventListener("offline", () => this.setOfflineBanner(true));
+    window.addEventListener("online", () => syncNow());
+    if (isRemote() && typeof navigator !== "undefined" && navigator.onLine === false) {
+      this.setOfflineBanner(true);
+    }
+  }
+
+  setOfflineBanner(visible, message) {
+    const banner = document.getElementById("offline-banner");
+    if (!banner) return;
+    const text = document.getElementById("offline-banner-text");
+    if (text && message) text.textContent = message;
+    banner.classList.toggle("d-none", !visible);
   }
 
   cacheDomElements() {
@@ -85,13 +306,35 @@ export class BookingPageController {
     this.dom.inputEmail = document.getElementById("cust-email");
     this.dom.inputNotes = document.getElementById("cust-notes");
 
-    // Summary Card
+    // Summary Card (Desktop)
     this.dom.summaryServicesList = document.getElementById("summary-services-list");
     this.dom.summaryDuration = document.getElementById("summary-duration");
     this.dom.summaryPrice = document.getElementById("summary-price");
     this.dom.summaryStaff = document.getElementById("summary-staff");
     this.dom.summaryDateTime = document.getElementById("summary-datetime");
     this.dom.submitBtn = document.getElementById("btn-submit-booking");
+
+    // Mobile Sticky Summary Bar & Navigation
+    this.dom.mobileSummaryBar = document.getElementById("mobile-summary-bar");
+    this.dom.mobileStepStatus = document.getElementById("mobile-step-status");
+    this.dom.mobileSummaryPrice = document.getElementById("mobile-summary-price");
+    this.dom.mobileSummaryDuration = document.getElementById("mobile-summary-duration");
+    this.dom.mobileSubmitBtn = document.getElementById("btn-mobile-submit-booking");
+    this.dom.mobileBtnText = document.getElementById("mobile-btn-text");
+    this.dom.backLink = document.getElementById("back-to-landing");
+
+    // Step Progress Strip
+    this.dom.progSteps = [
+      document.getElementById("progress-step-1"),
+      document.getElementById("progress-step-2"),
+      document.getElementById("progress-step-3"),
+      document.getElementById("progress-step-4")
+    ];
+    this.dom.progLines = [
+      document.getElementById("progress-line-1"),
+      document.getElementById("progress-line-2"),
+      document.getElementById("progress-line-3")
+    ];
   }
 
   /**
@@ -103,7 +346,7 @@ export class BookingPageController {
 
     const activeCats = store.categories.getActive();
     if (activeCats.length === 0) {
-      this.dom.categoryTabs.innerHTML = `<span class="text-muted" style="font-size: var(--font-size-sm); padding: var(--space-2) 0;">Tiệm đang cập nhật danh mục dịch vụ.</span>`;
+      this.dom.categoryTabs.innerHTML = `<span class="text-muted" style="font-size: var(--font-size-sm); padding: var(--space-2) 0;">${this.dataReady ? "Tiệm đang cập nhật danh mục dịch vụ." : "Đang tải danh mục dịch vụ..."}</span>`;
       return;
     }
 
@@ -147,13 +390,15 @@ export class BookingPageController {
     // Kiểm tra xem tiệm có danh mục hoạt động nào không
     const activeCats = store.categories.getActive();
     if (activeCats.length === 0) {
-      this.dom.servicesGrid.innerHTML = `
+      this.dom.servicesGrid.innerHTML = this.dataReady
+        ? `
         <div class="empty-state" style="grid-column: 1 / -1; padding: var(--space-6); text-align: center;">
           <div style="font-size: 2.5rem; margin-bottom: var(--space-2);">💆‍♀️</div>
           <h3 style="font-size: var(--font-size-base); color: var(--color-charcoal-dark); margin-bottom: var(--space-1);">Chưa có dịch vụ nào khả dụng</h3>
-          <p style="font-size: var(--font-size-sm); color: var(--color-gray-500);">Chủ salon vui lòng vào trang Quản trị &rarr; Danh mục & Dịch vụ để thiết lập menu dịch vụ cho tiệm.</p>
+          <p style="font-size: var(--font-size-sm); color: var(--color-gray-500);">Salon đang cập nhật menu dịch vụ. Quý khách vui lòng quay lại sau hoặc liên hệ hotline để được hỗ trợ.</p>
         </div>
-      `;
+      `
+        : `<div class="text-muted" style="grid-column: 1 / -1; padding: var(--space-4);">Đang tải danh sách dịch vụ salon...</div>`;
       return;
     }
 
@@ -312,11 +557,20 @@ export class BookingPageController {
   initDatePicker() {
     if (!this.dom.dateInput) return;
     this.dom.dateInput.min = this.getTodayDateString();
+    this.dom.dateInput.max = this.getMaxBookingDate(); // khớp giới hạn đặt trước của server
     this.dom.dateInput.value = this.state.date;
 
     this.dom.dateInput.addEventListener("change", (e) => {
+      const picked = e.target.value;
+      // Người dùng gõ/chọn ngoài khoảng cho phép (quá khứ hoặc quá xa) => đưa về ngày hợp lệ gần nhất
+      if (!picked || picked < this.dom.dateInput.min) {
+        e.target.value = this.dom.dateInput.min;
+      } else if (picked > this.dom.dateInput.max) {
+        e.target.value = this.dom.dateInput.max;
+      }
       this.state.date = e.target.value;
       this.state.startTime = null; // Đổi ngày thì reset giờ
+      if (isRemote()) syncNow(); // lấy khung giờ bận mới nhất
       this.refreshTimeSlots();
       this.updateSummary();
     });
@@ -355,6 +609,8 @@ export class BookingPageController {
 
     const availableStaff = store.staff.getStaffForServices(selectedIds);
     if (availableStaff.length === 0) {
+      this.state.startTime = null;
+      this.state.endTime = null;
       this.dom.slotsContainer.innerHTML = `
         <div class="text-muted" style="grid-column: 1 / -1; padding: var(--space-4); text-align: center;">
           Chưa có khung giờ khả dụng do dịch vụ chưa có chuyên viên phụ trách. Vui lòng chọn dịch vụ khác.
@@ -364,12 +620,25 @@ export class BookingPageController {
     }
 
     if (slots.length === 0) {
+      this.state.startTime = null;
+      this.state.endTime = null;
       this.dom.slotsContainer.innerHTML = `
         <div class="text-muted" style="grid-column: 1 / -1; padding: var(--space-4); text-align: center;">
           Không có khung giờ nào khả dụng vào ngày đã chọn. Vui lòng chọn ngày hoặc chuyên viên khác.
         </div>
       `;
       return;
+    }
+
+    // Tự động kiểm tra lại tính khả dụng của slot đã chọn sau khi đổi dịch vụ hoặc chuyên viên
+    if (this.state.startTime) {
+      const currentSelectedSlot = slots.find((s) => s.time === this.state.startTime);
+      if (!currentSelectedSlot || !currentSelectedSlot.available) {
+        this.state.startTime = null;
+        this.state.endTime = null;
+      } else {
+        this.state.endTime = currentSelectedSlot.endTime;
+      }
     }
 
     slots.forEach((slot) => {
@@ -396,31 +665,31 @@ export class BookingPageController {
   }
 
   /**
-   * Cập nhật thẻ tóm tắt đơn đặt lịch nổi (Floating Booking Summary)
+   * Cập nhật thẻ tóm tắt đơn đặt lịch nổi (Floating Booking Summary) & thanh di động
    */
   updateSummary() {
     const selectedIds = Array.from(this.state.selectedServiceIds);
     const { totalDuration, totalPrice, services } = pricingService.calculateTotals(selectedIds);
 
-    // Cập nhật danh sách dịch vụ đã chọn
+    // Cập nhật danh sách dịch vụ đã chọn bên Desktop
     if (this.dom.summaryServicesList) {
       this.dom.summaryServicesList.innerHTML = "";
       if (services.length === 0) {
-        this.dom.summaryServicesList.innerHTML = `<p class="text-muted" style="font-size: var(--font-size-xs);">Chưa chọn dịch vụ nào</p>`;
+        this.dom.summaryServicesList.innerHTML = `<p class="text-muted" style="font-size: var(--font-size-xs); padding: 8px 0;">Chưa chọn dịch vụ nào</p>`;
       } else {
         services.forEach((srv) => {
           const item = document.createElement("div");
           item.className = "summary-service-item";
           item.innerHTML = `
             <span>${escapeHtml(srv.name)} (${Number(srv.duration) || 0}p)</span>
-            <strong>${formatCurrency(srv.price)}</strong>
+            <strong style="color: var(--lux-gold);">${formatCurrency(srv.price)}</strong>
           `;
           this.dom.summaryServicesList.appendChild(item);
         });
       }
     }
 
-    // Cập nhật tổng thời lượng & giá
+    // Cập nhật tổng thời lượng & giá Desktop
     if (this.dom.summaryDuration) {
       this.dom.summaryDuration.textContent = formatDuration(totalDuration);
     }
@@ -428,7 +697,7 @@ export class BookingPageController {
       this.dom.summaryPrice.textContent = formatCurrency(totalPrice);
     }
 
-    // Cập nhật thông tin thợ & ngày giờ
+    // Cập nhật thông tin thợ & ngày giờ Desktop
     if (this.dom.summaryStaff) {
       if (this.state.staffId === "any") {
         this.dom.summaryStaff.textContent = "Chuyên viên linh hoạt";
@@ -446,11 +715,67 @@ export class BookingPageController {
       }
     }
 
-    // Kích hoạt / Vô hiệu hóa nút Submit
-    if (this.dom.submitBtn) {
-      const isReadyToSubmit = services.length > 0 && !!this.state.startTime && !!this.state.date;
-      this.dom.submitBtn.disabled = !isReadyToSubmit;
+    // 1. Đồng bộ dữ liệu sang thanh Mobile Sticky Summary Bar
+    if (this.dom.mobileSummaryPrice && this.dom.summaryPrice) {
+      this.dom.mobileSummaryPrice.textContent = this.dom.summaryPrice.textContent;
     }
+    if (this.dom.mobileSummaryDuration && this.dom.summaryDuration) {
+      this.dom.mobileSummaryDuration.textContent = `(${this.dom.summaryDuration.textContent})`;
+    }
+
+    // 2. Tính toán trạng thái các bước (Step Completion)
+    const hasServices = services.length > 0;
+    const hasDateTime = !!this.state.date && !!this.state.startTime;
+    const nameVal = this.dom.inputName ? this.dom.inputName.value.trim() : "";
+    const phoneVal = this.dom.inputPhone ? this.dom.inputPhone.value.trim() : "";
+    const hasCustomer = nameVal.length >= 2 && phoneVal.length >= 10;
+
+    // Cập nhật chỉ báo tiến trình 4 bước Luxury
+    if (this.dom.progSteps && this.dom.progSteps.length === 4) {
+      // Step 1: Dịch vụ
+      this.dom.progSteps[0]?.classList.toggle("is-done", hasServices);
+      this.dom.progSteps[0]?.classList.toggle("is-active", !hasServices);
+      this.dom.progLines[0]?.classList.toggle("is-done", hasServices);
+
+      // Step 2: Chuyên viên (mặc định đã chọn any hoặc chuyên viên cụ thể)
+      this.dom.progSteps[1]?.classList.toggle("is-done", hasServices);
+      this.dom.progSteps[1]?.classList.toggle("is-active", hasServices && !hasDateTime);
+      this.dom.progLines[1]?.classList.toggle("is-done", hasServices && hasDateTime);
+
+      // Step 3: Thời gian
+      this.dom.progSteps[2]?.classList.toggle("is-done", hasDateTime);
+      this.dom.progSteps[2]?.classList.toggle("is-active", hasServices && !hasDateTime);
+      this.dom.progLines[2]?.classList.toggle("is-done", hasServices && hasDateTime && hasCustomer);
+
+      // Step 4: Thông tin
+      this.dom.progSteps[3]?.classList.toggle("is-done", hasCustomer);
+      this.dom.progSteps[3]?.classList.toggle("is-active", hasDateTime && !hasCustomer);
+    }
+
+    // Cập nhật trạng thái và nhãn nút Mobile
+    if (this.dom.mobileStepStatus && this.dom.mobileBtnText) {
+      if (!hasServices) {
+        this.dom.mobileStepStatus.textContent = "Bước 1: Chọn dịch vụ";
+        this.dom.mobileBtnText.textContent = "Chọn dịch vụ";
+      } else if (!hasDateTime) {
+        this.dom.mobileStepStatus.textContent = "Bước 3: Chọn giờ hẹn";
+        this.dom.mobileBtnText.textContent = "Chọn giờ hẹn";
+      } else if (!hasCustomer) {
+        this.dom.mobileStepStatus.textContent = "Bước 4: Nhập thông tin";
+        this.dom.mobileBtnText.textContent = "Nhập thông tin";
+      } else {
+        this.dom.mobileStepStatus.textContent = "✓ Sẵn sàng đặt lịch";
+        this.dom.mobileBtnText.textContent = "Xác nhận đặt lịch";
+      }
+    }
+
+    // Kích hoạt / Vô hiệu hóa nút Submit Desktop
+    if (this.dom.submitBtn) {
+      const isReadyToSubmit = hasServices && hasDateTime;
+      this.dom.submitBtn.disabled = !isReadyToSubmit || this.isSubmitting;
+    }
+
+    this.scheduleDraftSave();
   }
 
   /**
@@ -462,6 +787,7 @@ export class BookingPageController {
       this.dom.inputName.addEventListener("input", (e) => {
         this.state.customerName = e.target.value;
         this.clearFieldError("customerName");
+        this.updateSummary();
       });
     }
 
@@ -469,6 +795,7 @@ export class BookingPageController {
       this.dom.inputPhone.addEventListener("input", (e) => {
         this.state.phone = e.target.value;
         this.clearFieldError("phone");
+        this.updateSummary();
       });
     }
 
@@ -476,19 +803,78 @@ export class BookingPageController {
       this.dom.inputEmail.addEventListener("input", (e) => {
         this.state.email = e.target.value;
         this.clearFieldError("email");
+        this.scheduleDraftSave();
       });
     }
 
     if (this.dom.inputNotes) {
       this.dom.inputNotes.addEventListener("input", (e) => {
         this.state.notes = e.target.value;
+        this.scheduleDraftSave();
       });
     }
 
-    // Submit booking button
+    // Submit booking button (Desktop)
     if (this.dom.submitBtn) {
       this.dom.submitBtn.addEventListener("click", () => this.handleBookingSubmit());
     }
+
+    // Mobile Action / Submit button
+    if (this.dom.mobileSubmitBtn) {
+      this.dom.mobileSubmitBtn.addEventListener("click", () => {
+        // Kiểm tra xem đã chọn dịch vụ chưa
+        if (this.state.selectedServiceIds.size === 0) {
+          toast.info("Quý khách vui lòng chọn ít nhất 1 dịch vụ.");
+          document.getElementById("step-services")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+
+        // Kiểm tra xem đã chọn giờ chưa
+        if (!this.state.date || !this.state.startTime) {
+          toast.info("Quý khách vui lòng chọn ngày và khung giờ hẹn.");
+          document.getElementById("step-datetime")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+
+        // Kiểm tra thông tin khách hàng
+        const nameVal = this.dom.inputName ? this.dom.inputName.value.trim() : "";
+        const phoneVal = this.dom.inputPhone ? this.dom.inputPhone.value.trim() : "";
+
+        if (!nameVal || !phoneVal) {
+          toast.info("Quý khách vui lòng điền họ tên và số điện thoại liên hệ.");
+          document.getElementById("step-customer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (!nameVal && this.dom.inputName) {
+            this.dom.inputName.focus();
+          } else if (!phoneVal && this.dom.inputPhone) {
+            this.dom.inputPhone.focus();
+          }
+          return;
+        }
+
+        // Đã đủ điều kiện -> Gọi hàm xử lý đặt lịch chung
+        this.handleBookingSubmit();
+      });
+    }
+
+    // Tự động ẩn thanh Mobile Sticky Summary khi bàn phím ảo mở (focus vào form input)
+    const formInputs = [this.dom.inputName, this.dom.inputPhone, this.dom.inputEmail, this.dom.inputNotes];
+    formInputs.forEach((input) => {
+      if (!input) return;
+      input.addEventListener("focus", () => {
+        if (this.dom.mobileSummaryBar) {
+          this.dom.mobileSummaryBar.style.transform = "translateY(140%)";
+          this.dom.mobileSummaryBar.style.opacity = "0";
+          this.dom.mobileSummaryBar.style.pointerEvents = "none";
+        }
+      });
+      input.addEventListener("blur", () => {
+        if (this.dom.mobileSummaryBar) {
+          this.dom.mobileSummaryBar.style.transform = "translateY(0)";
+          this.dom.mobileSummaryBar.style.opacity = "1";
+          this.dom.mobileSummaryBar.style.pointerEvents = "auto";
+        }
+      });
+    });
   }
 
   clearFieldError(fieldName) {
@@ -510,9 +896,14 @@ export class BookingPageController {
   }
 
   /**
-   * Xử lý xác nhận đặt lịch (Submit Booking)
+   * Xử lý xác nhận đặt lịch (Submit Booking) — Kênh xử lý duy nhất & Chống Double Submit
+   * Rớt mạng: giữ nguyên bản nháp + khóa chống gửi trùng để khách bấm gửi lại mà không tạo lịch trùng.
    */
-  handleBookingSubmit() {
+  async handleBookingSubmit() {
+    // Chống bấm đúp (Double click prevention)
+    if (this.isSubmitting) return;
+    this.isSubmitting = true;
+
     // 1. Thu thập dữ liệu
     const bookingPayload = {
       serviceIds: Array.from(this.state.selectedServiceIds),
@@ -525,97 +916,593 @@ export class BookingPageController {
       notes: this.dom.inputNotes ? this.dom.inputNotes.value : ""
     };
 
-    // 2. Vô hiệu hóa nút trong quá trình xử lý (Chống Double Submit)
-    this.dom.submitBtn.disabled = true;
-    const originalText = this.dom.submitBtn.textContent;
-    this.dom.submitBtn.textContent = "Đang kiểm tra và xác nhận lịch...";
+    // Khóa chống gửi trùng gắn với đúng nội dung đang gửi
+    if (!this.state.idempotencyKey) {
+      this.state.idempotencyKey = generateIdempotencyKey();
+      this.keySignature = this.getBookingSignature();
+    }
+    bookingPayload.idempotencyKey = this.state.idempotencyKey;
+    store.saveBookingDraft(this.buildDraftPayload()); // lưu ngay (không chờ debounce) phòng mất mạng/đóng tab
+
+    // 2. Vô hiệu hóa cả hai nút Submit (Desktop & Mobile) trong khi xử lý
+    if (this.dom.submitBtn) {
+      this.dom.submitBtn.disabled = true;
+      this.dom.submitBtn.textContent = "Đang kiểm tra và xác nhận lịch...";
+    }
+    if (this.dom.mobileSubmitBtn) {
+      this.dom.mobileSubmitBtn.disabled = true;
+    }
+    if (this.dom.mobileBtnText) {
+      this.dom.mobileBtnText.textContent = "Đang xử lý...";
+    }
 
     // 3. Gọi Booking Service xử lý
-    setTimeout(() => {
-      const result = bookingService.createBooking(bookingPayload);
+    let result;
+    try {
+      result = await bookingService.createBooking(bookingPayload);
+    } catch (err) {
+      console.error("[BookingPage] Lỗi không mong đợi khi đặt lịch:", err);
+      result = { success: false, message: "Có lỗi không mong đợi. Vui lòng thử lại." };
+    }
 
+    this.isSubmitting = false;
+
+    if (this.dom.submitBtn) {
       this.dom.submitBtn.disabled = false;
-      this.dom.submitBtn.textContent = originalText;
+      this.dom.submitBtn.textContent = t("booking.confirmBooking") || "Xác nhận đặt lịch ngay";
+    }
+    if (this.dom.mobileSubmitBtn) {
+      this.dom.mobileSubmitBtn.disabled = false;
+    }
+    if (this.dom.mobileBtnText) {
+      this.dom.mobileBtnText.textContent = "Xác nhận đặt lịch";
+    }
 
-      if (!result.success) {
-        if (result.errors) {
-          this.displayValidationErrors(result.errors);
-          toast.error("Vui lòng kiểm tra lại thông tin khách hàng.");
-        } else if (result.message) {
-          toast.error(result.message);
-          // Cập nhật lại danh sách slot nếu bị trùng giờ vừa xong
-          this.refreshTimeSlots();
-        }
+    if (!result.success) {
+      if (result.isNetwork) {
+        // Giữ nguyên bản nháp; khách bấm lại là gửi lại với CÙNG khóa chống gửi trùng
+        this.setOfflineBanner(true, "Chưa gửi được yêu cầu đặt lịch do mất mạng. Thông tin của quý khách vẫn được giữ lại — bấm \"Xác nhận đặt lịch\" lại khi có mạng.");
+        toast.error(result.message);
+        this.updateSummary();
         return;
       }
+      if (result.errors) {
+        this.displayValidationErrors(result.errors);
+        toast.error("Vui lòng kiểm tra lại thông tin khách hàng.");
+      } else if (result.message) {
+        const fieldByCode = { INVALID_PHONE: "phone", INVALID_NAME: "customerName", INVALID_EMAIL: "email" };
+        if (fieldByCode[result.code]) {
+          this.displayValidationErrors({ [fieldByCode[result.code]]: result.message });
+        }
+        toast.error(result.message);
+        // Cập nhật lại danh sách slot nếu bị trùng giờ vừa xong
+        this.refreshTimeSlots();
+      }
+      this.updateSummary();
+      return;
+    }
 
-      // Đặt lịch thành công!
-      toast.success(t("booking.bookingSuccess"));
-      this.showConfirmationModal(result.appointment, result.bookingCode);
-      this.resetBookingForm();
-    }, 250);
+    // Đặt lịch thành công!
+    this.state.idempotencyKey = null;
+    this.keySignature = null;
+    clearTimeout(this.draftTimer);
+    store.clearBookingDraft();
+    toast.success(t("booking.bookingSuccess"));
+    this.showConfirmationModal(result.appointment, result.bookingCode);
+    this.resetBookingForm();
+  }
+
+  /* ---------------- Thanh toán đặt cọc (SePay VietQR) ---------------- */
+
+  /** Khối HTML thanh toán: QR + thông tin chuyển khoản + trạng thái/đếm ngược */
+  buildPaymentHtml(apt) {
+    const settings = store.getSettings();
+    const pay = describePayment(apt);
+    const qrUrl = buildQrUrl({
+      bankName: settings.bankName,
+      bankAccount: settings.bankAccount,
+      amount: pay.deposit,
+      content: apt.bookingCode
+    });
+    const row = (label, valueHtml) => `
+      <div style="display: flex; justify-content: space-between; gap: var(--space-3); margin-bottom: 6px;">
+        <span style="color: var(--lux-text-muted);">${label}</span>
+        <strong style="text-align: right; word-break: break-all;">${valueHtml}</strong>
+      </div>`;
+
+    return `
+      <div id="pay-box" style="border: 1px solid var(--lux-border); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4);">
+        <h4 style="margin: 0 0 var(--space-2); font-size: var(--font-size-base);">💳 Đặt cọc để giữ chỗ</h4>
+        <p id="pay-status" role="status" style="margin: 0 0 var(--space-3); font-size: var(--font-size-sm);"></p>
+        <div id="pay-body">
+          <div style="text-align: center; margin-bottom: var(--space-3);">
+            <img id="pay-qr" src="${escapeHtml(qrUrl)}" alt="Mã QR chuyển khoản đặt cọc" width="220" height="220" style="max-width: 100%; border-radius: var(--radius-md); background: #fff;">
+            <p id="pay-qr-fallback" class="d-none text-muted" style="font-size: var(--font-size-xs);">Không tải được mã QR. Quý khách vui lòng chuyển khoản thủ công theo thông tin bên dưới.</p>
+          </div>
+          <div style="font-size: var(--font-size-sm);">
+            ${row("Ngân hàng", escapeHtml(settings.bankName))}
+            ${row("Số tài khoản", escapeHtml(settings.bankAccount))}
+            ${settings.bankAccountName ? row("Chủ tài khoản", escapeHtml(settings.bankAccountName)) : ""}
+            ${row("Số tiền cọc", `<span style="color: var(--lux-gold);">${formatCurrency(pay.deposit)}</span>`)}
+            ${row("Nội dung chuyển khoản", `<span style="font-family: monospace; letter-spacing: 0.06em;">${escapeHtml(apt.bookingCode)}</span> <button type="button" class="btn btn-sm btn-outline" id="btn-copy-pay-code" style="padding: 0 8px;">Sao chép</button>`)}
+          </div>
+          <p class="text-muted" style="font-size: var(--font-size-xs); margin: var(--space-2) 0 0;">Vui lòng nhập ĐÚNG nội dung chuyển khoản để hệ thống tự xác nhận lịch hẹn.</p>
+        </div>
+      </div>`;
+  }
+
+  /** Cập nhật dòng trạng thái / ẩn QR theo trạng thái thanh toán hiện tại */
+  renderPaymentState(root, apt) {
+    const statusEl = root.querySelector("#pay-status");
+    const bodyEl = root.querySelector("#pay-body");
+    if (!statusEl || !bodyEl) return;
+    const pay = describePayment(apt);
+
+    const states = {
+      awaiting: {
+        text: `Đang chờ thanh toán… Giữ chỗ còn <strong id="pay-countdown">${formatCountdown(pay.msLeft)}</strong>.`,
+        showBody: true
+      },
+      underpaid: {
+        text: `Đã nhận ${formatCurrency(pay.paid)}, còn thiếu <strong>${formatCurrency(pay.remaining)}</strong>. Vui lòng chuyển nốt đúng nội dung chuyển khoản.`,
+        showBody: true
+      },
+      deposit_paid: { text: "✅ Đã nhận tiền cọc. Lịch hẹn của quý khách đã được xác nhận.", showBody: false },
+      paid: { text: "✅ Đã thanh toán đủ. Lịch hẹn của quý khách đã được xác nhận.", showBody: false },
+      expired: { text: "⏱️ Đã hết thời gian giữ chỗ nên lịch hẹn đã được hủy. Quý khách vui lòng đặt lại.", showBody: false },
+      cancelled: { text: "Lịch hẹn đã được hủy. Nếu đã chuyển khoản, salon sẽ liên hệ hoàn tiền.", showBody: false }
+    };
+    const view = states[pay.state];
+    if (!view) return;
+    statusEl.innerHTML = view.text;
+    bodyEl.classList.toggle("d-none", !view.showBody);
+  }
+
+  /** Bắt đầu theo dõi thanh toán: đếm ngược mỗi giây + hỏi server mỗi 4 giây */
+  startPaymentFlow(backdrop, apt) {
+    this.stopPayment();
+    let latest = apt;
+
+    this.renderPaymentState(backdrop, latest);
+
+    backdrop.querySelector("#pay-qr")?.addEventListener("error", () => {
+      backdrop.querySelector("#pay-qr")?.classList.add("d-none");
+      backdrop.querySelector("#pay-qr-fallback")?.classList.remove("d-none");
+    });
+
+    backdrop.querySelector("#btn-copy-pay-code")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(apt.bookingCode);
+        toast.success("Đã sao chép nội dung chuyển khoản.");
+      } catch (err) {
+        toast.info(`Nội dung chuyển khoản: ${apt.bookingCode}`);
+      }
+    });
+
+    this.countdownTimer = setInterval(() => {
+      if (!document.body.contains(backdrop)) {
+        this.stopPayment();
+        return;
+      }
+      const pay = describePayment(latest);
+      if (pay.state === "awaiting") {
+        const el = backdrop.querySelector("#pay-countdown");
+        if (el) el.textContent = formatCountdown(pay.msLeft);
+      } else {
+        // hết giờ ở phía client: hiển thị trạng thái hết hạn ngay (server vẫn là nguồn quyết định)
+        this.renderPaymentState(backdrop, latest);
+        if (pay.state === "expired") this.stopPayment();
+      }
+    }, 1000);
+
+    this.stopPaymentWatch = watchPayment({
+      code: apt.bookingCode,
+      phone: apt.phone,
+      onUpdate: (fresh) => {
+        if (!document.body.contains(backdrop)) {
+          this.stopPayment();
+          return;
+        }
+        latest = fresh;
+        this.renderPaymentState(backdrop, latest);
+        const { state } = describePayment(latest);
+        if (state === "deposit_paid" || state === "paid") {
+          toast.success("Đã nhận thanh toán. Lịch hẹn đã được xác nhận!");
+          syncNow();
+        }
+      }
+    });
+  }
+
+  stopPayment() {
+    if (this.countdownTimer) clearInterval(this.countdownTimer);
+    this.countdownTimer = null;
+    if (this.stopPaymentWatch) this.stopPaymentWatch();
+    this.stopPaymentWatch = null;
+  }
+
+  /** Mở lại màn hình thanh toán cho một lịch hẹn đang chờ cọc (từ kết quả tra cứu) */
+  openPaymentModal(apt) {
+    const backdrop = modal.open({
+      title: "Thanh toán đặt cọc",
+      content: this.buildPaymentHtml(apt),
+      actions: [{ label: "Đóng", className: "btn btn-outline" }],
+      onClose: () => this.stopPayment()
+    });
+    this.startPaymentFlow(backdrop, apt);
   }
 
   /**
-   * Hiển thị Modal Popup chi tiết đơn đặt lịch thành công kèm mã Booking Code
+   * Hiển thị Modal Popup chi tiết đơn đặt lịch thành công kèm mã Booking Code (và QR đặt cọc nếu cần)
    */
   showConfirmationModal(appointment, bookingCode) {
     const staff = store.staff.getById(appointment.staffId);
-    const { services } = pricingService.calculateTotals(appointment.serviceIds);
+    const services = Array.isArray(appointment.servicesSnapshot) && appointment.servicesSnapshot.length > 0
+      ? appointment.servicesSnapshot
+      : pricingService.calculateTotals(appointment.serviceIds).services;
+
+    const landingHomeUrl = this.getLandingUrl();
+    const pay = describePayment(appointment);
+    const needsPayment = pay.state === "awaiting" && isPaymentEnabled(store.getSettings());
 
     const content = `
       <div style="text-align: center; margin-bottom: var(--space-4);">
         <div style="font-size: 3rem; margin-bottom: var(--space-2);">🎉</div>
-        <h4 style="font-size: var(--font-size-xl); color: var(--color-charcoal-dark); margin-bottom: var(--space-1);">${t("booking.bookingSuccess")}</h4>
-        <p class="text-muted" style="font-size: var(--font-size-sm);">${t("booking.keepCodeNote")}</p>
+        <h4 style="font-size: var(--font-size-xl); color: var(--lux-text-primary); margin-bottom: var(--space-1); font-family: 'Noto Serif', serif;">${t("booking.bookingSuccess")}</h4>
+        <p class="text-muted" style="font-size: var(--font-size-sm); color: var(--lux-text-muted);">${t("booking.keepCodeNote")}</p>
       </div>
 
-      <div style="background: var(--color-rose-light); border: 2px dashed var(--color-gold); border-radius: var(--radius-lg); padding: var(--space-4); text-align: center; margin-bottom: var(--space-4);">
-        <span style="font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-gray-600);">${t("booking.bookingCode")}</span>
-        <div style="font-size: var(--font-size-3xl); font-weight: bold; color: var(--color-charcoal-dark); letter-spacing: 0.05em; margin-top: 4px;">
+      <div style="background: rgba(197, 168, 128, 0.1); border: 2px dashed var(--lux-gold); border-radius: var(--radius-lg); padding: var(--space-4); text-align: center; margin-bottom: var(--space-4);">
+        <span style="font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--lux-text-muted);">${t("booking.bookingCode")}</span>
+        <div style="font-size: var(--font-size-3xl); font-weight: bold; color: var(--lux-gold); letter-spacing: 0.08em; margin-top: 4px; font-family: monospace;">
           ${escapeHtml(bookingCode)}
         </div>
       </div>
 
-      <div style="border-top: 1px solid var(--color-gray-200); padding-top: var(--space-3); font-size: var(--font-size-sm);">
+      ${needsPayment ? this.buildPaymentHtml(appointment) : ""}
+
+      <div style="border-top: 1px solid var(--lux-border); padding-top: var(--space-3); font-size: var(--font-size-sm); color: var(--lux-text-secondary);">
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span class="text-muted">Khách hàng:</span>
+          <span style="color: var(--lux-text-muted);">Khách hàng:</span>
           <strong>${escapeHtml(appointment.customerName)} (${escapeHtml(appointment.phone)})</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span class="text-muted">Chuyên viên:</span>
-          <strong>${escapeHtml(staff ? (staff.fullName || staff.name) : "Chuyên viên salon")}</strong>
+          <span style="color: var(--lux-text-muted);">Chuyên viên:</span>
+          <strong>${escapeHtml(staff ? (staff.fullName || staff.name) : (appointment.staffName || "Chuyên viên salon"))}</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span class="text-muted">Thời gian:</span>
+          <span style="color: var(--lux-text-muted);">Thời gian:</span>
           <strong>${escapeHtml(appointment.startTime)} - ${escapeHtml(appointment.endTime)} (${escapeHtml(formatDate(appointment.appointmentDate))})</strong>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span class="text-muted">Dịch vụ (${services.length}):</span>
+          <span style="color: var(--lux-text-muted);">Dịch vụ (${services.length}):</span>
           <span style="text-align: right; max-width: 60%;">${escapeHtml(services.map((s) => s.name).join(", "))}</span>
         </div>
-        <div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--color-gray-200); font-size: var(--font-size-base);">
+        <div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--lux-border); font-size: var(--font-size-base);">
           <span>Tổng thanh toán:</span>
-          <strong style="color: var(--color-gold-dark);">${formatCurrency(appointment.totalPrice)}</strong>
+          <strong style="color: var(--lux-gold); font-size: 1.15rem;">${formatCurrency(appointment.totalPrice)}</strong>
         </div>
       </div>
+      ${needsPayment ? "" : `<p class="text-muted" style="font-size: var(--font-size-xs); margin-top: var(--space-3);">Salon sẽ xác nhận lịch hẹn của quý khách trong thời gian sớm nhất. Thanh toán trực tiếp tại quầy sau khi sử dụng dịch vụ.</p>`}
     `;
 
-    modal.open({
+    const backdrop = modal.open({
       title: "Xác nhận Lịch hẹn",
       content,
       actions: [
         {
           label: "Về trang chủ",
           className: "btn btn-outline",
-          onClick: () => { window.location.href = "index.html"; }
+          onClick: () => { window.location.href = landingHomeUrl; }
         },
         {
           label: "Đặt thêm lịch mới",
-          className: "btn btn-accent",
+          className: "btn btn-luxury-gold",
           onClick: () => {}
         }
-      ]
+      ],
+      onClose: () => this.stopPayment()
+    });
+
+    if (needsPayment) this.startPaymentFlow(backdrop, appointment);
+  }
+
+  initBookingLookup() {
+    if (this.isLookupInitialized) return;
+    this.isLookupInitialized = true;
+
+    const modalLookup = document.getElementById("modal-booking-lookup");
+    const modalCancel = document.getElementById("modal-client-cancel-confirm");
+    const btnOpen = document.getElementById("btn-open-lookup");
+    const btnCloseLookup = document.getElementById("btn-close-lookup");
+    const btnDismissLookup = document.getElementById("btn-dismiss-lookup");
+    const btnSubmitLookup = document.getElementById("btn-submit-lookup");
+    const inputCode = document.getElementById("lookup-booking-code");
+    const inputPhone = document.getElementById("lookup-customer-phone");
+    const errLookup = document.getElementById("err-lookup");
+    const resultContainer = document.getElementById("lookup-result-container");
+
+    const btnCloseCancel = document.getElementById("btn-close-cancel-confirm");
+    const btnBackCancel = document.getElementById("btn-back-cancel-confirm");
+    const btnDoCancelConfirm = document.getElementById("btn-do-cancel-confirm");
+    const cancelConfirmCode = document.getElementById("cancel-confirm-code");
+    const inputCancelReason = document.getElementById("client-cancel-reason");
+    const errCancelReason = document.getElementById("err-cancel-reason");
+
+    if (!modalLookup) return;
+
+    const closeLookupModal = () => {
+      this.lookupModalA11y?.close();
+      modalLookup.classList.add("d-none");
+      scrollLockManager.release("client-booking-lookup");
+    };
+
+    const closeCancelModal = () => {
+      this.cancelModalA11y?.close();
+      modalCancel?.classList.add("d-none");
+      scrollLockManager.release("client-cancel-confirm");
+      this.targetCancelAptId = null;
+      this.targetCancelCode = null;
+    };
+
+    this.lookupModalA11y = createModalA11y(modalLookup, closeLookupModal);
+    if (modalCancel) {
+      this.cancelModalA11y = createModalA11y(modalCancel, closeCancelModal);
+    }
+
+    const openLookupModal = (opener) => {
+      if (errLookup) errLookup.textContent = "";
+      if (resultContainer) {
+        resultContainer.innerHTML = "";
+        resultContainer.classList.add("d-none");
+      }
+      modalLookup.classList.remove("d-none");
+      scrollLockManager.acquire("client-booking-lookup");
+      this.lookupModalA11y?.open(opener);
+      inputCode?.focus();
+    };
+
+    const openCancelModal = (apt, opener) => {
+      this.targetCancelAptId = apt.id;
+      this.targetCancelCode = apt.bookingCode;
+      if (cancelConfirmCode) cancelConfirmCode.textContent = apt.bookingCode;
+      if (inputCancelReason) inputCancelReason.value = "";
+      if (errCancelReason) errCancelReason.textContent = "";
+
+      modalCancel?.classList.remove("d-none");
+      scrollLockManager.acquire("client-cancel-confirm");
+      this.cancelModalA11y?.open(opener);
+      inputCancelReason?.focus();
+    };
+
+    btnOpen?.addEventListener("click", (e) => openLookupModal(e.currentTarget));
+    btnCloseLookup?.addEventListener("click", closeLookupModal);
+    btnDismissLookup?.addEventListener("click", closeLookupModal);
+    modalLookup.addEventListener("click", (e) => {
+      if (e.target === modalLookup) closeLookupModal();
+    });
+
+    btnCloseCancel?.addEventListener("click", closeCancelModal);
+    btnBackCancel?.addEventListener("click", closeCancelModal);
+    modalCancel?.addEventListener("click", (e) => {
+      if (e.target === modalCancel) closeCancelModal();
+    });
+
+    const executeLookup = async () => {
+      if (errLookup) errLookup.textContent = "";
+      const code = (inputCode?.value || "").trim().toUpperCase();
+      const phone = (inputPhone?.value || "").trim();
+
+      if (!code || !normalizePhone(phone)) {
+        if (errLookup) {
+          errLookup.textContent = "Vui lòng nhập đầy đủ cả Mã đặt lịch và Số điện thoại.";
+        }
+        return;
+      }
+
+      // QUY TẮC BẢO MẬT: BẮT BUỘC khớp chính xác cả bookingCode và customerPhone (server kiểm tra, có giới hạn số lần thử)
+      if (btnSubmitLookup) btnSubmitLookup.disabled = true;
+      const res = await bookingService.lookupBooking(code, phone);
+      if (btnSubmitLookup) btnSubmitLookup.disabled = false;
+
+      if (!res.success) {
+        if (errLookup) errLookup.textContent = res.message || "Không thể tra cứu lúc này. Vui lòng thử lại.";
+        return;
+      }
+
+      if (!res.appointment) {
+        if (errLookup) {
+          errLookup.textContent = t("booking.lookupNotFound") || "Không tìm thấy lịch hẹn phù hợp. Vui lòng kiểm tra lại chính xác Mã đặt lịch và Số điện thoại.";
+        }
+        if (resultContainer) {
+          resultContainer.innerHTML = "";
+          resultContainer.classList.add("d-none");
+        }
+        return;
+      }
+
+      renderMatchingAppointment(res.appointment);
+    };
+
+    const renderMatchingAppointment = (apt) => {
+      if (!resultContainer) return;
+
+      const staff = apt.staffId ? store.staff.getById(apt.staffId) : null;
+      const staffName = staff ? (staff.fullName || staff.name) : (apt.staffName || "Chuyên viên linh hoạt");
+      const services = Array.isArray(apt.servicesSnapshot) && apt.servicesSnapshot.length > 0
+        ? apt.servicesSnapshot
+        : (Array.isArray(apt.services) && apt.services.length > 0
+            ? apt.services
+            : (Array.isArray(apt.serviceIds)
+                ? apt.serviceIds.map((id) => store.services.getById(id)).filter(Boolean)
+                : []));
+
+      const statusLabels = {
+        pending: "Chờ xác nhận",
+        confirmed: "Đã xác nhận",
+        checked_in: "Khách đã đến tiệm",
+        completed: "Hoàn thành",
+        cancelled: "Đã hủy"
+      };
+
+      const statusBadgeClasses = {
+        pending: "badge-pending",
+        confirmed: "badge-confirmed",
+        checked_in: "badge-in-progress",
+        completed: "badge-completed",
+        cancelled: "badge-cancelled"
+      };
+
+      const cutoffHours = Number(store.getSettings().cancelCutoffHours);
+      const cutoffMinutes = (Number.isFinite(cutoffHours) ? cutoffHours : 2) * 60;
+      const minutesLeft = bookingService.minutesUntilStart(apt);
+      const isPast = () => minutesLeft <= 0;
+      const tooLate = () => minutesLeft < cutoffMinutes;
+
+      const canCancel = (apt.status === "pending" || apt.status === "confirmed") && !tooLate();
+
+      // Thanh toán đặt cọc
+      const pay = describePayment(apt);
+      const payLabels = {
+        awaiting: "Chờ đặt cọc",
+        underpaid: `Chưa đủ cọc (đã nhận ${formatCurrency(pay.paid)})`,
+        deposit_paid: "Đã đặt cọc",
+        paid: "Đã thanh toán đủ",
+        expired: "Hết hạn giữ chỗ",
+        cancelled: "Đã hủy"
+      };
+      let payHtml = "";
+      if (pay.deposit > 0) {
+        const canPayNow = (pay.state === "awaiting" || pay.state === "underpaid") && isPaymentEnabled(store.getSettings());
+        payHtml = `
+          <div class="d-flex justify-between align-center" style="margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-gray-100);">
+            <span>💳 Đặt cọc ${formatCurrency(pay.deposit)}:</span>
+            <strong>${escapeHtml(payLabels[pay.state] || "")}</strong>
+          </div>
+          ${canPayNow ? `<div style="margin-top: var(--space-2); text-align: right;"><button type="button" class="btn btn-sm btn-luxury-gold" id="btn-trigger-pay">Thanh toán đặt cọc</button></div>` : ""}
+        `;
+      }
+
+      let actionHtml = "";
+      if (canCancel) {
+        actionHtml = `
+          <div style="margin-top: var(--space-4); border-top: 1px dashed var(--color-gray-300); padding-top: var(--space-3); display: flex; justify-content: flex-end;">
+            <button type="button" class="btn btn-sm btn-danger" id="btn-trigger-client-cancel">
+              ✕ ${t("booking.cancelBookingBtn") || "Hủy lịch hẹn này"}
+            </button>
+          </div>
+        `;
+      } else if (apt.status === "cancelled") {
+        actionHtml = `
+          <div style="margin-top: var(--space-3); padding: var(--space-2) var(--space-3); background: #FEF2F2; border-radius: var(--radius-sm); font-size: var(--font-size-xs); color: #991B1B;">
+            ℹ️ Lịch hẹn này đã bị hủy${apt.cancellationReason ? `: "${escapeHtml(apt.cancellationReason)}"` : "."}
+          </div>
+        `;
+      } else if (tooLate() && (apt.status === "pending" || apt.status === "confirmed")) {
+        const tooLateText = isPast()
+          ? (t("booking.cancelPastError") || "Không thể hủy lịch hẹn đã diễn ra trong quá khứ.")
+          : `Chỉ được tự hủy trước giờ hẹn tối thiểu ${cutoffMinutes / 60} giờ. Vui lòng liên hệ hotline để được hỗ trợ.`;
+        actionHtml = `
+          <div style="margin-top: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--color-gray-100); border-radius: var(--radius-sm); font-size: var(--font-size-xs); color: var(--color-gray-600);">
+            ℹ️ ${escapeHtml(tooLateText)}
+          </div>
+        `;
+      }
+
+      resultContainer.innerHTML = `
+        <div style="background: #FFFFFF; border: 1px solid var(--color-gold); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm);">
+          <div class="d-flex justify-between align-center" style="margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-gray-200); padding-bottom: var(--space-2);">
+            <div>
+              <span style="font-size: var(--font-size-xs); color: var(--color-gray-500);">Mã Lịch Hẹn</span>
+              <div style="font-weight: bold; color: var(--color-gold-dark, #8A6D3B); font-size: var(--font-size-base);">${escapeHtml(apt.bookingCode)}</div>
+            </div>
+            <div>
+              <span class="badge ${statusBadgeClasses[apt.status] || 'badge-pending'}">
+                ${escapeHtml(statusLabels[apt.status] || apt.status)}
+              </span>
+            </div>
+          </div>
+
+          <div style="font-size: var(--font-size-sm); line-height: 1.8; color: var(--color-charcoal);">
+            <div>📅 <strong>Thời gian:</strong> ${formatDate(apt.appointmentDate)} (${escapeHtml(apt.startTime)} - ${escapeHtml(apt.endTime)})</div>
+            <div>👤 <strong>Kỹ thuật viên:</strong> ${escapeHtml(staffName)}</div>
+            <div>👤 <strong>Khách hàng:</strong> ${escapeHtml(apt.customerName)} (${escapeHtml(apt.phone || apt.customerPhone || "")})</div>
+            <div style="margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-gray-100);">
+              <strong>Dịch vụ đã đặt (${services.length}):</strong>
+              <ul style="margin: 4px 0 0 var(--space-4); padding: 0; font-size: var(--font-size-xs);">
+                ${services.map((s) => `<li>${escapeHtml(s.name)} &bull; ${formatCurrency(s.price)}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="d-flex justify-between align-center" style="margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px dashed var(--color-gray-300);">
+              <span>Tổng thanh toán:</span>
+              <strong style="color: var(--color-success); font-size: var(--font-size-base);">${formatCurrency(apt.totalPrice)}</strong>
+            </div>
+          </div>
+
+          ${payHtml}
+          ${actionHtml}
+        </div>
+      `;
+
+      resultContainer.classList.remove("d-none");
+      resultContainer.querySelector("#btn-trigger-pay")?.addEventListener("click", () => this.openPaymentModal(apt));
+
+      const btnTriggerCancel = resultContainer.querySelector("#btn-trigger-client-cancel");
+      btnTriggerCancel?.addEventListener("click", (e) => openCancelModal(apt, e.currentTarget));
+    };
+
+    btnSubmitLookup?.addEventListener("click", executeLookup);
+    inputCode?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") executeLookup();
+    });
+    inputPhone?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") executeLookup();
+    });
+
+    btnDoCancelConfirm?.addEventListener("click", async () => {
+      if (!this.targetCancelAptId) return;
+      if (errCancelReason) errCancelReason.textContent = "";
+
+      const reason = (inputCancelReason?.value || "").trim();
+      if (!reason) {
+        if (errCancelReason) errCancelReason.textContent = "Vui lòng nhập lý do hủy lịch.";
+        return;
+      }
+
+      const phone = (inputPhone?.value || "").trim();
+
+      // Ủy quyền kiểm tra và thực thi nghiệp vụ hủy lịch cho tầng Service: customerCancelAppointment
+      btnDoCancelConfirm.disabled = true;
+      const cancelResult = await bookingService.customerCancelAppointment({
+        appointmentId: this.targetCancelAptId,
+        bookingCode: this.targetCancelCode,
+        phone,
+        reason
+      });
+      btnDoCancelConfirm.disabled = false;
+
+      if (cancelResult.success) {
+        toast.success(t("booking.cancelSuccess") || cancelResult.message || "Lịch hẹn đã được hủy thành công! Khung giờ đã được giải phóng.");
+        closeCancelModal();
+        this.refreshTimeSlots();
+        executeLookup();
+      } else {
+        toast.error(cancelResult.message || "Không thể hủy lịch hẹn.");
+        if (!cancelResult.isNetwork && /trạng thái|tối thiểu|quá khứ/.test(cancelResult.message || "")) {
+          closeCancelModal();
+          executeLookup();
+        }
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (modalCancel && !modalCancel.classList.contains("d-none")) {
+          closeCancelModal();
+        } else if (modalLookup && !modalLookup.classList.contains("d-none")) {
+          closeLookupModal();
+        }
+      }
     });
   }
 
@@ -624,6 +1511,13 @@ export class BookingPageController {
     this.state.staffId = "any";
     this.state.startTime = null;
     this.state.endTime = null;
+    // Xóa cả state (không chỉ ô nhập) để bản nháp không giữ lại tên/SĐT của lần đặt đã hoàn tất
+    this.state.customerName = "";
+    this.state.phone = "";
+    this.state.email = "";
+    this.state.notes = "";
+    this.state.idempotencyKey = null;
+    this.keySignature = null;
     if (this.dom.inputName) this.dom.inputName.value = "";
     if (this.dom.inputPhone) this.dom.inputPhone.value = "";
     if (this.dom.inputEmail) this.dom.inputEmail.value = "";
@@ -636,7 +1530,7 @@ export class BookingPageController {
   }
 }
 
-// Khởi chạy Controller khi trang tải xong và đồng bộ khi dữ liệu sẵn sàng
+// Khởi chạy Controller. init() được bảo vệ: chỉ gắn sự kiện một lần, các lần gọi sau chỉ vẽ lại giao diện.
 const bookingPageController = new BookingPageController();
 
 if (document.readyState === "loading") {
@@ -645,12 +1539,5 @@ if (document.readyState === "loading") {
   bookingPageController.init();
 }
 
-// Khi main.js hoàn thành nạp seed data bất đồng bộ
-window.addEventListener("salonAppReady", () => {
-  bookingPageController.init();
-});
-
-// Khi kho LocalStorage được cập nhật hoặc đặt lại demo
-window.addEventListener("salonStorageUpdated", () => {
-  bookingPageController.init();
-});
+// main.js báo dữ liệu đã sẵn sàng (đã nạp seed hoặc đã đồng bộ Supabase lần đầu)
+window.addEventListener("salonAppReady", () => bookingPageController.markDataReady());

@@ -104,7 +104,7 @@ class CategoryRepository extends BaseRepository {
    * @param {string} id 
    * @returns {{ success: boolean, category?: object, reason?: string, servicesCount?: number }}
    */
-  toggleStatus(id) {
+  async toggleStatus(id) {
     const cat = this.getById(id);
     if (!cat) return { success: false, reason: "not_found" };
 
@@ -122,7 +122,7 @@ class CategoryRepository extends BaseRepository {
     }
 
     const nextStatus = cat.status === "active" ? "inactive" : "active";
-    const updated = this.update(id, { status: nextStatus });
+    const updated = await this.update(id, { status: nextStatus });
     return { success: !!updated, category: updated };
   }
 
@@ -133,7 +133,7 @@ class CategoryRepository extends BaseRepository {
    * @param {string} id 
    * @returns {{ success: boolean, reason?: string, servicesCount?: number }}
    */
-  deleteCategory(id) {
+  async deleteCategory(id) {
     const servicesCount = this.getServicesCount(id, false);
     if (servicesCount > 0) {
       return {
@@ -143,7 +143,7 @@ class CategoryRepository extends BaseRepository {
       };
     }
 
-    const success = this.delete(id);
+    const success = await this.delete(id);
     return {
       success,
       reason: null,

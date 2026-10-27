@@ -11,7 +11,7 @@
   padding: var(--space-0-5) var(--space-2);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   line-height: 1.2;
 }

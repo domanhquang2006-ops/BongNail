@@ -4,6 +4,7 @@
 
 import { BaseRepository } from "./base.repository.js";
 import { storageRepo, STORAGE_KEYS } from "./storage.repository.js";
+import { getSalonNow, dayOfWeekOf } from "../utils/helpers.js";
 
 class StaffRepository extends BaseRepository {
   constructor() {
@@ -60,7 +61,7 @@ class StaffRepository extends BaseRepository {
   getUpcomingAppointments(staffId) {
     const rawAppointments = storageRepo.getItem(STORAGE_KEYS.APPOINTMENTS, []);
     if (!Array.isArray(rawAppointments)) return [];
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getSalonNow().date; // giờ salon, không phải ngày UTC
     return rawAppointments.filter((apt) => {
       return (
         apt.staffId === staffId &&
@@ -96,8 +97,7 @@ class StaffRepository extends BaseRepository {
     const conflicts = [];
 
     upcoming.forEach((apt) => {
-      const aptDate = new Date(apt.appointmentDate);
-      const dayOfWeek = aptDate.getDay();
+      const dayOfWeek = dayOfWeekOf(apt.appointmentDate);
 
       // 1. Kiểm tra nếu lịch hẹn rơi vào ngày nghỉ mới
       if (Array.isArray(newSchedule.daysOff) && newSchedule.daysOff.includes(dayOfWeek)) {
@@ -170,7 +170,7 @@ class StaffRepository extends BaseRepository {
    * @param {string} id 
    * @returns {{ success: boolean, staff?: object, reason?: string, upcomingCount?: number }}
    */
-  toggleStatus(id) {
+  async toggleStatus(id) {
     const staff = this.getById(id);
     if (!staff) return { success: false, reason: "not_found" };
 
@@ -188,7 +188,7 @@ class StaffRepository extends BaseRepository {
     }
 
     const nextStatus = staff.status === "active" ? "inactive" : "active";
-    const updated = this.update(id, { status: nextStatus });
+    const updated = await this.update(id, { status: nextStatus });
     return { success: !!updated, staff: updated };
   }
 
@@ -200,7 +200,7 @@ class StaffRepository extends BaseRepository {
    * @param {string} id 
    * @returns {{ success: boolean, softDeleted?: boolean, referenced?: boolean, reason?: string, upcomingCount?: number }}
    */
-  deleteStaff(id) {
+  async deleteStaff(id) {
     const upcoming = this.getUpcomingAppointments(id);
     if (upcoming.length > 0) {
       return {
@@ -212,9 +212,9 @@ class StaffRepository extends BaseRepository {
 
     const referenced = this.isReferenced(id);
     if (referenced) {
-      this.update(id, { isDeleted: true, status: "inactive" });
+      const updated = await this.update(id, { isDeleted: true, status: "inactive" });
       return {
-        success: true,
+        success: !!updated,
         softDeleted: true,
         referenced: true,
         hasUpcoming: false,
@@ -222,7 +222,7 @@ class StaffRepository extends BaseRepository {
       };
     }
 
-    const success = this.delete(id);
+    const success = await this.delete(id);
     return {
       success,
       softDeleted: false,

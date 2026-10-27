@@ -3,145 +3,319 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BongBeauty — Beauty Salon Booking & Management System</title>
-  
-  <!-- CSS Design System: Global Tokens -> Reset -> Base -> Components -->
-  <link rel="stylesheet" href="/src/styles/global/tokens.css">
-  <link rel="stylesheet" href="/src/styles/global/reset.css">
-  <link rel="stylesheet" href="/src/styles/global/base.css">
-  <link rel="stylesheet" href="/src/styles/components/button.css">
-  <link rel="stylesheet" href="/src/styles/components/badge.css">
-  <link rel="stylesheet" href="/src/styles/components/toast.css">
-  <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <title>BongBeauty — Smooth Salon Booking & Luxury Wellness</title>
+  <meta name="description" content="Hệ thống Đặt lịch & Quản lý Salon Chuyên nghiệp. Trải nghiệm Gội đầu Dưỡng sinh, Làm móng Nghệ thuật và Chăm sóc Da chuyên sâu.">
 
-  <style>
-    .portal-hero {
-      padding: var(--space-12) 0;
-      text-align: center;
-      background: linear-gradient(180deg, var(--color-rose-light) 0%, var(--color-ivory) 100%);
-      border-bottom: 1px solid var(--color-gray-200);
-    }
-    .portal-title {
-      font-size: var(--font-size-4xl);
-      color: var(--color-charcoal-dark);
-      margin-bottom: var(--space-3);
-    }
-    .portal-subtitle {
-      font-size: var(--font-size-lg);
-      color: var(--color-gray-600);
-      max-width: 600px;
-      margin: 0 auto var(--space-6) auto;
-    }
-    .portal-apps-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: var(--space-8);
-      margin-top: var(--space-8);
-    }
-    .app-card {
-      background: #FFFFFF;
-      border-radius: var(--radius-2xl);
-      padding: var(--space-8);
-      border: 1px solid var(--color-gray-200);
-      box-shadow: var(--shadow-md);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: all var(--transition-normal);
-    }
-    .app-card:hover {
-      transform: translateY(-4px);
-      box-shadow: var(--shadow-xl);
-      border-color: var(--color-gold);
-    }
-    .app-card-title {
-      font-size: var(--font-size-2xl);
-      margin-bottom: var(--space-3);
-      color: var(--color-charcoal-dark);
-    }
-    .app-card-desc {
-      color: var(--color-gray-600);
-      margin-bottom: var(--space-6);
-      line-height: var(--line-height-relaxed);
-    }
-  </style>
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='8' fill='%23000'/><rect x='25' y='25' width='50' height='50' rx='4' fill='%23ff98a2'/></svg>">
+
+  <!-- Authentic Lenis.dev Style System -->
+  <link rel="stylesheet" href="/src/styles/pages/landing.css">
 </head>
 <body>
 
-  <!-- Header & Language Switcher -->
-  <header style="background: #FFFFFF; border-bottom: 1px solid var(--color-gray-200); padding: var(--space-3) 0;">
-    <div class="container d-flex justify-between align-center">
-      <div style="font-family: var(--font-family-display); font-size: var(--font-size-xl); font-weight: bold; color: var(--color-charcoal);">
-        ✨ BongBeauty
+  <!-- Ambient Interactive Canvas & Glow -->
+  <canvas id="ambient-canvas"></canvas>
+  <div class="radial-glow-layer" aria-hidden="true"></div>
+
+  <!-- Top Sticky Navigation (Exact 56px Lenis Layout) -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-left-links">
+        <a href="booking.html" class="header-link">Booking App</a>
+        <a href="admin/" class="header-link">Admin Portal</a>
       </div>
-      <div class="d-flex align-center" style="gap: var(--space-2);">
-        <span style="font-size: var(--font-size-xs); color: var(--color-gray-500);" data-i18n="common.language">Ngôn ngữ:</span>
-        <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
-        <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
+
+      <a href="/" class="header-brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">BongBeauty</span>
+      </a>
+
+      <div class="header-actions">
+        <!-- Language Switcher -->
+        <div class="lang-switch">
+          <button type="button" class="lang-btn active" data-action="change-lang" data-lang="vi">VI</button>
+          <button type="button" class="lang-btn" data-action="change-lang" data-lang="en">EN</button>
+        </div>
+
+        <a href="booking.html" class="btn-lenis btn-lenis-pink" data-i18n="common.viewBooking">
+          Đặt lịch ngay
+        </a>
       </div>
     </div>
   </header>
 
-  <!-- Hero Banner -->
-  <section class="portal-hero">
-    <div class="container">
-      <h1 class="portal-title" data-i18n="common.appName">BongBeauty</h1>
-      <p class="portal-subtitle" data-i18n="common.salonTagline">
-        Hệ thống Đặt lịch & Quản lý Salon Chuyên nghiệp
-      </p>
-      <div class="d-flex justify-center" style="gap: var(--space-4);">
-        <a href="booking.html" class="btn btn-accent btn-lg" data-i18n="common.viewBooking">Đặt lịch ngay</a>
-        <a href="admin/" class="btn btn-primary btn-lg" data-i18n="common.viewAdmin">Vào Quản trị</a>
+  <!-- Main Content -->
+  <main>
+    <!-- SECTION 1: HERO VIEWPORT -->
+    <section class="hero-section">
+      <div class="lenis-grid">
+        <h1 class="hero-main-title">
+          <span class="hero-title-line">BONG<span style="color: var(--color-pink);">BEAUTY</span></span>
+          <span class="hero-title-line" style="font-size: clamp(32px, 7vw, 100px); color: var(--color-grey); font-weight: 700;">WELLNESS &amp; NAIL</span>
+        </h1>
+
+        <div class="hero-bottom-grid">
+          <!-- Left: Scroll prompt -->
+          <div class="hero-scroll-prompt">
+            <span>SCROLL</span>
+            <span>TO EXPLORE</span>
+            <span class="arrow">&darr;</span>
+          </div>
+
+          <!-- Center: Tagline -->
+          <div class="hero-tagline-block" data-i18n="landing.heroTagline">
+            Không gian Trị liệu Dưỡng sinh &amp; Nghệ thuật Nail Đương đại
+          </div>
+
+          <!-- Right: Action CTAs -->
+          <div class="hero-ctas-block">
+            <button type="button" class="btn-lenis" data-scroll-to="section-why" data-i18n="landing.exploreBtn">
+              Khám phá ↓
+            </button>
+            <a href="booking.html" class="btn-lenis btn-lenis-pink" data-i18n="landing.bookNowBtn">
+              Đặt lịch &rarr;
+            </a>
+          </div>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Navigation Cards to Customer App & Admin App -->
-  <main class="container" style="padding-top: var(--space-8); padding-bottom: var(--space-12);">
-    <div class="portal-apps-grid">
-      
-      <!-- Customer Booking App Card -->
-      <article class="app-card">
-        <div>
-          <div style="margin-bottom: var(--space-4);">
-            <span class="badge badge-completed">Customer Facing</span>
+    <!-- SECTION 2: WHY BONGBEAUTY? (1:1 WHYSMOOTHSCROLL REPLICATION) -->
+    <section class="section-why" id="section-why">
+      <div class="lenis-grid">
+        <div class="why-header-left">
+          <h2 class="why-giant-title">WHYBONGBEAUTY?</h2>
+        </div>
+
+        <div class="why-header-right">
+          Đặt lịch làm đẹp từng là trải nghiệm đầy bất tiện — trùng giờ thợ, chờ đợi mệt mỏi, lịch hẹn bị hủy đột ngột. Không còn nữa. BongBeauty định nghĩa lại tiêu chuẩn vận hành salon với động cơ xếp lịch thời gian thực và không gian trị liệu chuẩn mực.
+        </div>
+
+        <div class="why-features-grid">
+          <!-- 01 -->
+          <div class="feature-item">
+            <div class="feature-num">01</div>
+            <h3 class="feature-heading">IMMERSIVE HERBAL WELLNESS</h3>
+            <p class="feature-desc">
+              Canh thuốc thảo dược thiên nhiên nấu tươi mỗi ngày, kết hợp kỹ thuật bấm huyệt đả thông kinh lạc cổ vai gáy chuyên sâu.
+            </p>
           </div>
-          <h2 class="app-card-title">Customer Booking App</h2>
-          <p class="app-card-desc">
-            Dành cho khách hàng salon trải nghiệm: xem dịch vụ (Nail, Hair Spa, Skincare), chọn nhiều dịch vụ, chọn chuyên viên yêu thích, tra cứu khung giờ trống và xác nhận lịch hẹn tức thì.
-          </p>
-        </div>
-        <div>
-          <a href="booking.html" class="btn btn-accent" style="width: 100%;">Truy cập Giao diện Đặt lịch &rarr;</a>
-        </div>
-      </article>
 
-      <!-- Admin Management App Card -->
-      <article class="app-card">
-        <div>
-          <div style="margin-bottom: var(--space-4);">
-            <span class="badge badge-confirmed">Admin Portal</span>
+          <!-- 02 -->
+          <div class="feature-item">
+            <div class="feature-num">02</div>
+            <h3 class="feature-heading">BESPOKE KOREAN NAIL ART</h3>
+            <p class="feature-desc">
+              Sơn gel hữu cơ cao cấp nhập khẩu Hàn Quốc, đính đá phụ kiện độc bản và công nghệ bảo vệ lớp sừng móng bền đẹp 4 tuần.
+            </p>
           </div>
-          <h2 class="app-card-title">Admin Management App</h2>
-          <p class="app-card-desc">
-            Dành cho quản lý salon: Bảng điều khiển Dashboard chỉ số kinh doanh, quản lý toàn diện lịch hẹn (CRUD), quản lý danh mục dịch vụ, ca làm việc kỹ thuật viên và hồ sơ khách hàng.
-          </p>
-        </div>
-        <div>
-          <a href="admin/" class="btn btn-primary" style="width: 100%;">Truy cập Giao diện Quản trị &rarr;</a>
-        </div>
-      </article>
 
-    </div>
+          <!-- 03 -->
+          <div class="feature-item">
+            <div class="feature-num">03</div>
+            <h3 class="feature-heading">CLINICAL BIO-LIGHT THERAPY</h3>
+            <p class="feature-desc">
+              Liệu pháp quang học sinh học đa tầng kết hợp điện di tinh chất collagen tươi, tái sinh hàng rào bảo vệ da chuẩn y khoa.
+            </p>
+          </div>
+
+          <!-- 04 -->
+          <div class="feature-item">
+            <div class="feature-num">04</div>
+            <h3 class="feature-heading">REAL-TIME SCHEDULING ENGINE</h3>
+            <p class="feature-desc">
+              Thuật toán xếp lịch thông minh tự động kiểm tra ca làm, lịch nghỉ và trùng giờ. Khách đến là được phục vụ ngay, không chờ đợi.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: BONGBEAUTY RUNS THE SALON (SHOWCASE) -->
+    <section class="section-showcase">
+      <div class="lenis-grid">
+        <div class="showcase-header">
+          <div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--color-pink); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 8px;">
+              DỊCH VỤ TRỌNG TÂM
+            </div>
+            <h2 class="showcase-title">BONGBEAUTY RUNS THE SALON</h2>
+          </div>
+          <div>
+            <a href="booking.html" class="btn-lenis">Xem tất cả bảng giá &rarr;</a>
+          </div>
+        </div>
+
+        <div class="showcase-grid-list">
+          <!-- Card 1 -->
+          <a href="booking.html" class="showcase-card">
+            <div>
+              <div class="showcase-category">Hair Spa &amp; Wellness</div>
+              <h3 class="showcase-name">Gội đầu Dưỡng sinh Thảo dược</h3>
+              <p class="showcase-desc">
+                Massage bấm huyệt đầu, cổ, vai gáy, ngâm tóc thảo dược thiên nhiên và sấy tạo kiểu bồng bềnh.
+              </p>
+            </div>
+            <div class="showcase-foot">
+              <span>⏱ 60 Phút</span>
+              <span>250.000 ₫ &rarr;</span>
+            </div>
+          </a>
+
+          <!-- Card 2 -->
+          <a href="booking.html" class="showcase-card">
+            <div>
+              <div class="showcase-category">Contemporary Nail Art</div>
+              <h3 class="showcase-name">Làm móng Gel Hàn Quốc Cao cấp</h3>
+              <p class="showcase-desc">
+                Cắt da chuẩn y tế, tạo form móng chuẩn Hàn, sơn gel 3 lớp dưỡng móng bền đẹp 4 tuần.
+              </p>
+            </div>
+            <div class="showcase-foot">
+              <span>⏱ 75 Phút</span>
+              <span>320.000 ₫ &rarr;</span>
+            </div>
+          </a>
+
+          <!-- Card 3 -->
+          <a href="booking.html" class="showcase-card">
+            <div>
+              <div class="showcase-category">Clinical Skincare</div>
+              <h3 class="showcase-name">Trẻ hóa Da mặt Căng bóng Bio-Light</h3>
+              <p class="showcase-desc">
+                Làm sạch sâu đa tầng, điện di tinh chất collagen tươi và chiếu ánh sáng sinh học phục hồi da.
+              </p>
+            </div>
+            <div class="showcase-foot">
+              <span>⏱ 90 Phút</span>
+              <span>450.000 ₫ &rarr;</span>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: THE 500VH STICKY NARRATIVE RUNWAY -->
+    <section class="sticky-runway-section" id="sticky-runway">
+      <div class="sticky-viewport-center">
+        <div class="narrative-line-group">
+          <div class="narrative-word" id="word-1">SO WE BUILT</div>
+          <div class="narrative-word faded" id="word-2">SALON EXPERIENCE</div>
+          <div class="narrative-word faded pink" id="word-3">ENTER BONGBEAUTY</div>
+          <div class="narrative-word faded" id="word-4">AS IT SHOULD BE</div>
+        </div>
+        <div class="narrative-sub-spec" id="narrative-sub" data-i18n="landing.stickyRunwaySub">
+          CHUẨN MỰC MỚI CỦA VẬN HÀNH SALON HIỆN ĐẠI
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: BRINGS THE HEAT (CODE & DUAL ACCESS PORTALS) -->
+    <section class="section-code-portals">
+      <div class="lenis-grid">
+        
+        <!-- Terminal Mockup (Lenis One-Line Code Style) -->
+        <div class="terminal-mockup-wrapper">
+          <div class="terminal-header">
+            <span>TERMINAL // BONGBEAUTY SYSTEM INITIALIZATION</span>
+            <span>STATUS: READY (09:00 - 20:00)</span>
+          </div>
+          <div class="terminal-code-block">
+            <span class="comment">// 1. Khởi tạo động cơ đặt lịch thông minh chống trùng giờ</span><br>
+            <span class="keyword">const</span> salon = <span class="keyword">new</span> <span class="fn">BongBeautyEngine</span>({<br>
+            &nbsp;&nbsp;realtimeAvailability: <span class="keyword">true</span>,<br>
+            &nbsp;&nbsp;preventOverlapping: <span class="keyword">true</span>,<br>
+            &nbsp;&nbsp;operatingHours: <span class="str">"09:00 - 20:00"</span>,<br>
+            &nbsp;&nbsp;strictCancellationPolicy: <span class="keyword">true</span><br>
+            });<br><br>
+            <span class="comment">// 2. Sẵn sàng phục vụ khách hàng và nhà quản lý</span><br>
+            salon.<span class="fn">mountEcosystem</span>(<span class="str">"#bongbeauty-app"</span>);
+          </div>
+        </div>
+
+        <div class="portals-dual-grid">
+          <!-- Card 1: Booking App -->
+          <article class="portal-entry-card">
+            <div>
+              <span class="portal-type-badge badge-client">Customer Facing App</span>
+              <h3 class="portal-card-title" data-i18n="landing.portalClientTitle">Customer Booking App</h3>
+              <p class="portal-card-desc" data-i18n="landing.portalClientDesc">
+                Dành cho khách hàng salon trải nghiệm: Xem danh mục dịch vụ phong phú, chọn kỹ thuật viên yêu thích, tra cứu khung giờ trống thời gian thực và quản lý/tự hủy lịch hẹn tức thì.
+              </p>
+            </div>
+            <div>
+              <a href="booking.html" class="btn-lenis btn-lenis-pink" style="width: 100%; justify-content: space-between;">
+                <span>Vào Giao diện Đặt lịch</span>
+                <span>&rarr;</span>
+              </a>
+            </div>
+          </article>
+
+          <!-- Card 2: Admin Portal -->
+          <article class="portal-entry-card admin-theme">
+            <div>
+              <span class="portal-type-badge badge-admin">Management Portal</span>
+              <h3 class="portal-card-title" data-i18n="landing.portalAdminTitle">Salon Management Portal</h3>
+              <p class="portal-card-desc" data-i18n="landing.portalAdminDesc">
+                Dành cho quản lý salon: Bảng điều khiển tổng quan chỉ số, tạo lịch hẹn trực tiếp tại quầy, đổi lịch chống trùng giờ, quản lý ca làm việc thợ và thiết lập cấu hình thông số salon.
+              </p>
+            </div>
+            <div>
+              <a href="admin/" class="btn-lenis" style="width: 100%; justify-content: space-between; border-color: rgba(96, 165, 250, 0.4);">
+                <span>Vào Hệ thống Quản trị</span>
+                <span>&rarr;</span>
+              </a>
+            </div>
+          </article>
+        </div>
+
+      </div>
+    </section>
   </main>
 
-  <footer style="background: var(--color-charcoal-dark); color: var(--color-gray-400); padding: var(--space-6) 0; text-align: center; font-size: var(--font-size-xs);">
-    <div class="container">
-      <p>BongBeauty Salon Booking & Management System &copy; 2026. All rights reserved.</p>
+  <!-- Site Footer (1:1 Lenis Replication) -->
+  <footer class="site-footer">
+    <div class="lenis-grid">
+      <div class="footer-inner-grid">
+        <div class="footer-col-brand">
+          <div class="footer-brand-title">✨ BONGBEAUTY SALON</div>
+          <div class="footer-address">
+            Số 88 Phố Vọng, Hai Bà Trưng, Hà Nội<br>
+            Hotline: 0988 123 456 • 09:00 - 20:00 hàng ngày<br>
+            Bespoke Nail Artistry &amp; Herbal Wellness Sanctuary.
+          </div>
+        </div>
+
+        <div class="footer-col-nav">
+          <div class="footer-heading">ĐIỀU HƯỚNG HỆ THỐNG</div>
+          <ul class="footer-list">
+            <li><a href="booking.html">Đặt lịch trực tuyến</a></li>
+            <li><a href="admin/">Bảng điều khiển quản trị</a></li>
+            <li><a href="admin/appointments.html">Quản lý lịch hẹn</a></li>
+            <li><a href="admin/staff.html">Đội ngũ chuyên viên</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col-tech">
+          <div class="footer-heading">CÔNG NGHỆ NỀN TẢNG</div>
+          <ul class="footer-list">
+            <li>Vanilla JS ES6+ Modules</li>
+            <li>Lenis Smooth Scroll Engine v1.3</li>
+            <li>Fluid 12-Column Grid Architecture</li>
+            <li>Real-Time Anti-Overlap Engine</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom-row">
+        <div>&copy; 2026 BongBeauty Salon Ecosystem. All rights reserved.</div>
+        <div style="color: #666666;">Crafted with Soft Brutalism &amp; Lenis.dev Aesthetics.</div>
+      </div>
     </div>
   </footer>
 
-  <!-- Bootstrap Script -->
-  <script type="module" src="/src/main.js"></script>
+  <!-- Lenis Controller Script -->
+  <script type="module" src="/src/landing.js"></script>
 </body>
 </html>

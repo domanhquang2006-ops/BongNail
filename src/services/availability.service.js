@@ -6,6 +6,7 @@
  */
 
 import { store } from "../core/store.js";
+import { getSalonNow, dayOfWeekOf } from "../utils/helpers.js";
 
 export class AvailabilityEngine {
   /**
@@ -63,8 +64,9 @@ export class AvailabilityEngine {
     const interval = Number(settings.slotInterval) || 30;
     const buffer = Number(settings.bufferTime) || 10;
 
-    const dateObj = new Date(date);
-    const dayOfWeek = dateObj.getDay(); // 0 = Chủ nhật, 1 = Thứ hai...
+    const dayOfWeek = dayOfWeekOf(date); // 0 = Chủ nhật, 1 = Thứ hai... (độc lập múi giờ trình duyệt)
+    const salonNow = getSalonNow();
+    const isToday = date === salonNow.date;
 
     // Xác định danh sách thợ tham gia kiểm tra
     let candidateStaffList = [];
@@ -112,6 +114,17 @@ export class AvailabilityEngine {
         continue;
       }
 
+      // Khung giờ đã trôi qua (hôm nay theo giờ salon) thì không cho đặt
+      if (isToday && startMins <= salonNow.minutes) {
+        slots.push({
+          time: timeStr,
+          endTime: endTimeStr,
+          available: false,
+          reason: "PAST_TIME"
+        });
+        continue;
+      }
+
       // Kiểm tra xem có ít nhất một kỹ thuật viên trống lịch ở khung giờ này không
       let isAvailableForAnyStaff = false;
       let matchedStaffId = null;
@@ -147,9 +160,10 @@ export class AvailabilityEngine {
         const existingAppointments = store.appointments.getByStaffAndDate(staff.id, date);
         const hasConflict = existingAppointments.some((apt) => {
           const aptStartMins = this.timeToMinutes(apt.startTime);
-          // Cộng thêm buffer time dọn dẹp vào thời điểm kết thúc lịch cũ
+          // Mỗi lịch chiếm [bắt đầu, kết thúc + buffer): buffer dọn dẹp tính cho CẢ lịch cũ lẫn lịch mới
+          // (đúng với ràng buộc EXCLUDE ở DB, nên giao diện không hiện slot mà server sẽ từ chối)
           const aptEndMins = this.timeToMinutes(apt.endTime) + buffer;
-          return this.isOverlapping(startMins, endMins, aptStartMins, aptEndMins);
+          return this.isOverlapping(startMins, endMins + buffer, aptStartMins, aptEndMins);
         });
 
         if (hasConflict) {
@@ -196,7 +210,9 @@ export class AvailabilityEngine {
 
     if (!targetSlot.available) {
       let msg = "Khung giờ này hiện không còn khả dụng.";
-      if (targetSlot.reason === "ALREADY_BOOKED") {
+      if (targetSlot.reason === "PAST_TIME") {
+        msg = "Khung giờ này đã trôi qua. Vui lòng chọn giờ khác.";
+      } else if (targetSlot.reason === "ALREADY_BOOKED") {
         msg = "Khung giờ này vừa có khách đặt trước. Vui lòng chọn giờ khác.";
       } else if (targetSlot.reason === "STAFF_DAY_OFF") {
         msg = "Chuyên viên được chọn nghỉ làm vào ngày này.";

@@ -26,11 +26,15 @@ export const vi = {
     english: "English",
     backToHome: "Về trang chủ",
     viewAdmin: "Vào Quản trị",
-    viewBooking: "Đặt lịch ngay"
+    viewBooking: "Đặt lịch ngay",
+    clearFilters: "Xóa lọc",
+    clearFiltersNow: "Xóa bộ lọc ngay",
+    resetFiltersTitle: "Đặt lại bộ lọc"
   },
   nav: {
     dashboard: "Tổng quan",
     appointments: "Lịch hẹn",
+    categories: "Danh mục",
     services: "Dịch vụ",
     staff: "Nhân viên",
     customers: "Khách hàng",
@@ -58,7 +62,19 @@ export const vi = {
     confirmBooking: "Xác nhận đặt lịch ngay",
     bookingSuccess: "Đặt lịch thành công!",
     bookingCode: "Mã lịch hẹn của bạn",
-    keepCodeNote: "Vui lòng lưu lại mã này để kiểm tra lịch hẹn khi đến tiệm."
+    keepCodeNote: "Vui lòng lưu lại mã này để kiểm tra lịch hẹn khi đến tiệm.",
+    lookupBtn: "Tra cứu lịch hẹn",
+    lookupModalTitle: "Tra Cứu Lịch Hẹn Salon",
+    lookupCodeLabel: "Mã lịch hẹn (ví dụ: BB7K3QX2)",
+    lookupPhoneLabel: "Số điện thoại đã dùng đặt lịch",
+    lookupSubmit: "Tra cứu",
+    lookupNotFound: "Không tìm thấy lịch hẹn phù hợp. Vui lòng kiểm tra lại chính xác Mã đặt lịch và Số điện thoại.",
+    cancelBookingBtn: "Hủy lịch hẹn",
+    cancelConfirmTitle: "Xác nhận Hủy Lịch Hẹn",
+    cancelReasonLabel: "Lý do hủy lịch:",
+    cancelSuccess: "Lịch hẹn đã được hủy thành công! Khung giờ đã được giải phóng trên hệ thống.",
+    cancelPastError: "Không thể hủy lịch hẹn đã diễn ra trong quá khứ.",
+    cancelInvalidStatusError: "Lịch hẹn ở trạng thái hiện tại không được phép tự hủy."
   },
   status: {
     pending: "Chờ xác nhận",
@@ -69,17 +85,93 @@ export const vi = {
     cancelled: "Đã hủy",
     no_show: "Vắng mặt"
   },
+  appointments: {
+    managementTitle: "Quản lý Lịch hẹn — BongBeauty Admin",
+    title: "Quản lý Lịch hẹn",
+    noMatchTitle: "Không có lịch hẹn nào thỏa mãn bộ lọc",
+    noMatchSub: "Thử đổi ngày, trạng thái hoặc xóa từ khóa tìm kiếm.",
+    createBtn: "Tạo Lịch Hẹn",
+    createModalTitle: "Tạo Lịch Hẹn Salon Mới",
+    createSuccess: "Tạo lịch hẹn thành công!",
+    newCustomerOption: "+ Nhập khách hàng mới / Khách vãng lai"
+  },
+  settings: {
+    title: "Cấu hình Salon",
+    modalTitle: "⚙️ Cấu Hình Thông Số Salon",
+    salonName: "Tên Salon",
+    hotline: "Số điện thoại Hotline",
+    openTime: "Giờ mở cửa",
+    closeTime: "Giờ đóng cửa",
+    slotInterval: "Khoảng cách khung giờ (phút)",
+    bufferTime: "Thời gian đệm vệ sinh/chuẩn bị (phút)",
+    saveBtn: "Lưu Cấu Hình",
+    saveSuccess: "Cập nhật cấu hình salon thành công!",
+    errNameRequired: "Tên salon không được để trống.",
+    errInvalidTime: "Giờ đóng cửa phải sau giờ mở cửa trong cùng ngày.",
+    errInvalidHotline: "Số hotline không hợp lệ."
+  },
+  customers: {
+    addTitle: "Thêm Hồ Sơ Khách Hàng",
+    editTitle: "Chỉnh Sửa Hồ Sơ Khách Hàng",
+    fullName: "Họ và Tên Khách Hàng",
+    phone: "Số Điện Thoại",
+    email: "Email (Tùy chọn)",
+    tier: "Phân Hạng Thành Viên",
+    status: "Trạng Thái Hồ Sơ",
+    notes: "Ghi Chú & Sở Thích Của Khách",
+    errName: "Họ tên bắt buộc và phải có ít nhất 2 ký tự.",
+    errPhone: "Số điện thoại bắt buộc (10 chữ số).",
+    errPhoneDuplicate: "Số điện thoại này đã thuộc về khách hàng khác!",
+    errEmail: "Địa chỉ email không đúng định dạng.",
+    saveBtn: "Lưu Khách Hàng",
+    noMatchTitle: "Không tìm thấy khách hàng nào",
+    noMatchSub: "Thử đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc."
+  },
+  services: {
+    noMatchTitle: "Không tìm thấy dịch vụ nào",
+    noMatchSub: "Thử đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc."
+  },
+  staff: {
+    noMatchTitle: "Không tìm thấy chuyên viên nào",
+    noMatchSub: "Thử đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc trạng thái."
+  },
+  categories: {
+    noMatchTitle: "Không tìm thấy danh mục nào",
+    noMatchSub: "Thử đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc.",
+    noCategoriesTitle: "Chưa có danh mục nào",
+    noCategoriesSub: "Bấm nút \"+ Thêm Danh mục Mới\" để bắt đầu thiết lập dịch vụ cho tiệm của bạn."
+  },
   dashboard: {
     title: "Bảng Điều khiển Salon",
-    totalBookings: "Tổng số lịch",
-    todayBookings: "Lịch hôm nay",
+    periodFilter: "Bộ lọc thời gian",
+    periodToday: "Hôm nay",
+    period7Days: "7 ngày qua",
+    periodWeek: "Tuần này",
+    periodThisMonth: "Tháng này",
+    periodMonth: "Tháng này",
+    periodAll: "Toàn thời gian",
+    totalBookings: "Tổng số lịch hẹn",
+    todayBookings: "Lịch hẹn hôm nay",
     pendingBookings: "Chờ xác nhận",
     completedBookings: "Đã hoàn thành",
-    estimatedRevenue: "Doanh thu dự kiến",
-    totalCustomers: "Tổng khách hàng",
-    totalStaff: "Tổng nhân viên",
-    popularServices: "Dịch vụ ưa chuộng",
-    recentAppointments: "Lịch hẹn gần đây"
+    cancelledBookings: "Lịch đã hủy",
+    activeBookingsValue: "Giá trị lịch chưa hủy",
+    completedServicesValue: "Giá trị dịch vụ hoàn thành",
+    markedAsPaidValue: "Doanh thu đã thu",
+    currentResources: "Nguồn lực hiện tại của salon",
+    activeCustomers: "Khách hàng hoạt động",
+    activeServices: "Dịch vụ đang hoạt động",
+    activeStaff: "Nhân viên đang làm việc",
+    upcomingAppointments: "Lịch hẹn sắp tới",
+    topServices: "Top dịch vụ được đặt nhiều nhất",
+    completionRate: "Tỷ lệ hoàn thành",
+    noUpcoming: "Chưa có lịch hẹn sắp tới nào trong hệ thống.",
+    noTopServices: "Chưa có dữ liệu thống kê dịch vụ trong kỳ này.",
+    paidDemoNote: "Tổng tiền thực nhận (chuyển khoản SePay + thu tại quầy)",
+    activeValueNote: "Tổng giá trị các lịch chưa bị hủy trong kỳ",
+    completedValueNote: "Tổng giá trị các dịch vụ đã hoàn tất phục vụ",
+    viewAll: "Xem tất cả →",
+    details: "Chi tiết"
   },
   validation: {
     required: "Vui lòng không để trống trường này.",
@@ -97,5 +189,19 @@ export const vi = {
     deleteSuccess: "Đã xóa bản ghi thành công.",
     saveSuccess: "Đã lưu thông tin thành công.",
     errorOccurred: "Đã có lỗi xảy ra. Vui lòng thử lại."
+  },
+  landing: {
+    heroMeta: "HỆ THỐNG ĐẶT LỊCH LÀM ĐẸP CHUYÊN NGHIỆP • NĂM 2026",
+    heroTagline: "Không gian Trị liệu Dưỡng sinh & Nghệ thuật Nail Đương đại",
+    bookNowBtn: "Đặt lịch hẹn ngay",
+    exploreBtn: "Khám phá dịch vụ",
+    whyTitle: "VÌ SAO CHỌN BONGBEAUTY?",
+    whySub: "TIÊU CHUẨN PHỤC VỤ ĐẲNG CẤP",
+    stickyRunwayText: "NÂNG TẦM TRẢI NGHIỆM LÀM ĐẸP",
+    stickyRunwaySub: "CHUẨN MỰC MỚI CỦA VẬN HÀNH SALON HIỆN ĐẠI",
+    portalClientTitle: "Ứng Dụng Đặt Lịch Khách Hàng",
+    portalClientDesc: "Chọn dịch vụ, xem thợ lành nghề, tra cứu khung giờ trống thời gian thực và quản lý lịch hẹn trực tuyến dễ dàng.",
+    portalAdminTitle: "Hệ Thống Quản Trị Salon",
+    portalAdminDesc: "Quản lý toàn diện lịch hẹn, danh mục dịch vụ, ca làm việc nhân sự và thiết lập thông số vận hành salon."
   }
 };

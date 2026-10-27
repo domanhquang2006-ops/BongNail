@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bảng Điều khiển Salon — BongBeauty Admin</title>
 
+  <!-- Google Fonts: Be Vietnam Pro (Chính) & Noto Serif (Thương hiệu/Tiêu đề trưng bày) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+
   <!-- CSS Design System -->
   <link rel="stylesheet" href="/src/styles/global/tokens.css">
   <link rel="stylesheet" href="/src/styles/global/reset.css">
@@ -15,119 +20,12 @@
   <link rel="stylesheet" href="/src/styles/components/modal.css">
   <link rel="stylesheet" href="/src/styles/pages/dashboard.css">
 </head>
-<body>
+<body class="admin-body">
 
-  <div class="admin-layout">
-    
-    <!-- Sidebar Navigation -->
-    <aside class="admin-sidebar">
-      <div class="admin-brand">
-        ✨ BongBeauty
-      </div>
-      
-      <nav class="admin-nav">
-        <a href="./" class="admin-nav-item is-active">
-          <span>📊</span>
-          <span data-i18n="nav.dashboard">Tổng quan</span>
-        </a>
-        <a href="appointments.html" class="admin-nav-item">
-          <span>📅</span>
-          <span data-i18n="nav.appointments">Lịch hẹn</span>
-        </a>
-        <a href="categories.html" class="admin-nav-item">
-          <span>🏷️</span>
-          <span>Danh mục</span>
-        </a>
-        <a href="services.html" class="admin-nav-item">
-          <span>💆‍♀️</span>
-          <span data-i18n="nav.services">Dịch vụ</span>
-        </a>
-        <a href="staff.html" class="admin-nav-item">
-          <span>👩‍💼</span>
-          <span data-i18n="nav.staff">Nhân viên</span>
-        </a>
-        <a href="customers.html" class="admin-nav-item">
-          <span>👥</span>
-          <span data-i18n="nav.customers">Khách hàng</span>
-        </a>
-      </nav>
+  <!-- Admin SPA Root: Nơi App Shell mount đúng một lần duy nhất -->
+  <div id="admin-app"></div>
 
-      <div style="border-top: 1px solid var(--color-charcoal-light); padding-top: var(--space-4); margin-top: auto;">
-        <a href="../index.html" class="btn btn-sm btn-outline" style="width: 100%; color: var(--color-gray-300); border-color: var(--color-charcoal-light);" data-i18n="common.backToHome">
-          &larr; Về trang chủ
-        </a>
-      </div>
-    </aside>
-
-    <!-- Main Content Area -->
-    <main class="admin-main">
-      
-      <!-- Topbar -->
-      <header class="admin-topbar">
-        <h1 style="font-size: var(--font-size-xl);" data-i18n="dashboard.title">Bảng Điều khiển Salon</h1>
-        
-        <div class="d-flex align-center" style="gap: var(--space-3);">
-          <button class="btn btn-sm btn-outline" data-action="reset-demo" data-i18n="common.resetDemo">
-            Đặt lại dữ liệu mẫu
-          </button>
-          
-          <div class="d-flex align-center" style="gap: var(--space-1); border-left: 1px solid var(--color-gray-200); padding-left: var(--space-3);">
-            <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
-            <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
-          </div>
-
-          <div style="width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--color-gold); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: var(--font-size-xs);">
-            AD
-          </div>
-        </div>
-      </header>
-
-      <!-- Dashboard Content View (Ready for Phase 4) -->
-      <div class="admin-content">
-        
-        <!-- Metrics Cards Grid -->
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <div class="metric-title" data-i18n="dashboard.totalBookings">Tổng số lịch</div>
-            <div class="metric-value" id="metric-total-bookings">3</div>
-            <div class="metric-sub">Dữ liệu từ LocalStorage</div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-title" data-i18n="dashboard.todayBookings">Lịch hôm nay</div>
-            <div class="metric-value" id="metric-today-bookings" style="color: var(--color-info);">1</div>
-            <div class="metric-sub">Cần phục vụ</div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-title" data-i18n="dashboard.pendingBookings">Chờ xác nhận</div>
-            <div class="metric-value" id="metric-pending-bookings" style="color: var(--color-warning);">1</div>
-            <div class="metric-sub">Cần xử lý ngay</div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-title" data-i18n="dashboard.estimatedRevenue">Doanh thu dự kiến</div>
-            <div class="metric-value" id="metric-revenue" style="color: var(--color-success); font-size: var(--font-size-2xl);">1.230.000 ₫</div>
-            <div class="metric-sub">Tổng giá trị đơn đặt</div>
-          </div>
-        </div>
-
-        <!-- Recent Appointments Placeholder Section -->
-        <section style="background: #FFFFFF; border-radius: var(--radius-xl); padding: var(--space-6); border: 1px solid var(--color-gray-200); box-shadow: var(--shadow-sm);">
-          <div class="d-flex justify-between align-center" style="margin-bottom: var(--space-4);">
-            <h2 style="font-size: var(--font-size-lg);" data-i18n="dashboard.recentAppointments">Lịch hẹn gần đây</h2>
-            <span class="badge badge-completed">Phase 1 Foundation Ready</span>
-          </div>
-          <p class="text-muted" style="font-size: var(--font-size-sm);">
-            Nền tảng phân tầng Repository và dữ liệu mẫu đã hoạt động ổn định. Các module CRUD chi tiết sẽ được kích hoạt ở Phase 2.
-          </p>
-        </section>
-
-      </div>
-    </main>
-
-  </div>
-
-  <script type="module" src="/src/main.js"></script>
+  <!-- Entry Point JavaScript của Admin SPA -->
+  <script type="module" src="/src/admin/main.js"></script>
 </body>
 </html>

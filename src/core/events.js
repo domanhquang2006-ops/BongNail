@@ -9,7 +9,9 @@ export const SALON_EVENTS = {
   STORAGE_UPDATED: "salonStorageUpdated",
   APPOINTMENT_CREATED: "appointmentCreated",
   APPOINTMENT_UPDATED: "appointmentUpdated",
-  TOAST_SHOW: "showToast"
+  TOAST_SHOW: "showToast",
+  // Kết quả đồng bộ với Supabase: detail = { ok, isNetwork, message, at }
+  SYNC_STATUS: "salonSyncStatus"
 };
 
 /**

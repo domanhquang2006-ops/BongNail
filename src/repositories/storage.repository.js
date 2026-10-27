@@ -11,14 +11,53 @@ export const STORAGE_KEYS = {
   STAFF: "salon_staff_v1",
   CUSTOMERS: "salon_customers_v1",
   APPOINTMENTS: "salon_appointments_v1",
-  BOOKING_DRAFT: "salon_booking_draft_v1",
+  // Khung giờ bận ẩn danh (chỉ chế độ Supabase, vai trò khách) — tách khỏi APPOINTMENTS để không ghi đè cache admin
+  BUSY_SLOTS: "salon_busy_slots_v1",
+  BOOKING_DRAFT: "salon_booking_draft_v2",
   LANGUAGE: "salon_app_language_v1",
-  THEME: "salon_app_theme_v1"
+  THEME: "salon_app_theme_v1",
+  CACHE_MODE: "salon_cache_mode_v1"
 };
+
+/** Các khóa chứa DỮ LIỆU nghiệp vụ (cache khi dùng Supabase). Không gồm bản nháp/ngôn ngữ/theme. */
+export const DATA_KEYS = [
+  STORAGE_KEYS.SETTINGS,
+  STORAGE_KEYS.CATEGORIES,
+  STORAGE_KEYS.SERVICES,
+  STORAGE_KEYS.STAFF,
+  STORAGE_KEYS.CUSTOMERS,
+  STORAGE_KEYS.APPOINTMENTS,
+  STORAGE_KEYS.BUSY_SLOTS
+];
 
 class StorageRepository {
   constructor() {
     this.migrateLegacyKeys();
+    this.setupCrossTabSync();
+  }
+
+  /**
+   * Lắng nghe sự kiện storage liên tab (Cross-tab Storage Event)
+   * Khi tab khác thay đổi LocalStorage, tự động phát salonStorageUpdated để tab hiện tại đồng bộ tức thì
+   */
+  setupCrossTabSync() {
+    if (typeof window !== "undefined") {
+      window.addEventListener("storage", (e) => {
+        if (e.key && e.key.startsWith("salon_")) {
+          let parsedData = null;
+          try {
+            parsedData = e.newValue ? JSON.parse(e.newValue) : null;
+          } catch (err) {
+            parsedData = e.newValue;
+          }
+          window.dispatchEvent(
+            new CustomEvent("salonStorageUpdated", {
+              detail: { key: e.key, data: parsedData, isCrossTab: true }
+            })
+          );
+        }
+      });
+    }
   }
 
   /**

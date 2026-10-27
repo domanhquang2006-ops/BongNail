@@ -1,0 +1,296 @@
+/**
+ * BONG BEAUTY SALON — REMOTE REPOSITORY (Supabase)
+ * Phạm vi: Tầng Dữ liệu (Data Layer) khi VITE_DATA_MODE = supabase
+ * Mục đích:
+ *   - Ánh xạ (mapper) giữa đối tượng JS camelCase và dòng SQL snake_case.
+ *   - Bọc các lời gọi Supabase/RPC, chuyển lỗi kỹ thuật thành RemoteError có thông điệp thân thiện
+ *     và cờ isNetwork (để UI giữ bản nháp và cho phép thử lại khi rớt mạng).
+ * Trường lạ chưa có cột riêng được gom vào cột JSONB `extra` để không mất dữ liệu.
+ */
+
+import { getSupabase } from "../lib/supabase.js";
+import { STORAGE_KEYS } from "./storage.repository.js";
+
+/* ------------------------------------------------------------------ */
+/* Lỗi                                                                 */
+/* ------------------------------------------------------------------ */
+
+export class RemoteError extends Error {
+  constructor(message, { code = "", detail = "", isNetwork = false, cause = null } = {}) {
+    super(message);
+    this.name = "RemoteError";
+    this.code = code;
+    this.detail = detail;
+    this.isNetwork = isNetwork;
+    this.cause = cause;
+  }
+}
+
+const NETWORK_PATTERN = /failed to fetch|networkerror|network request failed|load failed|fetch failed|aborted|timeout|timed out/i;
+
+const NETWORK_MESSAGE =
+  "Mất kết nối mạng hoặc máy chủ phản hồi quá chậm. Dữ liệu của bạn vẫn được giữ lại, hãy thử lại khi mạng ổn định.";
+
+function friendlyMessage(error) {
+  const code = String(error.code || "");
+  const message = String(error.message || "");
+  if (code === "P0001") return message; // lỗi nghiệp vụ (tiếng Việt) do hàm SQL ném ra
+  if (code === "42501" || /row-level security|permission denied/i.test(message)) {
+    return "Bạn không có quyền thực hiện thao tác này. Hãy đăng nhập lại bằng tài khoản quản trị.";
+  }
+  if (code === "23P01") return "Khung giờ bị trùng với một lịch hẹn khác của chuyên viên.";
+  if (code === "23505") return "Dữ liệu bị trùng: đã tồn tại bản ghi tương tự.";
+  if (code === "23503") return "Dữ liệu đang được tham chiếu bởi bản ghi khác nên không thể thực hiện thao tác.";
+  if (code === "23514" || code === "22P02") return "Dữ liệu không hợp lệ.";
+  if (code === "PGRST116") return "Không tìm thấy bản ghi hoặc bạn không có quyền chỉnh sửa.";
+  return "Hệ thống đang gặp sự cố. Vui lòng thử lại sau ít phút.";
+}
+
+/** Chuyển lỗi bất kỳ (PostgrestError, TypeError fetch, ...) thành RemoteError. */
+export function toRemoteError(error) {
+  if (error instanceof RemoteError) return error;
+  if (!error) return new RemoteError("Lỗi không xác định.");
+
+  const message = String(error.message || error);
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const isNetwork = offline || error.name === "AbortError" || NETWORK_PATTERN.test(message);
+  if (isNetwork) {
+    return new RemoteError(NETWORK_MESSAGE, { isNetwork: true, cause: error });
+  }
+  return new RemoteError(friendlyMessage(error), {
+    code: String(error.code || ""),
+    detail: String(error.details || ""),
+    cause: error
+  });
+}
+
+/** Chạy một lời gọi Supabase { data, error } và ném RemoteError nếu lỗi. */
+async function run(promise) {
+  let result;
+  try {
+    result = await promise;
+  } catch (err) {
+    throw toRemoteError(err);
+  }
+  if (result.error) throw toRemoteError(result.error);
+  return result.data;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ánh xạ thực thể                                                     */
+/* ------------------------------------------------------------------ */
+
+const STAFF_PUBLIC_COLUMNS =
+  "id,full_name,position,assigned_service_ids,working_hours,break_time,days_off,status,is_deleted,extra,created_at,updated_at";
+
+const ENTITIES = {
+  [STORAGE_KEYS.CATEGORIES]: {
+    table: "categories",
+    fields: {
+      id: "id", salonId: "salon_id", name: "name", slug: "slug", description: "description", order: "sort_order",
+      status: "status", isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
+    }
+  },
+  [STORAGE_KEYS.SERVICES]: {
+    table: "services",
+    fields: {
+      id: "id", salonId: "salon_id", categoryId: "category_id", name: "name", category: "category",
+      description: "description", price: "price", duration: "duration", image: "image", status: "status",
+      isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
+    }
+  },
+  [STORAGE_KEYS.STAFF]: {
+    table: "staff",
+    publicColumns: STAFF_PUBLIC_COLUMNS,
+    fields: {
+      id: "id", fullName: "full_name", phone: "phone", position: "position", assignedServiceIds: "assigned_service_ids",
+      workingHours: "working_hours", breakTime: "break_time", daysOff: "days_off", status: "status",
+      isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
+    }
+  },
+  [STORAGE_KEYS.CUSTOMERS]: {
+    table: "customers",
+    fields: {
+      id: "id", fullName: "full_name", phone: "phone", email: "email", membershipTier: "membership_tier",
+      status: "status", notes: "notes", isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
+    }
+  },
+  [STORAGE_KEYS.APPOINTMENTS]: {
+    table: "appointments",
+    fields: {
+      id: "id", bookingCode: "booking_code", customerId: "customer_id", customerName: "customer_name", phone: "phone",
+      email: "email", serviceIds: "service_ids", servicesSnapshot: "services_snapshot", staffId: "staff_id",
+      appointmentDate: "appointment_date", startTime: "start_time", endTime: "end_time",
+      totalDuration: "total_duration", totalPrice: "total_price", status: "status", paymentStatus: "payment_status",
+      depositAmount: "deposit_amount", paidAmount: "paid_amount", paymentExpiresAt: "payment_expires_at",
+      refundStatus: "refund_status", notes: "notes", cancellationReason: "cancellation_reason",
+      isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
+    },
+    // Tiền/mã/trạng thái thanh toán chỉ do server (RPC/webhook) ghi — client không bao giờ gửi các trường này
+    clientReadOnly: [
+      "bookingCode", "paymentStatus", "depositAmount", "paidAmount", "paymentExpiresAt", "refundStatus"
+    ]
+  }
+};
+
+const SETTINGS_FIELDS = {
+  name: "name", hotline: "hotline", address: "address", openTime: "open_time", closeTime: "close_time",
+  slotInterval: "slot_interval", bufferTime: "buffer_time", depositPercent: "deposit_percent",
+  holdMinutes: "hold_minutes", cancelCutoffHours: "cancel_cutoff_hours", bookingHorizonDays: "booking_horizon_days",
+  bankName: "bank_name", bankAccount: "bank_account", bankAccountName: "bank_account_name"
+};
+
+const ALWAYS_SKIP = ["updatedAt"];
+const IMMUTABLE_ON_UPDATE = ["id", "createdAt"];
+
+function getEntity(storageKey) {
+  const def = ENTITIES[storageKey];
+  if (!def) throw new RemoteError(`Thực thể không hỗ trợ: ${storageKey}`);
+  return def;
+}
+
+/** Dòng SQL -> đối tượng JS */
+export function fromRow(def, row) {
+  const out = { ...(row.extra || {}) };
+  for (const [jsKey, col] of Object.entries(def.fields)) {
+    if (col in row && row[col] !== undefined) out[jsKey] = row[col];
+  }
+  return out;
+}
+
+function unknownEntries(def, record) {
+  return Object.fromEntries(Object.entries(record || {}).filter(([k]) => !(k in def.fields)));
+}
+
+/**
+ * Đối tượng JS -> dòng SQL
+ * @param {"insert"|"update"} mode
+ * @param {object} [cachedRecord] bản ghi đang có trong cache (để gộp `extra` khi cập nhật từng phần)
+ */
+export function toRow(def, obj, mode, cachedRecord = null) {
+  const row = {};
+  const extraPatch = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === undefined) continue;
+    if (ALWAYS_SKIP.includes(key)) continue;
+    if (def.clientReadOnly?.includes(key)) continue;
+    if (mode === "update" && IMMUTABLE_ON_UPDATE.includes(key)) continue;
+    const col = def.fields[key];
+    if (col) row[col] = value;
+    else extraPatch[key] = value;
+  }
+  if (Object.keys(extraPatch).length > 0) {
+    row.extra = mode === "insert" ? extraPatch : { ...unknownEntries(def, cachedRecord), ...extraPatch };
+  }
+  return row;
+}
+
+/* ------------------------------------------------------------------ */
+/* Đọc dữ liệu                                                         */
+/* ------------------------------------------------------------------ */
+
+const PAGE_SIZE = 1000;
+
+async function fetchAllRows(table, columns) {
+  const supabase = getSupabase();
+  const rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const data = await run(
+      supabase
+        .from(table)
+        .select(columns)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1)
+    );
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+/** Tải toàn bộ một collection. role "public" chỉ chọn cột công khai (ẩn SĐT nhân viên). */
+export async function fetchCollection(storageKey, role = "public") {
+  const def = getEntity(storageKey);
+  const columns = role === "public" && def.publicColumns ? def.publicColumns : "*";
+  const rows = await fetchAllRows(def.table, columns);
+  return rows.map((row) => fromRow(def, row));
+}
+
+export function settingsFromRow(row) {
+  const out = {};
+  for (const [jsKey, col] of Object.entries(SETTINGS_FIELDS)) {
+    if (col in row && row[col] !== null && row[col] !== undefined) out[jsKey] = row[col];
+  }
+  return out;
+}
+
+export async function fetchSettings() {
+  const row = await run(getSupabase().from("salon_settings").select("*").eq("id", "salon_default").maybeSingle());
+  return row ? settingsFromRow(row) : null;
+}
+
+export async function updateSettingsRemote(partial) {
+  const row = {};
+  for (const [jsKey, value] of Object.entries(partial)) {
+    const col = SETTINGS_FIELDS[jsKey];
+    if (col && value !== undefined) row[col] = value;
+  }
+  const saved = await run(
+    getSupabase().from("salon_settings").update(row).eq("id", "salon_default").select().single()
+  );
+  return settingsFromRow(saved);
+}
+
+/** Khung giờ bận ẩn danh -> bản ghi giả (không có thông tin cá nhân) để availability engine dùng chung */
+export async function fetchBusySlots(fromDate, toDate) {
+  const rows = await run(getSupabase().rpc("get_busy_slots", { p_from: fromDate, p_to: toDate }));
+  return (rows || []).map((r, index) => ({
+    id: `busy_${index}`,
+    staffId: r.staff_id,
+    appointmentDate: r.appointment_date,
+    startTime: r.start_time,
+    endTime: r.end_time,
+    status: "confirmed",
+    isDeleted: false
+  }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Ghi dữ liệu (admin; RLS kiểm soát quyền)                            */
+/* ------------------------------------------------------------------ */
+
+export async function insertRecord(storageKey, record) {
+  const def = getEntity(storageKey);
+  const saved = await run(getSupabase().from(def.table).insert(toRow(def, record, "insert")).select().single());
+  return fromRow(def, saved);
+}
+
+export async function updateRecord(storageKey, id, updates, cachedRecord = null) {
+  const def = getEntity(storageKey);
+  const row = toRow(def, updates, "update", cachedRecord);
+  if (Object.keys(row).length === 0) return cachedRecord;
+  const saved = await run(getSupabase().from(def.table).update(row).eq("id", id).select().single());
+  return fromRow(def, saved);
+}
+
+export async function deleteRecord(storageKey, id) {
+  const def = getEntity(storageKey);
+  await run(getSupabase().from(def.table).delete().eq("id", id));
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* RPC nghiệp vụ                                                       */
+/* ------------------------------------------------------------------ */
+
+const rpc = (name, args) => run(getSupabase().rpc(name, args));
+
+export const remoteApi = {
+  createBooking: (payload) => rpc("create_booking", { p: payload }),
+  lookupBooking: (code, phone) => rpc("lookup_booking", { p_code: code, p_phone: phone }),
+  cancelBooking: (code, phone, reason) => rpc("cancel_booking", { p_code: code, p_phone: phone, p_reason: reason }),
+  adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>
+    rpc("admin_mark_paid", { p_appointment_id: appointmentId, p_amount: amount, p_method: method, p_note: note }),
+  expireUnpaid: () => rpc("expire_unpaid_bookings", {})
+};

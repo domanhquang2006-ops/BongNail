@@ -7,6 +7,7 @@
 
 import { BaseRepository } from "./base.repository.js";
 import { storageRepo, STORAGE_KEYS } from "./storage.repository.js";
+import { normalizePhone } from "../utils/helpers.js";
 
 class CustomerRepository extends BaseRepository {
   constructor() {
@@ -21,13 +22,11 @@ class CustomerRepository extends BaseRepository {
    */
   getByPhone(phone, includeDeleted = false) {
     if (!phone) return null;
-    const cleanPhone = phone.trim();
-    return (
-      this.find((cus) => {
-        if (cus.phone !== cleanPhone) return false;
-        return includeDeleted ? true : !cus.isDeleted;
-      })[0] || null
-    );
+    // So khớp theo số đã chuẩn hóa ("0911 222 333" = "+84911222333") — cùng quy tắc với SQL normalize_phone()
+    const cleanPhone = normalizePhone(phone);
+    if (!cleanPhone) return null;
+    const source = includeDeleted ? this.getAll(true) : this.getAll(false);
+    return source.find((cus) => normalizePhone(cus.phone) === cleanPhone) || null;
   }
 
   /**
@@ -39,11 +38,11 @@ class CustomerRepository extends BaseRepository {
    */
   isPhoneTaken(phone, excludeCustomerId = null) {
     if (!phone) return false;
-    const cleanPhone = phone.trim();
+    const cleanPhone = normalizePhone(phone);
     return this.find((cus) => {
       if (cus.isDeleted) return false;
       if (excludeCustomerId && cus.id === excludeCustomerId) return false;
-      return cus.phone === cleanPhone;
+      return normalizePhone(cus.phone) === cleanPhone;
     }).length > 0;
   }
 
@@ -105,8 +104,13 @@ class CustomerRepository extends BaseRepository {
         cancelledBookings += 1;
       }
 
-      if (apt.paymentStatus === "paid") {
-        actualPaidAmount += price;
+      // Tiền thực nhận: ưu tiên paidAmount (SePay/tại quầy); dữ liệu cũ chưa có thì dùng totalPrice của đơn đã trả
+      if (apt.refundStatus !== "required" && apt.refundStatus !== "refunded" && apt.paymentStatus !== "refunded") {
+        if (apt.paidAmount !== undefined && apt.paidAmount !== null) {
+          actualPaidAmount += Number(apt.paidAmount) || 0;
+        } else if (apt.paymentStatus === "paid") {
+          actualPaidAmount += price;
+        }
       }
     });
 
@@ -129,14 +133,14 @@ class CustomerRepository extends BaseRepository {
    * @param {string} id 
    * @returns {{ success: boolean, softDeleted: boolean, referenced: boolean }}
    */
-  deleteCustomer(id) {
+  async deleteCustomer(id) {
     const referenced = this.isReferenced(id);
     if (referenced) {
-      this.update(id, { isDeleted: true, status: "inactive" });
-      return { success: true, softDeleted: true, referenced: true };
+      const updated = await this.update(id, { isDeleted: true, status: "inactive" });
+      return { success: !!updated, softDeleted: true, referenced: true };
     }
 
-    const success = this.delete(id);
+    const success = await this.delete(id);
     return { success, softDeleted: false, referenced: false };
   }
 
@@ -145,7 +149,7 @@ class CustomerRepository extends BaseRepository {
    * @param {string} id 
    * @param {object} updates 
    */
-  reactivate(id, updates = {}) {
+  async reactivate(id, updates = {}) {
     return this.update(id, {
       ...updates,
       isDeleted: false,

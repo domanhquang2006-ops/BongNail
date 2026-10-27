@@ -114,7 +114,7 @@ class ServiceRepository extends BaseRepository {
    * @param {object} serviceData 
    * @returns {object|null}
    */
-  create(serviceData) {
+  async create(serviceData) {
     if (!serviceData || typeof serviceData !== "object") return null;
 
     // Yêu cầu 3 & 5: Bắt buộc có categoryId hợp lệ dạng chuỗi bắt đầu bằng "cat_"
@@ -141,7 +141,7 @@ class ServiceRepository extends BaseRepository {
    * @param {object} updates 
    * @returns {object|null}
    */
-  update(id, updates) {
+  async update(id, updates) {
     if (!updates || typeof updates !== "object") return null;
 
     const currentSrv = this.getById(id);
@@ -178,7 +178,7 @@ class ServiceRepository extends BaseRepository {
    * Chặn kích hoạt lại nếu danh mục cha đang ngưng hoạt động hoặc bị xóa
    * @param {string} id 
    */
-  toggleStatus(id) {
+  async toggleStatus(id) {
     const srv = this.getById(id);
     if (!srv) return null;
     const nextStatus = srv.status === "active" ? "inactive" : "active";
@@ -198,13 +198,13 @@ class ServiceRepository extends BaseRepository {
    * Nếu chưa từng có lịch hẹn -> Xóa cứng khỏi kho lưu trữ
    * @param {string} id 
    */
-  deleteService(id) {
+  async deleteService(id) {
     const referenced = this.isReferenced(id);
     if (referenced) {
-      this.update(id, { isDeleted: true, status: "inactive" });
-      return { success: true, softDeleted: true, referenced: true };
+      const updated = await this.update(id, { isDeleted: true, status: "inactive" });
+      return { success: !!updated, softDeleted: true, referenced: true };
     }
-    const success = this.delete(id);
+    const success = await this.delete(id);
     return { success, softDeleted: false, referenced: false };
   }
 }

@@ -9,6 +9,8 @@ import { storageRepo, STORAGE_KEYS } from "./repositories/storage.repository.js"
 import { store } from "./core/store.js";
 import { formatCurrency, formatDate, formatDuration } from "./utils/formatters.js";
 import defaultSeedData from "./data/seed.json";
+import { isRemote } from "./core/config.js";
+import { ensureCacheMode, startSync } from "./core/sync.service.js";
 
 /**
  * Nạp dữ liệu seed từ file seed.json
@@ -19,7 +21,7 @@ async function loadSeedData() {
 
 /**
  * Đăng ký các sự kiện tương tác chung toàn trang
- * @param {object} seedData 
+ * @param {object} seedData
  */
 function setupGlobalUIListeners(seedData) {
   // 1. Bộ chuyển đổi ngôn ngữ
@@ -33,8 +35,12 @@ function setupGlobalUIListeners(seedData) {
     });
   });
 
-  // 2. Nút đặt lại dữ liệu mẫu
+  // 2. Nút đặt lại dữ liệu mẫu (chỉ chế độ local; chế độ Supabase ẩn nút để không xóa dữ liệu thật)
   document.querySelectorAll("[data-action='reset-demo']").forEach((btn) => {
+    if (isRemote()) {
+      btn.remove();
+      return;
+    }
     btn.addEventListener("click", () => {
       const confirmed = window.confirm("Bạn có chắc chắn muốn đặt lại toàn bộ dữ liệu demo về trạng thái ban đầu không?");
       if (confirmed && seedData) {
@@ -51,7 +57,7 @@ function setupGlobalUIListeners(seedData) {
 
 /**
  * Cập nhật class active cho nút chọn ngôn ngữ
- * @param {string} currentLang 
+ * @param {string} currentLang
  */
 function updateActiveLanguageButtons(currentLang) {
   document.querySelectorAll("[data-action='change-lang']").forEach((btn) => {
@@ -103,10 +109,20 @@ export async function bootstrapApp() {
   // 1. Khởi tạo i18n
   initI18n();
 
-  // 2. Nạp và khởi tạo dữ liệu mẫu
-  const seedData = await loadSeedData();
-  if (seedData) {
-    storageRepo.initSeedData(seedData, false);
+  // 2. Nguồn dữ liệu
+  //    - Supabase: hiện ngay từ cache LocalStorage (nếu có), đồng bộ dữ liệu thật ở nền. Lần đầu chưa có cache thì chờ.
+  //    - Local: nạp dữ liệu mẫu như trước.
+  ensureCacheMode(isRemote() ? "supabase" : "local");
+  let seedData = null;
+  if (isRemote()) {
+    const hasCache = store.categories.getAll().length > 0 && store.staff.getAll().length > 0;
+    const firstSync = startSync({ role: "public" });
+    if (!hasCache) await firstSync;
+  } else {
+    seedData = await loadSeedData();
+    if (seedData) {
+      storageRepo.initSeedData(seedData, false);
+    }
   }
 
   // 3. Dịch các phần tử tĩnh
@@ -115,8 +131,10 @@ export async function bootstrapApp() {
   // 4. Đăng ký tương tác giao diện
   setupGlobalUIListeners(seedData);
 
-  // 5. Chạy kiểm tra chẩn đoán
-  runDiagnosticSelfTest();
+  // 5. Chẩn đoán nền tảng — chỉ khi chạy dev, production giữ console sạch
+  if (import.meta.env.DEV) {
+    runDiagnosticSelfTest();
+  }
 
   // Phát tín hiệu ứng dụng đã sẵn sàng
   window.dispatchEvent(new CustomEvent("salonAppReady", { detail: { store } }));

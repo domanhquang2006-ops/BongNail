@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="landing-url" content="/" />
+  <meta name="landing-url-dev" content="http://localhost:5174/" />
   <title>Đặt lịch Làm đẹp — BongBeauty</title>
+
+  <!-- Google Fonts: Be Vietnam Pro (Chính) & Noto Serif (Thương hiệu/Tiêu đề trưng bày) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
 
   <!-- CSS Design System -->
   <link rel="stylesheet" href="/src/styles/global/tokens.css">
@@ -17,24 +24,65 @@
 </head>
 <body>
 
-  <!-- Sticky Header -->
-  <header class="booking-header">
+  <!-- Luxury Sticky Header -->
+  <header class="booking-header luxury-header">
     <div class="container d-flex justify-between align-center">
       <div class="d-flex align-center" style="gap: var(--space-4);">
-        <a href="index.html" class="btn btn-sm btn-outline">&larr; <span data-i18n="common.backToHome">Về trang chủ</span></a>
-        <div style="font-family: var(--font-family-display); font-size: var(--font-size-xl); font-weight: bold; color: var(--color-charcoal);">
-          ✨ BongBeauty
+        <a id="back-to-landing" href="http://localhost:5174/" class="btn-luxury-back" aria-label="Về trang chủ Khám phá">
+          <span class="back-arrow">&larr;</span> <span data-i18n="common.backToHome">Về trang chủ</span>
+        </a>
+        <div class="luxury-brand-logo">
+          <span class="logo-mark">B</span>
+          <span class="logo-text">BongBeauty</span>
         </div>
       </div>
-      <div class="d-flex align-center" style="gap: var(--space-2);">
-        <button class="btn btn-sm btn-primary" data-action="change-lang" data-lang="vi">VI</button>
-        <button class="btn btn-sm btn-outline" data-action="change-lang" data-lang="en">EN</button>
+      <div class="header-actions-wrap d-flex align-center" style="gap: var(--space-2);">
+        <button type="button" class="btn btn-sm btn-outline" id="btn-open-lookup" style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; border-color: var(--color-gold); color: var(--color-gold-dark, #e07a84);">
+          🔍 <span data-i18n="booking.lookupBtn">Tra cứu lịch hẹn</span>
+        </button>
+        <button class="btn btn-sm btn-lang-toggle is-active" data-action="change-lang" data-lang="vi">VI</button>
+        <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="en">EN</button>
+      </div>
+    </div>
+    
+    <!-- Thanh chỉ báo tiến trình 4 bước Luxury -->
+    <div class="booking-progress-strip">
+      <div class="container progress-steps-bar">
+        <div class="progress-step is-active" id="progress-step-1">
+          <span class="step-idx">01</span>
+          <span class="step-name" data-i18n="booking.step1">Dịch vụ</span>
+        </div>
+        <div class="progress-line" id="progress-line-1"></div>
+        <div class="progress-step" id="progress-step-2">
+          <span class="step-idx">02</span>
+          <span class="step-name" data-i18n="booking.step2">Chuyên viên</span>
+        </div>
+        <div class="progress-line" id="progress-line-2"></div>
+        <div class="progress-step" id="progress-step-3">
+          <span class="step-idx">03</span>
+          <span class="step-name" data-i18n="booking.step3">Thời gian</span>
+        </div>
+        <div class="progress-line" id="progress-line-3"></div>
+        <div class="progress-step" id="progress-step-4">
+          <span class="step-idx">04</span>
+          <span class="step-name" data-i18n="booking.step4">Thông tin</span>
+        </div>
       </div>
     </div>
   </header>
 
   <!-- Main Booking App Container -->
-  <main class="container">
+  <main class="container booking-main-container">
+    <!-- Báo mất mạng: dữ liệu đang hiển thị là bản đã lưu; bản nháp đặt lịch luôn được giữ lại -->
+    <div id="offline-banner" class="d-none" role="status" aria-live="polite" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); background: #FEF3C7; border: 1px solid #F59E0B; border-radius: var(--radius-md); color: #92400E; font-size: var(--font-size-sm);">
+      <span id="offline-banner-text">Mất kết nối mạng. Đang hiển thị dữ liệu đã lưu; thông tin đặt lịch của quý khách vẫn được giữ lại.</span>
+      <button type="button" class="btn btn-sm btn-outline" id="btn-offline-retry">Thử lại</button>
+    </div>
+    <!-- Báo đã khôi phục bản nháp (≤ 24 giờ) -->
+    <div id="draft-notice" class="d-none" role="status" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); background: rgba(197, 168, 128, 0.12); border: 1px solid var(--color-gold, #C5A880); border-radius: var(--radius-md); font-size: var(--font-size-sm);">
+      <span>Đã khôi phục thông tin đặt lịch dở dang lần trước của quý khách.</span>
+      <button type="button" class="btn btn-sm btn-outline" id="btn-discard-draft">Bắt đầu lại</button>
+    </div>
     <div class="booking-layout">
       
       <!-- Cột Trái: Các bước Đặt lịch -->
@@ -43,7 +91,7 @@
         <!-- Bước 1: Chọn Dịch vụ (Đa dịch vụ & Lọc danh mục) -->
         <article class="booking-step" id="step-services">
           <h2 class="booking-step-title">
-            <span class="step-number">1</span>
+            <span class="step-number">01</span>
             <span data-i18n="booking.step1">Chọn Dịch vụ</span>
           </h2>
           
@@ -62,10 +110,10 @@
         <!-- Bước 2: Chọn Kỹ thuật viên -->
         <article class="booking-step" id="step-staff">
           <h2 class="booking-step-title">
-            <span class="step-number">2</span>
+            <span class="step-number">02</span>
             <span data-i18n="booking.step2">Chọn Kỹ thuật viên</span>
           </h2>
-          <p class="text-muted" style="font-size: var(--font-size-sm); margin-bottom: var(--space-3);" data-i18n="booking.selectStaff">
+          <p class="text-muted" style="font-size: var(--font-size-sm); margin-bottom: var(--space-4);" data-i18n="booking.selectStaff">
             Chọn chuyên viên yêu thích hoặc để hệ thống tự động xếp lịch sớm nhất.
           </p>
           <div id="staff-list-container" class="staff-cards-grid"></div>
@@ -74,11 +122,11 @@
         <!-- Bước 3: Chọn Ngày & Khung giờ (Availability Engine) -->
         <article class="booking-step" id="step-datetime">
           <h2 class="booking-step-title">
-            <span class="step-number">3</span>
+            <span class="step-number">03</span>
             <span data-i18n="booking.step3">Chọn Ngày & Khung giờ</span>
           </h2>
           
-          <div class="form-group" style="max-width: 280px;">
+          <div class="form-group" style="max-width: 320px;">
             <label class="form-label" for="booking-date-input" data-i18n="booking.selectDate">Chọn ngày hẹn</label>
             <input type="date" id="booking-date-input" class="form-input">
             <span class="form-error-msg" id="err-date"></span>
@@ -86,7 +134,7 @@
 
           <div style="margin-top: var(--space-6);">
             <label class="form-label" data-i18n="booking.selectTime">Chọn khung giờ còn trống</label>
-            <p id="time-slots-notice" class="text-muted" style="font-size: var(--font-size-xs); margin-bottom: var(--space-2);"></p>
+            <p id="time-slots-notice" class="text-muted" style="font-size: var(--font-size-xs); margin-bottom: var(--space-3);"></p>
             <div id="time-slots-container" class="time-slots-grid"></div>
             <span class="form-error-msg" id="err-time"></span>
           </div>
@@ -95,7 +143,7 @@
         <!-- Bước 4: Thông tin Khách hàng -->
         <article class="booking-step" id="step-customer">
           <h2 class="booking-step-title">
-            <span class="step-number">4</span>
+            <span class="step-number">04</span>
             <span data-i18n="booking.step4">Thông tin Khách hàng</span>
           </h2>
           
@@ -128,7 +176,7 @@
               <label class="form-label" for="cust-notes" data-i18n="booking.notes">
                 Ghi chú thêm cho tiệm
               </label>
-              <textarea id="cust-notes" class="form-textarea" rows="3" placeholder="Yêu cầu làm nhẹ tay, dị ứng da đầu hoặc thích loại trà nào..."></textarea>
+              <textarea id="cust-notes" class="form-textarea" rows="3" placeholder="Yêu cầu làm nhẹ tay, dị ứng da đầu hoặc sở thích riêng..."></textarea>
             </div>
           </form>
         </article>
@@ -138,7 +186,7 @@
       <!-- Cột Phải: Thẻ tóm tắt đơn đặt lịch nổi (Floating Summary Card) -->
       <aside class="booking-summary-column">
         <div class="booking-summary-card">
-          <h3 style="font-size: var(--font-size-lg); margin-bottom: var(--space-4);" data-i18n="booking.summary">
+          <h3 class="summary-card-title" data-i18n="booking.summary">
             Tóm tắt Lịch hẹn
           </h3>
 
@@ -146,30 +194,30 @@
           <div id="summary-services-list" class="selected-services-summary-list"></div>
 
           <!-- Thông tin chuyên viên & thời gian -->
-          <div style="border-top: 1px solid var(--color-gray-200); padding: var(--space-3) 0; font-size: var(--font-size-xs);">
-            <div class="d-flex justify-between" style="margin-bottom: var(--space-2);">
-              <span class="text-muted">Chuyên viên:</span>
-              <strong id="summary-staff">Chuyên viên linh hoạt</strong>
+          <div class="summary-details-block">
+            <div class="d-flex justify-between align-center summary-row">
+              <span class="summary-label">Chuyên viên:</span>
+              <strong id="summary-staff" class="summary-value">Chuyên viên linh hoạt</strong>
             </div>
-            <div class="d-flex justify-between" style="margin-bottom: var(--space-2);">
-              <span class="text-muted">Thời gian:</span>
-              <strong id="summary-datetime">--</strong>
+            <div class="d-flex justify-between align-center summary-row">
+              <span class="summary-label">Thời gian:</span>
+              <strong id="summary-datetime" class="summary-value">--</strong>
             </div>
           </div>
 
           <!-- Tổng thời gian và tổng tiền -->
-          <div style="border-top: 1px solid var(--color-gray-200); padding: var(--space-3) 0;">
-            <div class="d-flex justify-between" style="font-size: var(--font-size-sm); margin-bottom: var(--space-2);">
-              <span data-i18n="booking.totalDuration">Tổng thời gian:</span>
-              <strong id="summary-duration">0 phút</strong>
+          <div class="summary-totals-block">
+            <div class="d-flex justify-between align-center summary-row">
+              <span class="summary-label" data-i18n="booking.totalDuration">Tổng thời gian:</span>
+              <strong id="summary-duration" class="summary-value">0 phút</strong>
             </div>
-            <div class="d-flex justify-between" style="font-size: var(--font-size-base); color: var(--color-charcoal-dark);">
-              <span data-i18n="booking.totalPrice">Tổng thanh toán:</span>
-              <strong id="summary-price" style="color: var(--color-gold-dark); font-size: var(--font-size-xl);">0 ₫</strong>
+            <div class="d-flex justify-between align-center summary-total-row">
+              <span class="summary-total-label" data-i18n="booking.totalPrice">Tổng thanh toán:</span>
+              <strong id="summary-price" class="summary-total-price">0 ₫</strong>
             </div>
           </div>
 
-          <button id="btn-submit-booking" type="button" class="btn btn-accent btn-lg" style="width: 100%; margin-top: var(--space-4);" disabled data-i18n="booking.confirmBooking">
+          <button id="btn-submit-booking" type="button" class="btn btn-luxury-gold btn-lg btn-block" disabled data-i18n="booking.confirmBooking">
             Xác nhận đặt lịch ngay
           </button>
         </div>
@@ -177,6 +225,96 @@
 
     </div>
   </main>
+
+  <!-- Mobile Sticky Summary Bar (Chỉ hiển thị trên Mobile / Tablet nhỏ) -->
+  <aside id="mobile-summary-bar" class="mobile-sticky-summary" aria-label="Tóm tắt đơn đặt lịch di động">
+    <div class="mobile-summary-content">
+      <div class="mobile-summary-info">
+        <div class="mobile-summary-status-line">
+          <span id="mobile-step-status" class="mobile-step-status">0/4 bước hoàn tất</span>
+        </div>
+        <div class="mobile-summary-values">
+          <strong id="mobile-summary-price" class="mobile-summary-price">0 ₫</strong>
+          <span id="mobile-summary-duration" class="mobile-summary-duration">(0 phút)</span>
+        </div>
+      </div>
+      <button id="btn-mobile-submit-booking" type="button" class="btn btn-luxury-gold btn-sm mobile-action-btn">
+        <span id="mobile-btn-text">Đặt lịch ngay</span> &rarr;
+      </button>
+    </div>
+  </aside>
+
+  <!-- Modal Tra Cứu Lịch Hẹn Khách Hàng -->
+  <div class="modal-overlay d-none" id="modal-booking-lookup" role="dialog" aria-modal="true" aria-labelledby="modal-lookup-title">
+    <div class="modal-container" style="max-width: 540px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-lookup-title" data-i18n="booking.lookupModalTitle">Tra Cứu Lịch Hẹn Salon</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-lookup" aria-label="Đóng">&times;</button>
+      </div>
+
+      <div class="modal-body" style="max-height: 80vh; overflow-y: auto;">
+        <form id="form-booking-lookup" novalidate onsubmit="return false;">
+          <div style="background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--radius-md); padding: var(--space-4); margin-bottom: var(--space-4);">
+            <div class="form-group" style="margin-bottom: var(--space-3);">
+              <label class="form-label required" for="lookup-booking-code" data-i18n="booking.lookupCodeLabel">
+                Mã lịch hẹn (ví dụ: BB7K3QX2):
+              </label>
+              <input type="text" id="lookup-booking-code" class="form-input" placeholder="Nhập chính xác mã đặt lịch..." autocomplete="off">
+            </div>
+
+            <div class="form-group" style="margin-bottom: var(--space-3);">
+              <label class="form-label required" for="lookup-customer-phone" data-i18n="booking.lookupPhoneLabel">
+                Số điện thoại đã dùng đặt lịch:
+              </label>
+              <input type="tel" id="lookup-customer-phone" class="form-input" placeholder="Nhập số điện thoại đã đặt..." autocomplete="tel">
+            </div>
+
+            <span class="form-error-msg" id="err-lookup" style="color: var(--color-error); font-size: var(--font-size-xs); display: block; margin-bottom: var(--space-2);"></span>
+
+            <div class="d-flex justify-end">
+              <button type="button" class="btn btn-luxury-gold btn-sm" id="btn-submit-lookup" data-i18n="booking.lookupSubmit">
+                🔍 Tra cứu
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Khu vực hiển thị kết quả khớp chính xác -->
+        <div id="lookup-result-container" class="d-none"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-dismiss-lookup" data-i18n="common.close">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xác Nhận Hủy Lịch Khách Hàng -->
+  <div class="modal-overlay d-none" id="modal-client-cancel-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-cancel-confirm-title" style="z-index: 1050;">
+    <div class="modal-container" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-cancel-confirm-title" style="color: var(--color-error);" data-i18n="booking.cancelConfirmTitle">Xác nhận Hủy Lịch Hẹn</h3>
+        <button type="button" class="modal-close-btn" id="btn-close-cancel-confirm" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: var(--font-size-sm); color: var(--color-charcoal); line-height: var(--line-height-relaxed);">
+          Quý khách có chắc chắn muốn hủy lịch hẹn <strong id="cancel-confirm-code"></strong>?
+        </p>
+        <div style="margin-top: var(--space-3);">
+          <label class="form-label required" for="client-cancel-reason" data-i18n="booking.cancelReasonLabel">Lý do hủy lịch:</label>
+          <input type="text" id="client-cancel-reason" class="form-input" placeholder="Ví dụ: Bận việc đột xuất, đổi kế hoạch...">
+          <span class="form-error-msg" id="err-cancel-reason" style="color: var(--color-error); font-size: var(--font-size-xs); display: block; margin-top: 4px;"></span>
+        </div>
+        <div style="margin-top: var(--space-3); padding: var(--space-2) var(--space-3); background: #FEF2F2; border-left: 3px solid var(--color-error); font-size: var(--font-size-xs); color: #991B1B;">
+          ℹ️ Sau khi hủy, khung giờ của chuyên viên sẽ lập tức được giải phóng trên hệ thống.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-back-cancel-confirm" data-i18n="common.cancel">Quay lại</button>
+        <button type="button" class="btn btn-danger" id="btn-do-cancel-confirm" data-i18n="booking.cancelBookingBtn">Xác nhận Hủy Lịch</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Scripts -->
   <script type="module" src="/src/main.js"></script>
