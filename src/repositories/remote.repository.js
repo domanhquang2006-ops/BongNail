@@ -322,6 +322,24 @@ export async function fetchStaffAccounts() {
   return rows.map((r) => ({ userId: r.user_id, email: r.email, fullName: r.full_name, staffId: r.staff_id }));
 }
 
+/**
+ * Dữ liệu cho tab "Hồ sơ" của thợ: hồ sơ thợ + danh mục + dịch vụ đang bán.
+ * RLS cho mọi người đọc staff/services/categories; thợ chỉ GHI qua RPC staff_update_my_profile. Không ghi cache.
+ */
+export async function fetchStaffSelfSetup(staffId) {
+  const supabase = getSupabase();
+  const [staffRow, serviceRows, categoryRows] = await Promise.all([
+    run(supabase.from("staff").select(STAFF_PUBLIC_COLUMNS).eq("id", staffId).eq("is_deleted", false).maybeSingle()),
+    run(supabase.from("services").select("id,name,category_id,price,duration,status,is_deleted").eq("status", "active").eq("is_deleted", false)),
+    run(supabase.from("categories").select("id,name,sort_order,status,is_deleted").eq("status", "active").eq("is_deleted", false))
+  ]);
+  return {
+    staff: staffRow ? fromRow(getEntity(STORAGE_KEYS.STAFF), staffRow) : null,
+    services: serviceRows.map((r) => fromRow(getEntity(STORAGE_KEYS.SERVICES), r)),
+    categories: categoryRows.map((r) => fromRow(getEntity(STORAGE_KEYS.CATEGORIES), r))
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Voucher (admin quản lý bảng qua RLS; khách chỉ dùng get_my_vouchers) */
 /* ------------------------------------------------------------------ */
@@ -495,6 +513,9 @@ export const remoteApi = {
   // Thợ chỉ được chuyển lịch ĐƯỢC GIAO sang checked_in / completed
   staffSetAppointmentStatus: (appointmentId, status) =>
     rpc("staff_set_appointment_status", { p_appointment_id: appointmentId, p_status: status }),
+  // Thợ tự đặt tên hiển thị + chọn dịch vụ mình làm (chỉ hồ sơ của chính mình; server kiểm tra danh mục)
+  staffUpdateMyProfile: (fullName, serviceIds) =>
+    rpc("staff_update_my_profile", { p_full_name: fullName, p_service_ids: serviceIds }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>
     rpc("admin_mark_paid", { p_appointment_id: appointmentId, p_amount: amount, p_method: method, p_note: note }),
   expireUnpaid: () => rpc("expire_unpaid_bookings", {})

@@ -2,7 +2,8 @@
  * BONG BEAUTY SALON — CỔNG NHÂN VIÊN (STAFF PORTAL)
  * Phạm vi: trang /staff/, chỉ chế độ Supabase, thiết kế cho điện thoại của thợ.
  * Luồng: chưa đăng nhập -> form đăng nhập; đăng nhập nhưng không phải vai trò staff -> báo sai tài khoản;
- *        đúng staff -> danh sách lịch ĐƯỢC GIAO (Hôm nay / Sắp tới / Lịch sử) với nút "Khách đã đến" -> "Hoàn thành".
+ *        đúng staff -> danh sách lịch ĐƯỢC GIAO (Hôm nay / Sắp tới / Lịch sử) với nút "Khách đã đến" -> "Hoàn thành",
+ *        và tab "Hồ sơ": thợ tự đặt tên hiển thị + chọn dịch vụ mình làm (không sửa được giá/danh mục/giờ làm).
  * Dựng bằng DOM API (textContent) nên không có nguy cơ XSS. Quyền thật do server (RLS + RPC) kiểm tra.
  */
 
@@ -10,6 +11,7 @@ import { isRemote } from "../core/config.js";
 import { startAccount, getAccount, onAccountChange, loginWithPassword, logout } from "../services/account.service.js";
 import { ROLES, homePathForRole } from "../lib/auth.js";
 import { staffPortalService, groupAppointments, nextActionFor } from "../services/staff-portal.service.js";
+import { staffProfileService, NAME_MAX } from "../services/staff-profile.service.js";
 import { formatDate, formatCurrency } from "../utils/formatters.js";
 import { getSalonNow } from "../utils/helpers.js";
 import { toast } from "../components/toast.js";
@@ -28,6 +30,8 @@ const TABS = [
   { id: "upcoming", label: "Sắp tới", empty: "Chưa có lịch sắp tới." },
   { id: "history", label: "Lịch sử", empty: "Chưa có lịch đã qua hoặc đã kết thúc." }
 ];
+
+const PROFILE_TAB = { id: "profile", label: "Hồ sơ" };
 
 const CONFIRM_WINDOW_MS = 4000;
 
@@ -63,6 +67,7 @@ export class StaffPortal {
     this.confirmTimer = null;
     this.updatedAt = null;
     this.lastError = "";
+    this.profileState = "idle"; // idle | loading | ready | error (tab Hồ sơ chỉ tải khi thợ mở tab)
     this.dom = {};
   }
 
@@ -170,9 +175,12 @@ export class StaffPortal {
 
   renderShell(profile) {
     this.root.innerHTML = "";
+    this.profileState = "idle"; // DOM vừa dựng lại: hồ sơ phải được tải/vẽ lại
     this.dom = {
+      user: el("div", { class: "sp-user", text: profile.fullName || profile.email }),
       status: el("p", { class: "sp-status", role: "status" }),
       list: el("div", { class: "sp-list", id: "sp-list" }),
+      profile: el("div", { class: "sp-profile sp-hidden", id: "sp-profile" }),
       tabs: el("div", { class: "sp-tabs", role: "tablist" })
     };
 
@@ -184,13 +192,14 @@ export class StaffPortal {
         el("header", { class: "sp-header" }, [
           el("div", {}, [
             el("div", { class: "sp-brand", text: "BongBeauty · Nhân viên" }),
-            el("div", { class: "sp-user", text: profile.fullName || profile.email })
+            this.dom.user
           ]),
           out
         ]),
         this.dom.tabs,
         this.dom.status,
-        this.dom.list
+        this.dom.list,
+        this.dom.profile
       ])
     );
     this.renderAll();
@@ -211,14 +220,126 @@ export class StaffPortal {
     this.renderAll();
   }
 
+  /* ---------------- Tab Hồ sơ ---------------- */
+
+  ensureProfile() {
+    if (this.profileState === "idle") this.loadProfile();
+  }
+
+  async loadProfile() {
+    const container = this.dom.profile;
+    this.profileState = "loading";
+    this.renderProfileMessage("Đang tải hồ sơ...");
+    const res = await staffProfileService.load(getAccount()?.staffId);
+    if (!container || container !== this.dom.profile) return; // đã chuyển màn hình trong lúc chờ
+    if (!res.success) {
+      this.profileState = "error";
+      this.renderProfileMessage(res.isNetwork ? "Mất kết nối mạng. Vui lòng thử lại." : res.message || "Không tải được hồ sơ.", true);
+      return;
+    }
+    this.profileState = "ready";
+    this.renderProfileForm(res.staff, res.groups);
+  }
+
+  renderProfileMessage(text, withRetry = false) {
+    this.dom.profile.innerHTML = "";
+    this.dom.profile.appendChild(el("p", { class: "sp-empty", text }));
+    if (withRetry) {
+      const retry = el("button", { type: "button", class: "sp-btn sp-btn-small", id: "sp-profile-retry", text: "Thử lại" });
+      retry.addEventListener("click", () => {
+        this.profileState = "idle";
+        this.ensureProfile();
+      });
+      this.dom.profile.appendChild(retry);
+    }
+  }
+
+  renderProfileForm(staff, groups) {
+    // Chỉ giữ dịch vụ còn hiển thị: dịch vụ đã tạm ngưng nằm sẵn trong hồ sơ sẽ bị server từ chối nếu gửi lên
+    const visible = new Set(groups.flatMap((group) => group.services.map((service) => service.id)));
+    const selected = new Set((staff.assignedServiceIds || []).filter((id) => visible.has(id)));
+    const active = staff.status === "active";
+
+    const banner = el("p", {
+      class: `sp-banner ${active ? "is-ok" : "is-warn"}`,
+      role: "status",
+      text: active
+        ? "Hồ sơ của bạn đang hiển thị với khách."
+        : "Hồ sơ của bạn đang ẩn với khách. Sau khi chọn dịch vụ, chủ salon sẽ kiểm tra, đặt giờ làm và bật hoạt động."
+    });
+    const nameInput = el("input", { id: "sp-name", type: "text", class: "sp-input", maxlength: String(NAME_MAX), autocomplete: "name" });
+    nameInput.value = staff.fullName || "";
+    const count = el("p", { class: "sp-hint sp-muted", id: "sp-count", role: "status" });
+    const updateCount = () => {
+      count.textContent = `Đã chọn ${selected.size} dịch vụ`;
+    };
+
+    const sections = groups.map((group) =>
+      el("fieldset", { class: "sp-group" }, [
+        el("legend", { text: group.name }),
+        ...group.services.map((service) => {
+          const box = el("input", { type: "checkbox", id: `sp-srv-${service.id}`, "data-service-id": service.id });
+          box.checked = selected.has(service.id);
+          box.addEventListener("change", () => {
+            if (box.checked) selected.add(service.id);
+            else selected.delete(service.id);
+            updateCount();
+          });
+          return el("label", { class: "sp-check", for: `sp-srv-${service.id}` }, [
+            box,
+            el("span", { class: "sp-check-name", text: service.name }),
+            el("span", { class: "sp-check-meta", text: `${service.duration} phút · ${formatCurrency(service.price)}` })
+          ]);
+        })
+      ])
+    );
+    updateCount();
+
+    const error = el("p", { class: "sp-error sp-hidden", role: "alert" });
+    const save = el("button", { type: "submit", class: "sp-btn sp-btn-primary sp-btn-block", id: "sp-save", text: "Lưu hồ sơ" });
+    const form = el("form", { id: "sp-profile-form", novalidate: "novalidate" }, [
+      banner,
+      el("div", { class: "sp-field" }, [el("label", { for: "sp-name", text: "Tên hiển thị" }), nameInput]),
+      el("p", { class: "sp-hint sp-muted", text: "Chọn các dịch vụ bạn làm. Giá và danh mục do chủ salon quản lý, bạn không chỉnh được." }),
+      count,
+      ...(sections.length > 0 ? sections : [el("p", { class: "sp-empty", text: "Salon chưa có dịch vụ nào để chọn." })]),
+      error,
+      save
+    ]);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      error.classList.add("sp-hidden");
+      save.disabled = true;
+      save.textContent = "Đang lưu...";
+      const res = await staffProfileService.save(nameInput.value, [...selected]);
+      save.disabled = false;
+      save.textContent = "Lưu hồ sơ";
+      if (!res.success) {
+        error.textContent = res.isNetwork
+          ? "Mất kết nối mạng. Lựa chọn của bạn vẫn còn, hãy thử lưu lại."
+          : res.message || "Không thể lưu hồ sơ lúc này.";
+        error.classList.remove("sp-hidden");
+        return;
+      }
+      const name = res.profile?.fullName || nameInput.value.trim();
+      nameInput.value = name;
+      if (this.dom.user) this.dom.user.textContent = name;
+      toast.success("Đã lưu hồ sơ.");
+    });
+
+    this.dom.profile.innerHTML = "";
+    this.dom.profile.appendChild(form);
+  }
+
   renderAll() {
     if (!this.dom.list) return;
     const today = getSalonNow().date;
     const groups = groupAppointments(this.appointments, today);
 
     this.dom.tabs.innerHTML = "";
-    TABS.forEach((tab) => {
-      const count = groups[tab.id].length;
+    [...TABS, PROFILE_TAB].forEach((tab) => {
+      const count = groups[tab.id]?.length ?? 0;
       const btn = el("button", {
         type: "button",
         class: `sp-tab${this.tab === tab.id ? " is-active" : ""}`,
@@ -236,6 +357,16 @@ export class StaffPortal {
     const time = this.updatedAt ? this.updatedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "";
     this.dom.status.textContent = this.lastError || (time ? `Cập nhật lúc ${time}` : "Đang tải lịch...");
     this.dom.status.classList.toggle("sp-error", Boolean(this.lastError));
+
+    // Tab Hồ sơ chỉ đổi ẩn/hiện: KHÔNG dựng lại form khi cổng tự làm mới lịch (tránh mất chữ thợ đang gõ)
+    const onProfile = this.tab === PROFILE_TAB.id;
+    this.dom.list.classList.toggle("sp-hidden", onProfile);
+    this.dom.profile.classList.toggle("sp-hidden", !onProfile);
+    this.dom.status.classList.toggle("sp-hidden", onProfile);
+    if (onProfile) {
+      this.ensureProfile();
+      return;
+    }
 
     this.dom.list.innerHTML = "";
     const current = TABS.find((t) => t.id === this.tab);

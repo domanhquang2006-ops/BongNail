@@ -143,3 +143,23 @@
 .sp-note { font-size: var(--font-size-sm); background: var(--color-gold-bg); padding: 6px 10px; border-radius: var(--radius-sm, 6px); }
 .sp-card-foot { margin-top: var(--space-2); }
 .sp-hint { font-size: var(--font-size-xs); margin-top: 4px; }
+
+/* ---- Tab Hồ sơ (thợ tự đặt tên hiển thị + chọn dịch vụ) ---- */
+.sp-profile { display: flex; flex-direction: column; gap: var(--space-3); }
+.sp-profile form { display: flex; flex-direction: column; gap: var(--space-3); }
+.sp-profile .sp-hint { margin: 0; }
+.sp-banner { margin: 0; padding: 10px 12px; border-radius: var(--radius-md, 8px); font-size: var(--font-size-sm); }
+.sp-banner.is-warn { background: #fef3c7; color: #92400e; border-left: 4px solid #f59e0b; }
+.sp-banner.is-ok { background: #dcfce7; color: #166534; border-left: 4px solid #16a34a; }
+.sp-group {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: #fff;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: var(--radius-md, 8px);
+}
+.sp-group legend { padding: 0 6px; font-size: var(--font-size-sm); font-weight: 700; }
+.sp-check { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
+.sp-check input { flex: none; width: 20px; height: 20px; accent-color: var(--color-gold); }
+.sp-check-name { flex: 1; font-size: var(--font-size-sm); font-weight: 500; }
+.sp-check-meta { font-size: var(--font-size-xs); color: var(--color-gray-500, #6b7280); white-space: nowrap; }
