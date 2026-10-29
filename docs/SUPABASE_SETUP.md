@@ -298,6 +298,16 @@ IT_ANON_KEY=<anon key> IT_SERVICE_KEY=<service_role JWT> \
   pnpm exec vitest run --config vitest.integration.config.js tests/integration/voucher.it.js
 ```
 
+Kịch bản SQL kiểm tra quyền và nghiệp vụ hồ sơ thợ (37 ca; chạy trong một transaction rồi `ROLLBACK`; cần `psql` 13 trở lên và tài khoản kết nối có quyền superuser; **chỉ dùng DB thử nghiệm**):
+
+```bash
+psql "$DATABASE_URL" -f tests/sql/staff_self_setup.test.sql \
+  -v admin_email=<email admin> -v grant_email=<email khách A> \
+  -v link_email=<email khách B> -v plain_email=<email khách C, đã có SĐT dạng 0xxxxxxxxx>
+```
+
+Mong đợi 37 dòng `PASS` và không có `FAIL` (xem phần hướng dẫn ở đầu file).
+
 - Dùng **project Supabase riêng cho test** hoặc `npx supabase start` (Docker). **Không chạy trên project đang có khách thật**: test tạo/xóa dữ liệu.
 - Trước khi chạy: đã chạy 7 file SQL, và đã nhập `bank_account` ở cấu hình salon (để bật cọc).
 - `IT_KEY` là `access_token` của session đăng nhập thật (tài khoản khách: vai trò `customer`; tài khoản admin: vai trò `admin` trong `user_profiles`). Tạo bằng cách đăng nhập rồi lấy `access_token`, hoặc gọi `POST <URL>/auth/v1/token?grant_type=password`.

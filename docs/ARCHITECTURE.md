@@ -315,4 +315,4 @@ Mô hình tương tác khách ↔ người làm giống ứng dụng giao đồ 
 |---|---|---|
 | Đơn vị | `pnpm test` (vitest + jsdom) | Chuẩn hóa SĐT, mã booking, QR/đếm ngược, bản nháp, mapper, availability, đặt/hủy/tra cứu (local), tài khoản khách (đăng ký/hồ sơ/vai trò), giao diện đăng nhập, luồng đặt/xem/hủy ở chế độ Supabase, SĐT nhân viên sang `staff_contacts`, cấp/thu hồi tài khoản thợ, cổng nhân viên, tab Hồ sơ của thợ |
 | Tích hợp | `tests/integration/*.it.js` | RPC, RLS, chống trùng, webhook, CRUD admin, hồ sơ thợ tự tạo và tự thiết lập trên backend thật |
-| SQL | Chạy trực tiếp trên PostgreSQL | Ràng buộc, 10 phiên đặt đồng thời cùng slot → đúng 1 thành công |
+| SQL | Chạy trực tiếp trên PostgreSQL | Ràng buộc, 10 phiên đặt đồng thời cùng slot → đúng 1 thành công; quyền và nghiệp vụ hồ sơ thợ (`tests/sql/staff_self_setup.test.sql`, 37 ca) |

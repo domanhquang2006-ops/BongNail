@@ -9,6 +9,7 @@
 ```bash
 pnpm test                                                # 158 test đơn vị (không cần backend)
 # Tích hợp (cần backend): xem SUPABASE_SETUP.md mục 12 — customer.it.js (14), admin.it.js (12), staff.it.js (17), voucher.it.js (22)
+# SQL (DB thử nghiệm, cần psql 13+): psql "$DATABASE_URL" -f tests/sql/staff_self_setup.test.sql -v admin_email=... -v grant_email=... -v link_email=... -v plain_email=...
 ```
 
 Tích hợp Pha 2 chạy trên **stack Supabase thật ở máy local** (image Postgres của Supabase + GoTrue + PostgREST, đăng ký/đăng nhập thật qua GoTrue, đã chạy đủ 5 file migration).
@@ -148,7 +149,7 @@ Cổng thợ `/staff/` và việc admin cấp/thu hồi tài khoản. Bằng ch�
 
 ## I2. Hồ sơ thợ tự thiết lập (Pha 3b)
 
-Bằng chứng: `staff.it` (khối Pha 3b, 8 ca, chạy lại 2 lần đều xanh trên stack Supabase local), `staff-profile` (15 test đơn vị, jsdom), kịch bản SQL 37 ca chạy tay trên stack local (đóng vai admin/thợ/khách/anon, kết thúc bằng `ROLLBACK`; **chưa nằm trong repo**), và thao tác trình duyệt (dev server cổng 5110 trỏ stack local, khung 375px và 1280px). Cần file SQL số 7 (`20261031000001_staff_self_setup.sql`).
+Bằng chứng: `staff.it` (khối Pha 3b, 8 ca, chạy lại 2 lần đều xanh trên stack Supabase local), `staff-profile` (15 test đơn vị, jsdom), kịch bản SQL `tests/sql/staff_self_setup.test.sql` (37 ca, đóng vai admin/thợ/khách/anon, kết thúc bằng `ROLLBACK`; chạy bằng `psql`, xem hướng dẫn ở đầu file), và thao tác trình duyệt (dev server cổng 5110 trỏ stack local, khung 375px và 1280px). Cần file SQL số 7 (`20261031000001_staff_self_setup.sql`).
 
 | ID | Kịch bản | Kết quả mong đợi | Phủ bởi | Kết quả |
 |---|---|---|---|---|
