@@ -22,12 +22,19 @@ function el(tag, props = {}, children = []) {
 /**
  * Bảo đảm có phiên quản trị hợp lệ. Resolve true khi đã đăng nhập đúng quyền admin.
  * @param {HTMLElement} rootEl phần tử gốc (#admin-app)
+ * @param {(url: string) => void} [navigate] chuyển trang (mặc định window.location.replace; test truyền hàm giả)
  * @returns {Promise<boolean>}
  */
-export async function requireAdminSession(rootEl) {
+export async function requireAdminSession(rootEl, navigate = (url) => window.location.replace(url)) {
   const session = await getSession();
   const profile = session ? await getMyProfile(session) : null;
   if (profile?.role === "admin") return true;
+
+  // Đã đăng nhập nhưng không phải admin: đưa thẳng tới giao diện của vai trò đó (thợ -> /staff/, khách -> đặt lịch)
+  if (profile) {
+    navigate(homePathForRole(profile.role));
+    return new Promise(() => {}); // đứng yên tới khi trình duyệt chuyển trang
+  }
 
   return new Promise((resolve) => {
     const notAdmin = Boolean(session);
@@ -54,13 +61,8 @@ export async function requireAdminSession(rootEl) {
         await signOut();
         window.location.reload();
       });
+      // Chỉ còn tới đây khi có phiên nhưng chưa đọc được hồ sơ (ví dụ mất mạng): cho đăng xuất để thử lại
       card = el("div", { class: "login-card", style: cardStyle() }, [title, subtitle]);
-      // Tài khoản nhân viên có cổng riêng, chỉ dẫn thẳng sang đó thay vì để thợ tưởng bị lỗi
-      if (profile?.role === "staff") {
-        card.appendChild(
-          el("a", { href: "/staff/", class: "btn btn-outline btn-block", style: "margin-bottom: var(--space-2); text-align: center;", text: "Vào cổng nhân viên" })
-        );
-      }
       card.appendChild(logoutBtn);
     } else {
       const emailInput = el("input", { id: "login-email", type: "email", class: "form-control", autocomplete: "username", required: "required" });

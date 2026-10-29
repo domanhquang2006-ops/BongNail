@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 let account = null;
 const loginWithPassword = vi.fn();
 const logout = vi.fn();
+const refreshAccount = vi.fn();
 const accountListeners = [];
 const loadAssignments = vi.fn();
 const setStatus = vi.fn();
@@ -20,7 +21,8 @@ vi.mock("../src/services/account.service.js", () => ({
   startAccount: vi.fn().mockResolvedValue(null),
   onAccountChange: (fn) => accountListeners.push(fn),
   loginWithPassword,
-  logout
+  logout,
+  refreshAccount
 }));
 vi.mock("../src/services/staff-portal.service.js", async (importOriginal) => {
   const real = await importOriginal();
@@ -122,7 +124,7 @@ describe("giao diện /staff/", () => {
     root = document.getElementById("staff-app");
     account = null;
     accountListeners.length = 0;
-    [loginWithPassword, logout, loadAssignments, setStatus].forEach((fn) => fn.mockReset());
+    [loginWithPassword, logout, refreshAccount, loadAssignments, setStatus].forEach((fn) => fn.mockReset());
     loadAssignments.mockResolvedValue({ success: true, appointments: [] });
   });
 
@@ -162,18 +164,52 @@ describe("giao diện /staff/", () => {
     expect(navigate).toHaveBeenCalledWith(path);
   });
 
-  it("tài khoản khách: báo chưa có quyền nhân viên, không tải lịch", async () => {
-    account = { role: "customer", email: "khach@example.com", staffId: null };
-    await start();
-    expect(root.textContent).toContain("chưa được cấp quyền nhân viên");
-    expect(root.querySelector('a[href="/booking.html"]')).toBeTruthy();
+  it.each([
+    ["customer", "/booking.html"],
+    ["admin", "/admin"]
+  ])("đã đăng nhập bằng tài khoản %s: mở /staff/ tự chuyển tới %s, không tải lịch", async (role, path) => {
+    account = { role, email: "x@example.com", staffId: null };
+    const navigate = vi.fn();
+    const portal = new StaffPortal({ root, pollMs: 1e9, navigate });
+    await portal.start();
+    await flush();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(path);
     expect(loadAssignments).not.toHaveBeenCalled();
   });
 
-  it("admin: có đường dẫn sang trang quản trị", async () => {
-    account = { role: "admin", email: "admin@example.com", staffId: null };
-    await start();
-    expect(root.querySelector('a[href="/admin"]')).toBeTruthy();
+  it("role staff nhưng thiếu hồ sơ thợ: giữ thông báo, không chuyển trang", async () => {
+    account = { role: "staff", email: "tho@example.com", staffId: null };
+    const navigate = vi.fn();
+    const portal = new StaffPortal({ root, pollMs: 1e9, navigate });
+    await portal.start();
+    await flush();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(root.textContent).toContain("chưa được cấp quyền nhân viên");
+    expect(loadAssignments).not.toHaveBeenCalled();
+  });
+
+  it("quay lại tab: đọc lại vai trò; admin vừa cấp quyền thợ thì cổng tự vẽ lại, không cần tải lại trang", async () => {
+    account = { role: "customer", email: "tho@example.com", staffId: null };
+    const navigate = vi.fn();
+    const portal = new StaffPortal({ root, pollMs: 1e9, navigate });
+    await portal.start();
+    await flush();
+    expect(navigate).toHaveBeenCalledWith("/booking.html");
+
+    // giả lập: admin đổi vai trò, lần đọc lại báo hồ sơ mới => account.service gọi các trình nghe
+    refreshAccount.mockImplementation(async () => {
+      account = staffProfile;
+      accountListeners.forEach((fn) => fn(account));
+      return account;
+    });
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await flush();
+
+    expect(refreshAccount).toHaveBeenCalled();
+    expect(loadAssignments).toHaveBeenCalledWith("stf_001");
+    expect(root.querySelector('[data-tab="today"]')).toBeTruthy();
   });
 
   it("staff: tải lịch của đúng hồ sơ thợ và vẽ thẻ theo tab", async () => {

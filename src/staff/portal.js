@@ -8,7 +8,7 @@
  */
 
 import { isRemote } from "../core/config.js";
-import { startAccount, getAccount, onAccountChange, loginWithPassword, logout } from "../services/account.service.js";
+import { startAccount, getAccount, refreshAccount, onAccountChange, loginWithPassword, logout } from "../services/account.service.js";
 import { ROLES, homePathForRole } from "../lib/auth.js";
 import { staffPortalService, groupAppointments, nextActionFor } from "../services/staff-portal.service.js";
 import { staffProfileService, NAME_MAX } from "../services/staff-profile.service.js";
@@ -81,7 +81,9 @@ export class StaffPortal {
     this.route();
     onAccountChange(() => this.route());
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && this.dom.list) this.refresh();
+      if (document.visibilityState !== "visible") return;
+      refreshAccount(); // vai trò có thể vừa được admin đổi: nếu đổi thì onAccountChange -> route() tự vẽ lại
+      if (this.dom.list) this.refresh();
     });
   }
 
@@ -94,7 +96,8 @@ export class StaffPortal {
     this.stopPolling();
     const profile = getAccount();
     if (!profile) return this.renderLogin();
-    if (profile.role !== ROLES.STAFF || !profile.staffId) return this.renderWrongRole(profile);
+    if (profile.role !== ROLES.STAFF) return this.redirectHome(profile); // admin -> /admin, khách -> /booking.html
+    if (!profile.staffId) return this.renderWrongRole(profile); // role staff nhưng thiếu hồ sơ thợ (dữ liệu lỗi): giữ thông báo
 
     this.renderShell(profile);
     this.refresh();
@@ -155,6 +158,12 @@ export class StaffPortal {
       form
     ]);
     setTimeout(() => email.focus(), 0);
+  }
+
+  /** Đã đăng nhập nhưng không phải thợ: tự đưa tới giao diện của vai trò đó, không bắt bấm nút */
+  redirectHome(profile) {
+    this.renderMessage("Đang chuyển tới trang của bạn...");
+    this.navigate(homePathForRole(profile.role));
   }
 
   renderWrongRole(profile) {

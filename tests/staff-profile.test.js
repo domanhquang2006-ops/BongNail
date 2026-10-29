@@ -18,7 +18,8 @@ vi.mock("../src/services/account.service.js", () => ({
   startAccount: vi.fn().mockResolvedValue(null),
   onAccountChange: vi.fn(),
   loginWithPassword: vi.fn(),
-  logout: vi.fn()
+  logout: vi.fn(),
+  refreshAccount: vi.fn()
 }));
 vi.mock("../src/repositories/remote.repository.js", async (importOriginal) => ({
   ...(await importOriginal()),
