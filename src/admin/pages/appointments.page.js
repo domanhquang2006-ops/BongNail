@@ -1215,7 +1215,7 @@ export class AppointmentsPageModule {
         this.dom.rescheduleStaff.innerHTML = staffList
           .map(
             (s) =>
-              `<option value="${s.id}" ${s.id === apt.staffId ? "selected" : ""}>${escapeHtml(s.fullName || s.name)} (${escapeHtml(s.position || "KTV")})</option>`
+              `<option value="${escapeHtml(s.id)}" ${s.id === apt.staffId ? "selected" : ""}>${escapeHtml(s.fullName || s.name)} (${escapeHtml(s.position || "KTV")})</option>`
           )
           .join("");
       }
@@ -1498,7 +1498,7 @@ export class AppointmentsPageModule {
             (srvId) => Array.isArray(stf.assignedServiceIds) && stf.assignedServiceIds.includes(srvId)
           );
         if (hasSkills) {
-          staffHtml += `<option value="${stf.id}">${escapeHtml(stf.fullName || stf.name)} (${escapeHtml(stf.position || "KTV")})</option>`;
+          staffHtml += `<option value="${escapeHtml(stf.id)}">${escapeHtml(stf.fullName || stf.name)} (${escapeHtml(stf.position || "KTV")})</option>`;
         }
       });
 

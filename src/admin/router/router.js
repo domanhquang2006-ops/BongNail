@@ -10,6 +10,8 @@
  *   - Quản lý tiêu điểm (Focus Management), tiêu đề trang (document.title) và cuộn trang.
  */
 
+import { escapeHtml } from "../../utils/helpers.js";
+
 export class AdminRouter {
   constructor(options = {}) {
     this.routes = new Map(); // path/regex -> handler
@@ -256,7 +258,7 @@ export class AdminRouter {
         this.outletElement.innerHTML = `
           <div class="admin-error-state" style="padding: var(--space-8); text-align: center; color: var(--color-error);">
             <h3>Đã xảy ra lỗi khi tải trang</h3>
-            <p style="margin: var(--space-3) 0; color: var(--color-gray-600);">${err.message || "Không thể tải nội dung."}</p>
+            <p style="margin: var(--space-3) 0; color: var(--color-gray-600);">${escapeHtml(err.message || "Không thể tải nội dung.")}</p>
             <button type="button" class="btn btn-sm btn-primary" onclick="window.location.reload()">Tải lại trang</button>
           </div>
         `;

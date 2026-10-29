@@ -1254,22 +1254,22 @@ export class BookingPageController {
       </div>`;
 
     return `
-      <div id="pay-box" style="border: 1px solid var(--lux-border); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4);">
-        <h4 style="margin: 0 0 var(--space-2); font-size: var(--font-size-base);">💳 Đặt cọc để giữ chỗ</h4>
-        <p id="pay-status" role="status" style="margin: 0 0 var(--space-3); font-size: var(--font-size-sm);"></p>
+      <div id="pay-box" style="background: var(--lux-surface-card); color: var(--lux-text-primary); border: 1px solid var(--lux-border); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4);">
+        <h4 style="margin: 0 0 var(--space-2); font-size: var(--font-size-base); color: var(--lux-text-primary);">💳 Đặt cọc để giữ chỗ</h4>
+        <p id="pay-status" role="status" style="margin: 0 0 var(--space-3); font-size: var(--font-size-sm); color: var(--lux-text-secondary);"></p>
         <div id="pay-body">
           <div style="text-align: center; margin-bottom: var(--space-3);">
             <img id="pay-qr" src="${escapeHtml(qrUrl)}" alt="Mã QR chuyển khoản đặt cọc" width="220" height="220" style="max-width: 100%; border-radius: var(--radius-md); background: #fff;">
-            <p id="pay-qr-fallback" class="d-none text-muted" style="font-size: var(--font-size-xs);">Không tải được mã QR. Quý khách vui lòng chuyển khoản thủ công theo thông tin bên dưới.</p>
+            <p id="pay-qr-fallback" class="d-none text-muted" style="font-size: var(--font-size-xs); color: var(--lux-text-muted);">Không tải được mã QR. Quý khách vui lòng chuyển khoản thủ công theo thông tin bên dưới.</p>
           </div>
           <div style="font-size: var(--font-size-sm);">
             ${row("Ngân hàng", escapeHtml(settings.bankName))}
             ${row("Số tài khoản", escapeHtml(settings.bankAccount))}
             ${settings.bankAccountName ? row("Chủ tài khoản", escapeHtml(settings.bankAccountName)) : ""}
             ${row("Số tiền cọc", `<span style="color: var(--lux-gold);">${formatCurrency(pay.deposit)}</span>`)}
-            ${row("Nội dung chuyển khoản", `<span style="font-family: monospace; letter-spacing: 0.06em;">${escapeHtml(apt.bookingCode)}</span> <button type="button" class="btn btn-sm btn-outline" id="btn-copy-pay-code" style="padding: 0 8px;">Sao chép</button>`)}
+            ${row("Nội dung chuyển khoản", `<span style="font-family: monospace; letter-spacing: 0.06em;">${escapeHtml(apt.bookingCode)}</span> <button type="button" class="btn btn-sm btn-outline" id="btn-copy-pay-code" style="padding: 0 8px; color: var(--lux-text-primary); border-color: var(--lux-border-subtle);">Sao chép</button>`)}
           </div>
-          <p class="text-muted" style="font-size: var(--font-size-xs); margin: var(--space-2) 0 0;">Vui lòng nhập ĐÚNG nội dung chuyển khoản để hệ thống tự xác nhận lịch hẹn.</p>
+          <p class="text-muted" style="font-size: var(--font-size-xs); margin: var(--space-2) 0 0; color: var(--lux-text-muted);">Vui lòng nhập ĐÚNG nội dung chuyển khoản để hệ thống tự xác nhận lịch hẹn.</p>
         </div>
       </div>`;
   }
@@ -1389,6 +1389,7 @@ export class BookingPageController {
     const needsPayment = pay.state === "awaiting" && isPaymentEnabled(store.getSettings());
 
     const content = `
+      <div style="background: var(--lux-surface-card); color: var(--lux-text-primary); border-radius: var(--radius-lg); padding: var(--space-4);">
       <div style="text-align: center; margin-bottom: var(--space-4);">
         <div style="font-size: 3rem; margin-bottom: var(--space-2);">🎉</div>
         <h4 style="font-size: var(--font-size-xl); color: var(--lux-text-primary); margin-bottom: var(--space-1); font-family: 'Noto Serif', serif;">${t("booking.bookingSuccess")}</h4>
@@ -1436,6 +1437,7 @@ export class BookingPageController {
         </div>
       </div>
       ${needsPayment ? "" : `<p class="text-muted" style="font-size: var(--font-size-xs); margin-top: var(--space-3);">Salon sẽ xác nhận lịch hẹn của quý khách trong thời gian sớm nhất. Thanh toán trực tiếp tại quầy sau khi sử dụng dịch vụ.</p>`}
+      </div>
     `;
 
     const backdrop = modal.open({
