@@ -143,17 +143,20 @@ describe("mapper voucher", () => {
 });
 
 describe("accountsAdminService (trang Tài khoản)", () => {
-  it("setRole kiểm tra đầu vào; staff bắt buộc có hồ sơ thợ; vai trò khác không gửi staffId", async () => {
+  it("setRole kiểm tra đầu vào; staff không kèm hồ sơ thì để server tự tạo; vai trò khác không gửi staffId", async () => {
     expect((await accountsAdminService.setRole("", "customer")).success).toBe(false);
     expect((await accountsAdminService.setRole("a@b.com", "boss")).success).toBe(false);
-    expect((await accountsAdminService.setRole("a@b.com", "staff", null)).message).toMatch(/hồ sơ thợ/);
     expect(remoteApi.adminSetRole).not.toHaveBeenCalled();
 
     remoteApi.adminSetRole.mockResolvedValue({});
-    await accountsAdminService.setRole("  A@B.com ", "staff", "stf_001");
+    expect(await accountsAdminService.setRole("  A@B.com ", "staff", "stf_001")).toEqual({ success: true, staffCreated: false });
     expect(remoteApi.adminSetRole).toHaveBeenLastCalledWith("a@b.com", "staff", "stf_001");
     await accountsAdminService.setRole("a@b.com", "admin", "stf_001");
     expect(remoteApi.adminSetRole).toHaveBeenLastCalledWith("a@b.com", "admin", null);
+
+    remoteApi.adminSetRole.mockResolvedValue({ staffId: "stf_new", staffCreated: true });
+    expect(await accountsAdminService.setRole("a@b.com", "staff", null)).toEqual({ success: true, staffCreated: true });
+    expect(remoteApi.adminSetRole).toHaveBeenLastCalledWith("a@b.com", "staff", null);
   });
 
   it("giữ thông điệp server (tự đổi vai trò, hồ sơ thợ đã có người dùng)", async () => {

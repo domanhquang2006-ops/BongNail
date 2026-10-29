@@ -3,7 +3,8 @@
  * Phạm vi: Khu vực Quản trị Admin, chỉ chế độ Supabase.
  * Mục đích: xem mọi tài khoản đăng nhập và đổi vai trò từng tài khoản (Khách / Nhân viên / Quản trị viên) bằng giao diện,
  *           thay cho việc chạy SQL thủ công. Vòng đời Page Module (mount / unmount) + AbortController như các trang khác.
- * Quyền thật nằm ở server (admin_set_role): không tự đổi vai trò của mình, mỗi hồ sơ thợ chỉ gắn một tài khoản.
+ * Quyền thật nằm ở server (admin_set_role): không tự đổi vai trò của mình, mỗi hồ sơ thợ chỉ gắn một tài khoản;
+ * cấp vai trò Nhân viên không kèm hồ sơ thì server tự tạo hồ sơ thợ ẩn.
  */
 
 import { store } from "../../core/store.js";
@@ -78,7 +79,7 @@ export class AccountsPageModule {
       </div>
 
       <div style="padding: var(--space-3) var(--space-4); background-color: #EFF6FF; border-left: 4px solid var(--color-info); border-radius: var(--radius-md); font-size: var(--font-size-xs); color: #1E40AF; margin-bottom: var(--space-4);">
-        ℹ️ Mọi người tự đăng ký tài khoản (mặc định là <strong>Khách hàng</strong>). Ở đây bạn nâng tài khoản lên <strong>Nhân viên</strong> (gắn một hồ sơ thợ) hoặc <strong>Quản trị viên</strong>, hoặc hạ về Khách hàng. Có hiệu lực ngay lần tải trang tiếp theo của người đó.
+        ℹ️ Mọi người tự đăng ký tài khoản (mặc định là <strong>Khách hàng</strong>). Ở đây bạn nâng tài khoản lên <strong>Nhân viên</strong> (hệ thống tự tạo hồ sơ thợ ẩn để thợ tự thiết lập) hoặc <strong>Quản trị viên</strong>, hoặc hạ về Khách hàng. Có hiệu lực ngay lần tải trang tiếp theo của người đó.
       </div>
 
       <div id="accounts-notice" class="d-none" role="status" style="padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: #FEF3C7; color: #92400E; font-size: var(--font-size-sm); margin-bottom: var(--space-4);"></div>
@@ -210,7 +211,7 @@ export class AccountsPageModule {
     if (this.dom.count) this.dom.count.textContent = `Hiển thị ${rows.length} / ${accounts.length} tài khoản`;
   }
 
-  /** Hộp thoại đổi vai trò. Chọn "Nhân viên" thì phải chọn hồ sơ thợ chưa gắn tài khoản khác. */
+  /** Hộp thoại đổi vai trò. Chọn "Nhân viên": mặc định tự tạo hồ sơ thợ mới, hoặc gắn một hồ sơ thợ chưa có tài khoản. */
   openRoleModal(account) {
     const taken = new Set(this.state.accounts.filter((a) => a.staffId && a.userId !== account.userId).map((a) => a.staffId));
     const staffOptions = store.staff
@@ -229,12 +230,12 @@ export class AccountsPageModule {
         </select>
       </div>
       <div class="form-group d-none" id="role-staff-group">
-        <label class="form-label" for="role-staff-select">Hồ sơ thợ</label>
+        <label class="form-label" for="role-staff-select">Hồ sơ thợ (tùy chọn)</label>
         <select id="role-staff-select" class="form-control">
-          <option value="">— Chọn hồ sơ thợ —</option>
+          <option value="">➕ Tạo hồ sơ thợ mới (thợ tự thiết lập)</option>
           ${staffOptions}
         </select>
-        <div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">Chỉ hiện hồ sơ thợ chưa gắn với tài khoản khác. Chưa có hồ sơ? Tạo ở trang Nhân viên trước.</div>
+        <div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">Mặc định tạo hồ sơ trống, đang ẩn với khách. Thợ đăng nhập /staff/ để chọn dịch vụ; bạn đặt giờ làm và bật hoạt động ở trang Nhân viên. Hoặc gắn vào một hồ sơ có sẵn trong danh sách (chỉ hiện hồ sơ chưa gắn tài khoản khác).</div>
       </div>
       <div id="role-admin-warning" class="d-none" style="font-size: var(--font-size-xs); color: #991B1B; background: #FEF2F2; border-left: 3px solid var(--color-error); padding: var(--space-2) var(--space-3);">
         ⚠️ Quản trị viên có toàn quyền: xem mọi lịch, khách hàng, tiền, và đổi vai trò của người khác.
@@ -270,7 +271,11 @@ export class AccountsPageModule {
               return;
             }
             modal.closeAll();
-            toast.success(`Đã đổi vai trò của ${account.email} thành ${ROLE_LABELS[select.value]}.`);
+            toast.success(
+              res.staffCreated
+                ? `Đã đổi ${account.email} thành Nhân viên và tạo hồ sơ thợ (đang ẩn). Vào Nhân viên để đặt giờ làm và bật hoạt động.`
+                : `Đã đổi vai trò của ${account.email} thành ${ROLE_LABELS[select.value]}.`
+            );
             await this.load();
           }
         }

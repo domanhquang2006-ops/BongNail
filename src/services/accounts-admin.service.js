@@ -30,17 +30,17 @@ export const accountsAdminService = {
   },
 
   /**
-   * Đổi vai trò. role "staff" bắt buộc kèm staffId (hồ sơ thợ); các vai trò khác bỏ qua staffId.
+   * Đổi vai trò. role "staff": có staffId thì gắn vào hồ sơ thợ đó; không có thì server TỰ TẠO hồ sơ thợ ẩn
+   * (staffCreated = true) để thợ tự thiết lập. Các vai trò khác bỏ qua staffId.
    * Server chặn: tự đổi vai trò của chính mình, hồ sơ thợ đã gắn tài khoản khác, email chưa đăng ký.
    */
   async setRole(email, role, staffId = null) {
     const cleanEmail = String(email || "").trim().toLowerCase();
     if (!cleanEmail) return { success: false, message: "Thiếu email tài khoản." };
     if (!VALID_ROLES.includes(role)) return { success: false, message: "Vai trò không hợp lệ." };
-    if (role === "staff" && !staffId) return { success: false, message: "Vui lòng chọn hồ sơ thợ để gắn với tài khoản." };
     try {
-      await remoteApi.adminSetRole(cleanEmail, role, role === "staff" ? staffId : null);
-      return { success: true };
+      const data = await remoteApi.adminSetRole(cleanEmail, role, role === "staff" ? staffId : null);
+      return { success: true, staffCreated: Boolean(data?.staffCreated) };
     } catch (err) {
       return failure(err);
     }
