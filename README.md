@@ -15,7 +15,8 @@ BongBeauty là hệ thống đặt lịch và quản trị toàn diện cho Salo
 1. **Khách hàng Đặt lịch (Customer Booking Portal — `/booking.html`):**
    - Đặt lịch làm đẹp 4 bước chuẩn Luxury Editorial (Chọn dịch vụ, Chọn chuyên viên, Chọn ngày & giờ trống, Nhập thông tin).
    - Động cơ tính toán khung giờ khả dụng thời gian thực (`Availability Engine`) chống trùng lặp (`Anti-overlap Algorithm`).
-   - Tra cứu tiến độ lịch hẹn bằng Mã đặt lịch (`bookingCode`) kết hợp Số điện thoại (`customerPhone`) khớp chính xác 100%.
+   - Xem dịch vụ, chuyên viên, giờ trống không cần tài khoản. **Hoàn tất đặt lịch bắt buộc đăng nhập** (chế độ Supabase): khách đăng ký/đăng nhập bằng email + mật khẩu, form đặt lịch được điền sẵn từ hồ sơ, mục **Lịch của tôi** xem và hủy lịch của chính mình. Chế độ demo (LocalStorage) không có tài khoản và vẫn tra cứu bằng Mã đặt lịch (`bookingCode`) + Số điện thoại (`customerPhone`).
+   - Ba vai trò: **admin** (quản lý toàn bộ), **staff** (thợ, xử lý lịch được giao — giao diện ở bản cập nhật tới), **customer** (khách).
    - Khách hàng tự hủy lịch hẹn hợp lệ (`pending` hoặc `confirmed`), tự động giải phóng khung giờ tức thì cho khách khác.
 
 2. **Quản trị Salon (Admin Management SPA — `/admin/index.html`):**
@@ -101,8 +102,9 @@ pnpm test                                   # 45 test đơn vị (không cần b
 - Kiểm tra tính hợp lệ: Giờ đóng cửa phải sau giờ mở cửa trong cùng ngày.
 - Lưu trữ vào `LocalStorage` qua `store.updateSettings()` và phát tán sự kiện `salonStorageUpdated` tức thì tới mọi tab đang mở.
 
-### D. Khách Hàng Tra Cứu & Tự Hủy Lịch Hẹn (Lookup & Self-Cancellation)
-- Tra cứu an toàn: Yêu cầu khớp chính xác đồng thời cả **Mã đặt lịch** (`bookingCode`, ví dụ: `BB7K3QX2`) và **Số điện thoại** (`customerPhone`). Ở chế độ Supabase việc so khớp chạy trên server và có giới hạn số lần thử sai.
+### D. Khách Hàng Xem & Tự Hủy Lịch Hẹn (My Bookings & Self-Cancellation)
+- Chế độ Supabase: **Lịch của tôi** liệt kê lịch của chính tài khoản đang đăng nhập; server (RLS + `get_my_booking`/`cancel_my_booking`) không bao giờ trả hay cho hủy lịch của người khác, kể cả khi biết mã đặt lịch.
+- Chế độ demo (local): tra cứu an toàn bằng cách yêu cầu khớp chính xác đồng thời cả **Mã đặt lịch** (`bookingCode`, ví dụ: `BB7K3QX2`) và **Số điện thoại** (`customerPhone`).
 - Chỉ cho phép tự hủy các lịch ở trạng thái hợp lệ (`pending` hoặc `confirmed`) và **trước giờ hẹn tối thiểu N giờ** (mặc định 2 giờ, chỉnh trong Cấu hình Salon).
 - Hộp thoại xác nhận hủy yêu cầu nhập lý do rõ ràng. Khi hủy thành công, khung giờ lập tức được giải phóng trên hệ thống cho khách hàng khác.
 
@@ -155,7 +157,7 @@ BongBeauty/
 │   ├── styles/                    # Hệ thống CSS Design System (Tokens, Reset, Base, Components)
 │   └── utils/                     # Tiện ích định dạng tiền tệ, ngày tháng, scroll-lock, a11y
 ├── supabase/
-│   ├── migrations/                # 5 file SQL: schema, hàm nghiệp vụ, RLS, seed, cron
+│   ├── migrations/                # 6 file SQL: schema, hàm nghiệp vụ, RLS, seed, cron, tài khoản & vai trò
 │   └── functions/sepay-webhook/   # Edge Function nhận webhook SePay
 ├── tests/                         # Test đơn vị + tests/integration (cần backend)
 ├── vercel.json, public/_redirects # Rewrite /admin/* cho hosting tĩnh

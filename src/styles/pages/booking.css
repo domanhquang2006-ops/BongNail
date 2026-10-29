@@ -838,3 +838,52 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     padding: 6px 12px;
   }
 }
+
+/* ========================================================================
+   HỘP THOẠI TÀI KHOẢN (Đăng nhập / Đăng ký / Hồ sơ)
+   Nằm trong .modal-dialog nền trắng nên đảo lại màu chữ, nhãn, ô nhập của giao diện tối.
+   ======================================================================== */
+.auth-dialog {
+  color: var(--color-charcoal, #27272a);
+}
+
+.auth-dialog .form-label {
+  color: var(--color-gray-600, #52525b);
+  font-weight: 500;
+}
+
+.auth-dialog .form-input {
+  background: #ffffff;
+  color: var(--color-charcoal, #27272a);
+  border: 1px solid var(--color-gray-300, #d4d4d8);
+}
+
+.auth-dialog .form-input:focus {
+  border-color: var(--lux-gold);
+  box-shadow: 0 0 0 3px var(--lux-gold-glow);
+  outline: none;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.auth-tab {
+  padding: 6px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-gray-300, #d4d4d8);
+  background: #ffffff;
+  color: var(--color-charcoal, #27272a);
+  font-size: var(--font-size-sm);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.auth-tab.is-active {
+  background: var(--lux-gold);
+  border-color: var(--lux-gold);
+  color: #09090b;
+  font-weight: 600;
+}

@@ -5,8 +5,9 @@
  *           quản lý khách hàng và tạo lịch hẹn chính thức.
  *
  * Hai chế độ chạy (xem core/config.js):
- *   - Supabase: server là nguồn sự thật. Tạo/tra cứu/hủy lịch đi qua RPC (create_booking, lookup_booking,
- *     cancel_booking); server tự tính lại giá, kiểm tra ca/ngày nghỉ và chống trùng lịch bằng EXCLUDE constraint.
+ *   - Supabase: server là nguồn sự thật. Đặt/xem/hủy lịch đi qua RPC (create_booking, get_my_booking,
+ *     cancel_my_booking) và BẮT BUỘC đăng nhập; server xác định chủ lịch theo tài khoản, tự tính lại giá,
+ *     kiểm tra ca/ngày nghỉ và chống trùng lịch bằng EXCLUDE constraint.
  *   - Local: logic chạy hoàn toàn trên LocalStorage (demo/dev).
  * Mọi hàm đều async. Lỗi rớt mạng trả về isNetwork = true để giao diện giữ bản nháp và cho phép thử lại.
  */
@@ -18,8 +19,9 @@ import { pricingService } from "./pricing.service.js";
 import { availabilityEngine } from "./availability.service.js";
 import { generateId, generateBookingCode, normalizePhone, getSalonNow } from "../utils/helpers.js";
 import { emitEvent, SALON_EVENTS } from "../core/events.js";
-import { remoteApi, toRemoteError } from "../repositories/remote.repository.js";
+import { remoteApi, fetchMyAppointments, toRemoteError } from "../repositories/remote.repository.js";
 import { syncNow } from "../core/sync.service.js";
+import { getAccount } from "./account.service.js";
 
 class BookingService {
   /**
@@ -213,26 +215,46 @@ class BookingService {
   }
 
   /**
-   * Tra cứu lịch hẹn: BẮT BUỘC khớp chính xác cả mã đặt lịch và số điện thoại (không tìm mờ).
+   * Lịch hẹn của tài khoản khách đang đăng nhập (chế độ Supabase). Chế độ local không có tài khoản => rỗng.
+   * @returns {Promise<{ success: boolean, appointments: object[], message?: string, isNetwork?: boolean, code?: string }>}
+   */
+  async listMyBookings() {
+    if (!isRemote()) return { success: true, appointments: [] };
+    try {
+      return { success: true, appointments: await fetchMyAppointments(getAccount()?.customerId) };
+    } catch (err) {
+      const error = toRemoteError(err);
+      return { success: false, appointments: [], message: error.message, isNetwork: error.isNetwork, code: error.detail };
+    }
+  }
+
+  /**
+   * Xem một lịch hẹn theo mã.
+   *   - Supabase: server chỉ trả lịch THUỘC tài khoản đang đăng nhập (admin xem được tất cả; nhân viên xem lịch được giao). Không cần SĐT.
+   *   - Local (demo): bắt buộc khớp chính xác cả mã đặt lịch và số điện thoại (không tìm mờ).
    * @param {string} code
-   * @param {string} phone
-   * @returns {Promise<{ success: boolean, appointment?: object|null, message?: string, isNetwork?: boolean }>}
+   * @param {string} [phone] chỉ dùng ở chế độ local
+   * @returns {Promise<{ success: boolean, appointment?: object|null, message?: string, isNetwork?: boolean, code?: string }>}
    */
   async lookupBooking(code, phone) {
     const cleanCode = (code || "").trim().toUpperCase();
-    const cleanPhone = normalizePhone(phone);
-    if (!cleanCode || !cleanPhone) {
-      return { success: false, message: "Vui lòng nhập đầy đủ cả Mã đặt lịch và Số điện thoại." };
+    if (!cleanCode) {
+      return { success: false, message: "Vui lòng nhập Mã đặt lịch." };
     }
 
     if (isRemote()) {
       try {
-        const appointment = await remoteApi.lookupBooking(cleanCode, cleanPhone);
+        const appointment = await remoteApi.getMyBooking(cleanCode);
         return { success: true, appointment: appointment || null };
       } catch (err) {
         const error = toRemoteError(err);
-        return { success: false, message: error.message, isNetwork: error.isNetwork };
+        return { success: false, message: error.message, isNetwork: error.isNetwork, code: error.detail };
       }
+    }
+
+    const cleanPhone = normalizePhone(phone);
+    if (!cleanPhone) {
+      return { success: false, message: "Vui lòng nhập đầy đủ cả Mã đặt lịch và Số điện thoại." };
     }
 
     const matched = store.appointments.getAll(false).find((apt) => {
@@ -248,12 +270,13 @@ class BookingService {
    * 1. Chỉ pending hoặc confirmed được phép tự hủy trực tuyến.
    * 2. Chỉ được hủy trước giờ hẹn tối thiểu `cancelCutoffHours` giờ (mặc định 2 giờ, cấu hình ở salon_settings).
    * 3. Chặn tuyệt đối: checked_in, in_progress, completed, cancelled, no_show.
-   * 4. Xác minh khớp số điện thoại người đặt (Exact Phone Match) — ở chế độ Supabase do server kiểm tra.
+   * 4. Xác minh quyền hủy: Supabase => server chỉ cho hủy lịch của CHÍNH tài khoản đang đăng nhập;
+   *    local => khớp số điện thoại người đặt (Exact Phone Match).
    * 5. Yêu cầu bắt buộc lý do hủy.
    * @param {object} params
    * @param {string} [params.appointmentId] (chế độ local)
-   * @param {string} [params.bookingCode] (chế độ Supabase: server xác thực bằng mã + SĐT)
-   * @param {string} [params.phone]
+   * @param {string} [params.bookingCode] (chế độ Supabase)
+   * @param {string} [params.phone] (chỉ chế độ local)
    * @param {string} params.reason
    * @returns {Promise<{ success: boolean, message?: string, appointment?: object, isNetwork?: boolean }>}
    */
@@ -265,7 +288,7 @@ class BookingService {
 
     if (isRemote()) {
       try {
-        const appointment = await remoteApi.cancelBooking(bookingCode, phone, cleanReason);
+        const appointment = await remoteApi.cancelMyBooking(bookingCode, cleanReason);
         await syncNow(); // nhả slot ngay trên giao diện
         emitEvent(SALON_EVENTS.APPOINTMENT_UPDATED, { appointment });
         return {
@@ -275,7 +298,7 @@ class BookingService {
         };
       } catch (err) {
         const error = toRemoteError(err);
-        return { success: false, message: error.message, isNetwork: error.isNetwork };
+        return { success: false, message: error.message, isNetwork: error.isNetwork, code: error.detail };
       }
     }
 

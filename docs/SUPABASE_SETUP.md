@@ -29,20 +29,23 @@
 
 ---
 
-## 2. Chạy 4 file SQL (theo đúng thứ tự)
+## 2. Chạy 5 file SQL (theo đúng thứ tự)
 
 Vào **SQL Editor → New query**. Mở lần lượt từng file trong thư mục `supabase/migrations/`, dán toàn bộ nội dung, bấm **Run**:
 
 | Thứ tự | File | Việc làm |
 |---|---|---|
 | 1 | `20261027000001_schema.sql` | Tạo bảng, ràng buộc, **chống trùng lịch (EXCLUDE)**, trigger |
-| 2 | `20261027000002_functions.sql` | Hàm nghiệp vụ: đặt lịch, tra cứu, hủy, xử lý webhook SePay, ghi nhận tiền mặt |
+| 2 | `20261027000002_functions.sql` | Hàm nghiệp vụ: đặt lịch, xử lý webhook SePay, ghi nhận tiền mặt |
 | 3 | `20261027000003_rls.sql` | Phân quyền (RLS): khách chỉ đọc catalog, admin toàn quyền |
 | 4 | `20261027000004_seed.sql` | Nạp danh mục/dịch vụ/thợ mẫu (không có khách/lịch giả) |
+| 5 | `20261029000001_accounts_roles.sql` | **Tài khoản & vai trò** (admin / staff / customer): `user_profiles`, **đặt lịch bắt buộc đăng nhập**, Lịch của tôi (`get_my_booking`, `cancel_my_booking`), SĐT nhân viên sang `staff_contacts` |
 
-Mỗi file phải báo **Success**. Chạy lại không gây lỗi (idempotent).
+Mỗi file phải báo **Success**. Chạy lại chính file đó không gây lỗi (idempotent).
 
-**Kiểm tra nhanh:** Table Editor phải thấy các bảng `salon_settings, categories, services, staff, customers, appointments, payments, payment_events, admin_users, lookup_attempts`.
+> **Chỉ chạy tiến (forward-only).** Không chạy lại file 2 *sau* file 5: file 2 định nghĩa lại các hàm đặt/tra cứu/hủy kiểu cũ (không cần đăng nhập) và sẽ ghi đè hành vi mới. Với project đã chạy file 1–4 từ trước, chỉ cần chạy thêm **file 5** — admin đang có trong `admin_users` được tự chuyển thành vai trò `admin`, SĐT nhân viên được chuyển sang `staff_contacts` và cột `staff.phone` bị bỏ.
+
+**Kiểm tra nhanh:** Table Editor phải thấy các bảng `salon_settings, categories, services, staff, staff_contacts, customers, appointments, payments, payment_events, user_profiles` (và `admin_users`, `lookup_attempts` còn lại nhưng không còn dùng).
 
 ### Bật dọn giữ chỗ tự động (khuyến nghị)
 
@@ -53,19 +56,22 @@ Bỏ qua bước này vẫn an toàn (hệ thống tự dọn khi có người �
 
 ---
 
-## 3. Auth: khóa đăng ký công khai + tạo tài khoản admin
+## 3. Auth: bật đăng ký cho khách + cấp quyền admin
 
-1. **Authentication → Sign In / Providers** (tên mục có thể hơi khác tùy phiên bản giao diện) → **tắt "Allow new users to sign up"**.
-   Đây là bước **bắt buộc**: không tắt thì ai cũng tự tạo được tài khoản đăng nhập (dù chưa phải admin).
-2. **Authentication → Users → Add user → Create new user**: nhập email + mật khẩu mạnh, tick **Auto Confirm User**.
-3. Cấp quyền admin cho tài khoản đó — SQL Editor chạy (thay email của bạn):
+Có 3 vai trò, lưu ở `public.user_profiles.role`: **admin** (quản lý toàn bộ), **staff** (thợ, chỉ thấy/xử lý lịch được giao), **customer** (khách, đặt lịch & xem lịch của mình).
+
+1. **Authentication → Sign In / Providers** (tên mục có thể hơi khác tùy phiên bản giao diện) → **BẬT "Allow new users to sign up"** để khách tự tạo tài khoản.
+   An toàn vì mọi tài khoản mới **luôn là `customer`**: vai trò do trigger trong DB gán, client không có quyền sửa (`user_profiles` chỉ cấp quyền đọc).
+2. **Email**: giai đoạn đầu để **tắt "Confirm email"** (khách đăng ký xong dùng được ngay). SMTP mặc định của Supabase bị giới hạn vài thư mỗi giờ nên **không dùng được cho khách thật**; khi muốn bật xác nhận email, hãy cấu hình SMTP riêng (Project Settings → Authentication → SMTP) rồi mới bật. Hệ thống đã xử lý cả hai trường hợp (SĐT khai lúc đăng ký được lưu ở lần đăng nhập đầu sau khi xác nhận).
+3. **Tài khoản admin**:
+   - Project đã có admin trong `admin_users` từ trước: file 5 tự chuyển thành vai trò `admin`, không cần làm gì thêm.
+   - Project mới: **Authentication → Users → Add user → Create new user** (email + mật khẩu mạnh, tick **Auto Confirm User**), rồi SQL Editor chạy (thay email của bạn):
 
 ```sql
-insert into public.admin_users (user_id)
-select id from auth.users where email = 'email-admin-cua-ban@example.com';
+update public.user_profiles set role = 'admin' where email = 'email-admin-cua-ban@example.com';
 ```
 
-Muốn thêm admin khác: lặp lại bước 2–3.
+Muốn thêm admin khác: lặp lại bước 3. Cấp vai trò **staff** cho thợ sẽ có giao diện quản trị ở bản cập nhật tiếp theo.
 
 **Đổi mật khẩu / email admin:** sau khi đăng nhập `/admin`, bấm nút **👤 Tài khoản** ở thanh trên.
 - *Đổi mật khẩu*: có hiệu lực ngay, không cần email.
@@ -183,8 +189,10 @@ Sau khi có domain, vào Supabase → **Authentication → URL Configuration** �
 
 ## 9. Nghiệm thu trước khi mở cho khách (go-live checklist)
 
-- [ ] `/booking.html` hiển thị dịch vụ/thợ; `/admin` bắt đăng nhập; tài khoản không thuộc `admin_users` bị từ chối.
-- [ ] Đặt lịch thử → thấy QR + đếm ngược 15:00.
+- [ ] `/booking.html` hiển thị dịch vụ/thợ khi **chưa đăng nhập**; `/admin` bắt đăng nhập; tài khoản **khách** đăng nhập `/admin` bị từ chối.
+- [ ] Chưa đăng nhập, chọn dịch vụ + giờ rồi bấm "Xác nhận" → hiện hộp thoại Đăng nhập/Tạo tài khoản, lựa chọn còn nguyên (tải lại trang vẫn còn).
+- [ ] Tạo tài khoản khách mới → form đặt lịch được điền sẵn họ tên/SĐT/email → đặt lịch thử → thấy QR + đếm ngược 15:00.
+- [ ] **Lịch của tôi** hiện lịch vừa đặt; hủy được (có lý do); tài khoản khách khác **không** thấy lịch này.
 - [ ] Chuyển khoản **thật một số tiền nhỏ** (ví dụ cọc của một dịch vụ rẻ nhất) đúng nội dung → trong vài giây màn hình khách chuyển "Đã nhận tiền cọc", lịch sang **Đã xác nhận**.
 - [ ] Admin thấy lịch với nhãn thanh toán đúng; thử "Ghi nhận thanh toán" tại quầy.
 - [ ] Đặt lịch thử rồi **không** chuyển khoản → sau hạn giữ chỗ lịch tự hủy, slot được nhả.
@@ -221,10 +229,12 @@ select result, count(*) from public.payment_events group by result order by 2 de
 
 ## 11. Bảo mật — tóm tắt những gì đã làm sẵn
 
-- RLS bật trên mọi bảng. Khách (anon) **không đọc được** `appointments`, `customers`, `payments`, `payment_events`.
-- SĐT nhân viên bị ẩn khỏi khách (cấp quyền theo cột).
-- Giá/thời lượng do **server tính lại** từ bảng dịch vụ, client không thể sửa giá.
-- Tra cứu/hủy khớp **chính xác mã + SĐT**, giới hạn số lần thử sai (chống dò mã).
+- RLS bật trên mọi bảng. Người chưa đăng nhập (anon) chỉ đọc catalog và khung giờ bận ẩn danh; **không** đặt/xem/hủy được lịch.
+- Khách đã đăng nhập chỉ đọc được **lịch và hồ sơ khách của chính mình**; không đọc `payments`, `payment_events`, `staff_contacts`.
+- Vai trò (`admin`/`staff`/`customer`) do DB quản lý; tài khoản đăng ký mới luôn là `customer`, không ai tự nâng quyền được.
+- SĐT nhân viên nằm ở bảng riêng `staff_contacts` (chỉ admin đọc/ghi), không còn trong bảng `staff` mà khách đọc được.
+- Giá/thời lượng do **server tính lại** từ bảng dịch vụ, client không thể sửa giá hay bỏ cọc (`skipDeposit` chỉ có tác dụng với admin).
+- Xem/hủy lịch theo **tài khoản** (khớp `customer_id` của người đăng nhập), không còn tra cứu bằng mã + SĐT nên không còn dò mã.
 - Chống spam chiếm khung giờ: mỗi SĐT tối đa **3 lịch đang chờ cọc**, mỗi IP tối đa **20 lần đặt / 10 phút**.
 - Tiền/mã/trạng thái thanh toán chỉ **server** ghi (webhook hoặc `admin_mark_paid`); client không gửi các trường này.
 - Webhook xác thực API key bằng so sánh thời gian hằng số; chống trùng theo `id` giao dịch.
@@ -234,16 +244,17 @@ select result, count(*) from public.payment_events group by result order by 2 de
 
 ## 12. Kiểm thử tích hợp (dành cho lập trình viên)
 
-Ngoài `pnpm test` (45 test chạy không cần backend), có bộ test tích hợp chạy với backend thật:
+Ngoài `pnpm test` (98 test chạy không cần backend), có bộ test tích hợp chạy với backend thật:
 
 ```bash
-IT_URL=<URL API> IT_KEY=<anon JWT> IT_SERVICE_KEY=<service_role JWT> \
-  pnpm exec vitest run --config vitest.integration.config.js tests/integration/public.it.js
+IT_URL=<URL API> IT_KEY=<access token tài khoản KHÁCH> IT_ANON_KEY=<anon key> IT_SERVICE_KEY=<service_role JWT> \
+  pnpm exec vitest run --config vitest.integration.config.js tests/integration/customer.it.js
 
-IT_URL=<URL API> IT_KEY=<JWT của tài khoản admin> IT_SERVICE_KEY=<service_role JWT> \
+IT_URL=<URL API> IT_KEY=<access token tài khoản ADMIN> IT_SERVICE_KEY=<service_role JWT> \
   pnpm exec vitest run --config vitest.integration.config.js tests/integration/admin.it.js
 ```
 
 - Dùng **project Supabase riêng cho test** hoặc `npx supabase start` (Docker). **Không chạy trên project đang có khách thật**: test tạo/xóa dữ liệu.
-- Trước khi chạy: đã chạy 4 file SQL, và đã nhập `bank_account` ở cấu hình salon (để bật cọc).
-- JWT admin: đăng nhập bằng tài khoản admin rồi lấy `access_token` của session.
+- Trước khi chạy: đã chạy 5 file SQL, và đã nhập `bank_account` ở cấu hình salon (để bật cọc).
+- `IT_KEY` là `access_token` của session đăng nhập thật (tài khoản khách: vai trò `customer`; tài khoản admin: vai trò `admin` trong `user_profiles`). Tạo bằng cách đăng nhập rồi lấy `access_token`, hoặc gọi `POST <URL>/auth/v1/token?grant_type=password`.
+- Chạy `admin.it.js` trước `customer.it.js`: bài kiểm tra "không xem được lịch của người khác" cần có sẵn lịch của người khác trong DB thử nghiệm. Test đặt lịch vào các khung giờ cố định nên muốn chạy lại cần dọn lịch cũ (hoặc dùng DB mới).

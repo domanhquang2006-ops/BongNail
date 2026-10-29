@@ -64,6 +64,8 @@ export const vi = {
     bookingCode: "Mã lịch hẹn của bạn",
     keepCodeNote: "Vui lòng lưu lại mã này để kiểm tra lịch hẹn khi đến tiệm.",
     lookupBtn: "Tra cứu lịch hẹn",
+    myBookingsBtn: "Lịch của tôi",
+    myBookingsTitle: "Lịch Hẹn Của Tôi",
     lookupModalTitle: "Tra Cứu Lịch Hẹn Salon",
     lookupCodeLabel: "Mã lịch hẹn (ví dụ: BB7K3QX2)",
     lookupPhoneLabel: "Số điện thoại đã dùng đặt lịch",

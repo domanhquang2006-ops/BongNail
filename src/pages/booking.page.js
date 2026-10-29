@@ -19,6 +19,9 @@ import { t } from "../locales/i18n.js";
 import { isRemote } from "../core/config.js";
 import { syncNow } from "../core/sync.service.js";
 import { SALON_EVENTS } from "../core/events.js";
+import { getAccount, onAccountChange, startAccount, refreshAccount } from "../services/account.service.js";
+import { ROLES } from "../lib/auth.js";
+import { AccountUI } from "./account.ui.js";
 import {
   isPaymentEnabled,
   buildQrUrl,
@@ -58,6 +61,8 @@ export class BookingPageController {
     this.draftTimer = null;
     this.stopPaymentWatch = null;
     this.countdownTimer = null;
+    this.accountUI = null;
+    this.isAuthPrompting = false;
   }
 
   /** "Hôm nay" theo giờ salon (không phụ thuộc múi giờ trình duyệt) */
@@ -139,6 +144,7 @@ export class BookingPageController {
     this.refreshTimeSlots();
     this.updateSummary();
     this.bindEvents();
+    this.initAccount();
     this.initBookingLookup();
     this.bindOfflineBanner();
 
@@ -153,6 +159,7 @@ export class BookingPageController {
   refresh() {
     if (!this.dataReady && store.categories.getAll().length > 0) this.dataReady = true;
     this.tryRestoreDraft();
+    this.applyProfileToForm(); // bản nháp khôi phục có thể làm trống ô đã điền sẵn từ hồ sơ
     this.renderCategoryFilter();
     this.renderServicesList();
     this.renderStaffOptions();
@@ -164,6 +171,95 @@ export class BookingPageController {
   markDataReady() {
     this.dataReady = true;
     this.init();
+  }
+
+  /* ---------------- Tài khoản khách (chỉ chế độ Supabase) ---------------- */
+
+  /** Nút Đăng nhập/tài khoản ở header, điền sẵn form từ hồ sơ, đổi nhãn "Tra cứu" thành "Lịch của tôi" */
+  initAccount() {
+    const area = document.getElementById("account-area");
+    if (!isRemote()) {
+      area?.remove(); // chế độ demo không có tài khoản
+      return;
+    }
+
+    const lookupLabel = document.querySelector("#btn-open-lookup [data-i18n]");
+    if (lookupLabel) {
+      lookupLabel.setAttribute("data-i18n", "booking.myBookingsBtn");
+      lookupLabel.textContent = t("booking.myBookingsBtn") || "Lịch của tôi";
+    }
+
+    this.accountUI = new AccountUI({
+      mountEl: area,
+      onOpenMyBookings: () => document.getElementById("btn-open-lookup")?.click(),
+      onLoggedOut: () => {
+        // Đăng xuất chủ động (có thể là máy dùng chung): xóa bản nháp chứa tên/SĐT của người vừa dùng
+        clearTimeout(this.draftTimer);
+        store.clearBookingDraft();
+        this.resetBookingForm();
+      }
+    });
+    this.accountUI.renderHeader();
+    onAccountChange((profile) => {
+      this.accountUI.renderHeader(profile);
+      this.applyProfileToForm();
+    });
+    startAccount().then(() => this.applyProfileToForm());
+  }
+
+  /** Điền họ tên / SĐT / email từ hồ sơ vào các ô còn trống (không ghi đè thứ khách đang gõ) */
+  applyProfileToForm() {
+    const profile = getAccount();
+    if (!profile || profile.role === ROLES.STAFF) return;
+
+    let changed = false;
+    const fill = (stateKey, domKey, value) => {
+      if (!value || String(this.state[stateKey] || "").trim()) return;
+      this.state[stateKey] = value;
+      if (this.dom[domKey]) this.dom[domKey].value = value;
+      changed = true;
+    };
+    fill("customerName", "inputName", profile.fullName);
+    fill("phone", "inputPhone", profile.phone);
+    fill("email", "inputEmail", profile.email);
+    if (changed) this.updateSummary();
+  }
+
+  /**
+   * Cổng đăng nhập trước khi đặt lịch. Trả true khi đã đăng nhập đúng loại tài khoản và được phép gửi ngay.
+   * Chưa đăng nhập: lưu bản nháp, mở hộp thoại Đăng nhập/Đăng ký; xong thì điền sẵn form và để khách xem lại rồi bấm xác nhận.
+   */
+  async ensureCustomerSession() {
+    const current = getAccount();
+    if (current) {
+      if (current.role === ROLES.STAFF) {
+        toast.error("Tài khoản nhân viên không dùng để đặt lịch. Vui lòng đăng xuất và dùng tài khoản khách hàng.");
+        return false;
+      }
+      return true;
+    }
+    if (this.isAuthPrompting || !this.accountUI) return false;
+
+    this.isAuthPrompting = true;
+    clearTimeout(this.draftTimer);
+    store.saveBookingDraft(this.buildDraftPayload());
+    let profile = null;
+    try {
+      profile = await this.accountUI.openAuthModal({
+        notice: "Vui lòng đăng nhập hoặc tạo tài khoản để hoàn tất đặt lịch. Các lựa chọn của quý khách vẫn được giữ lại."
+      });
+    } finally {
+      this.isAuthPrompting = false;
+    }
+    if (!profile) return false;
+
+    this.applyProfileToForm();
+    if (profile.role === ROLES.STAFF) {
+      toast.error("Tài khoản nhân viên không dùng để đặt lịch. Vui lòng đăng xuất và dùng tài khoản khách hàng.");
+    } else {
+      toast.info("Đã đăng nhập. Quý khách kiểm tra lại thông tin rồi bấm \"Xác nhận đặt lịch\" để hoàn tất.");
+    }
+    return false;
   }
 
   /* ---------------- Bản nháp & khóa chống gửi trùng ---------------- */
@@ -842,6 +938,12 @@ export class BookingPageController {
           return;
         }
 
+        // Chưa đăng nhập: mở đăng nhập trước (đăng nhập xong họ tên/SĐT được điền sẵn), không bắt nhập tay trước
+        if (isRemote() && !getAccount()) {
+          this.handleBookingSubmit();
+          return;
+        }
+
         // Kiểm tra thông tin khách hàng
         const nameVal = this.dom.inputName ? this.dom.inputName.value.trim() : "";
         const phoneVal = this.dom.inputPhone ? this.dom.inputPhone.value.trim() : "";
@@ -907,6 +1009,10 @@ export class BookingPageController {
    */
   async handleBookingSubmit() {
     // Chống bấm đúp (Double click prevention)
+    if (this.isSubmitting) return;
+
+    // Đặt lịch BẮT BUỘC đăng nhập (chế độ Supabase). Chưa đăng nhập => mở hộp thoại, giữ bản nháp, chưa gửi.
+    if (isRemote() && !(await this.ensureCustomerSession())) return;
     if (this.isSubmitting) return;
     this.isSubmitting = true;
 
@@ -975,8 +1081,13 @@ export class BookingPageController {
       if (result.errors) {
         this.displayValidationErrors(result.errors);
         toast.error("Vui lòng kiểm tra lại thông tin khách hàng.");
+      } else if (result.code === "AUTH_REQUIRED") {
+        // Phiên đăng nhập hết hạn giữa chừng: đọc lại phiên rồi mở đăng nhập, bản nháp đã được giữ
+        toast.error(result.message || "Vui lòng đăng nhập để đặt lịch.");
+        await refreshAccount();
+        this.ensureCustomerSession();
       } else if (result.message) {
-        const fieldByCode = { INVALID_PHONE: "phone", INVALID_NAME: "customerName", INVALID_EMAIL: "email" };
+        const fieldByCode = { INVALID_PHONE: "phone", INVALID_NAME: "customerName", INVALID_EMAIL: "email", PHONE_IN_USE: "phone" };
         if (fieldByCode[result.code]) {
           this.displayValidationErrors({ [fieldByCode[result.code]]: result.message });
         }
@@ -1258,6 +1369,17 @@ export class BookingPageController {
       this.cancelModalA11y = createModalA11y(modalCancel, closeCancelModal);
     }
 
+    // Chế độ Supabase: modal này là "Lịch của tôi" (theo tài khoản). Chế độ local giữ tra cứu mã + SĐT như cũ.
+    const remoteMode = isRemote();
+    if (remoteMode) {
+      document.getElementById("form-booking-lookup")?.classList.add("d-none");
+      const titleEl = document.getElementById("modal-lookup-title");
+      if (titleEl) {
+        titleEl.setAttribute("data-i18n", "booking.myBookingsTitle");
+        titleEl.textContent = t("booking.myBookingsTitle") || "Lịch Hẹn Của Tôi";
+      }
+    }
+
     const openLookupModal = (opener) => {
       if (errLookup) errLookup.textContent = "";
       if (resultContainer) {
@@ -1267,8 +1389,49 @@ export class BookingPageController {
       modalLookup.classList.remove("d-none");
       scrollLockManager.acquire("client-booking-lookup");
       this.lookupModalA11y?.open(opener);
-      inputCode?.focus();
+      if (remoteMode) loadMyBookings();
+      else inputCode?.focus();
     };
+
+    /** Chưa đăng nhập: hiện lời mời đăng nhập để xem lịch của mình */
+    const renderLoginPrompt = () => {
+      if (!resultContainer) return;
+      resultContainer.innerHTML = `
+        <div style="text-align: center; padding: var(--space-4);">
+          <p style="font-size: var(--font-size-sm); margin-bottom: var(--space-3);">Vui lòng đăng nhập để xem và quản lý các lịch hẹn của quý khách.</p>
+          <button type="button" class="btn btn-luxury-gold" id="btn-lookup-login">Đăng nhập / Tạo tài khoản</button>
+        </div>`;
+      resultContainer.classList.remove("d-none");
+      resultContainer.querySelector("#btn-lookup-login")?.addEventListener("click", async () => {
+        closeLookupModal();
+        const profile = await this.accountUI?.openAuthModal({ notice: "Đăng nhập để xem và quản lý lịch hẹn của quý khách." });
+        if (profile) openLookupModal(btnOpen);
+      });
+    };
+
+    /** Tải và hiển thị các lịch hẹn của tài khoản đang đăng nhập (chế độ Supabase) */
+    const loadMyBookings = async () => {
+      if (!resultContainer) return;
+      if (!getAccount()) {
+        renderLoginPrompt();
+        return;
+      }
+      resultContainer.innerHTML = `<p class="text-muted" style="padding: var(--space-3); font-size: var(--font-size-sm);">Đang tải lịch hẹn của quý khách...</p>`;
+      resultContainer.classList.remove("d-none");
+      const res = await bookingService.listMyBookings();
+      if (!res.success) {
+        resultContainer.innerHTML = `<p style="padding: var(--space-3); font-size: var(--font-size-sm); color: var(--color-error);">${escapeHtml(res.message || "Không thể tải lịch hẹn lúc này. Vui lòng thử lại.")}</p>`;
+        return;
+      }
+      if (res.appointments.length === 0) {
+        resultContainer.innerHTML = `<p class="text-muted" style="padding: var(--space-3); font-size: var(--font-size-sm);">Quý khách chưa có lịch hẹn nào. Hãy chọn dịch vụ và đặt lịch ngay!</p>`;
+        return;
+      }
+      renderAppointmentCards(res.appointments);
+    };
+
+    /** Tải lại kết quả đang hiển thị (sau khi hủy lịch) theo chế độ hiện tại */
+    const refreshResults = () => (remoteMode ? loadMyBookings() : executeLookup());
 
     const openCancelModal = (apt, opener) => {
       this.targetCancelAptId = apt.id;
@@ -1332,9 +1495,8 @@ export class BookingPageController {
       renderMatchingAppointment(res.appointment);
     };
 
-    const renderMatchingAppointment = (apt) => {
-      if (!resultContainer) return;
-
+    /** HTML của một thẻ lịch hẹn (nút Thanh toán / Hủy gắn bằng data-action, xử lý ở renderAppointmentCards) */
+    const appointmentCardHtml = (apt) => {
       const staff = apt.staffId ? store.staff.getById(apt.staffId) : null;
       const staffName = staff ? (staff.fullName || staff.name) : (apt.staffName || "Chuyên viên linh hoạt");
       const services = Array.isArray(apt.servicesSnapshot) && apt.servicesSnapshot.length > 0
@@ -1387,7 +1549,7 @@ export class BookingPageController {
             <span>💳 Đặt cọc ${formatCurrency(pay.deposit)}:</span>
             <strong>${escapeHtml(payLabels[pay.state] || "")}</strong>
           </div>
-          ${canPayNow ? `<div style="margin-top: var(--space-2); text-align: right;"><button type="button" class="btn btn-sm btn-luxury-gold" id="btn-trigger-pay">Thanh toán đặt cọc</button></div>` : ""}
+          ${canPayNow ? `<div style="margin-top: var(--space-2); text-align: right;"><button type="button" class="btn btn-sm btn-luxury-gold" data-action="pay" data-apt-id="${escapeHtml(apt.id)}">Thanh toán đặt cọc</button></div>` : ""}
         `;
       }
 
@@ -1395,7 +1557,7 @@ export class BookingPageController {
       if (canCancel) {
         actionHtml = `
           <div style="margin-top: var(--space-4); border-top: 1px dashed var(--color-gray-300); padding-top: var(--space-3); display: flex; justify-content: flex-end;">
-            <button type="button" class="btn btn-sm btn-danger" id="btn-trigger-client-cancel">
+            <button type="button" class="btn btn-sm btn-danger" data-action="cancel" data-apt-id="${escapeHtml(apt.id)}">
               ✕ ${t("booking.cancelBookingBtn") || "Hủy lịch hẹn này"}
             </button>
           </div>
@@ -1417,8 +1579,8 @@ export class BookingPageController {
         `;
       }
 
-      resultContainer.innerHTML = `
-        <div style="background: #FFFFFF; border: 1px solid var(--color-gold); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm);">
+      return `
+        <div style="background: #FFFFFF; color: var(--color-charcoal); border: 1px solid var(--color-gold); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm);">
           <div class="d-flex justify-between align-center" style="margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-gray-200); padding-bottom: var(--space-2);">
             <div>
               <span style="font-size: var(--font-size-xs); color: var(--color-gray-500);">Mã Lịch Hẹn</span>
@@ -1452,12 +1614,32 @@ export class BookingPageController {
         </div>
       `;
 
-      resultContainer.classList.remove("d-none");
-      resultContainer.querySelector("#btn-trigger-pay")?.addEventListener("click", () => this.openPaymentModal(apt));
-
-      const btnTriggerCancel = resultContainer.querySelector("#btn-trigger-client-cancel");
-      btnTriggerCancel?.addEventListener("click", (e) => openCancelModal(apt, e.currentTarget));
     };
+
+    /** Vẽ một hoặc nhiều thẻ lịch hẹn và gắn nút Thanh toán / Hủy cho từng thẻ */
+    const renderAppointmentCards = (appointments) => {
+      if (!resultContainer) return;
+      resultContainer.innerHTML = appointments
+        .map((apt) => `<div style="margin-bottom: var(--space-3);">${appointmentCardHtml(apt)}</div>`)
+        .join("");
+      resultContainer.classList.remove("d-none");
+
+      const byId = new Map(appointments.map((apt) => [String(apt.id), apt]));
+      resultContainer.querySelectorAll('[data-action="pay"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const apt = byId.get(btn.dataset.aptId);
+          if (apt) this.openPaymentModal(apt);
+        });
+      });
+      resultContainer.querySelectorAll('[data-action="cancel"]').forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const apt = byId.get(btn.dataset.aptId);
+          if (apt) openCancelModal(apt, e.currentTarget);
+        });
+      });
+    };
+
+    const renderMatchingAppointment = (apt) => renderAppointmentCards([apt]);
 
     btnSubmitLookup?.addEventListener("click", executeLookup);
     inputCode?.addEventListener("keydown", (e) => {
@@ -1493,12 +1675,12 @@ export class BookingPageController {
         toast.success(t("booking.cancelSuccess") || cancelResult.message || "Lịch hẹn đã được hủy thành công! Khung giờ đã được giải phóng.");
         closeCancelModal();
         this.refreshTimeSlots();
-        executeLookup();
+        refreshResults();
       } else {
         toast.error(cancelResult.message || "Không thể hủy lịch hẹn.");
         if (!cancelResult.isNetwork && /trạng thái|tối thiểu|quá khứ/.test(cancelResult.message || "")) {
           closeCancelModal();
-          executeLookup();
+          refreshResults();
         }
       }
     });

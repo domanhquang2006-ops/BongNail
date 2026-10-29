@@ -1,0 +1,278 @@
+/**
+ * BONG BEAUTY SALON — GIAO DIỆN TÀI KHOẢN KHÁCH (trang đặt lịch)
+ * Phạm vi: Tầng Giao diện, chỉ chế độ Supabase.
+ * Mục đích: nút tài khoản ở header; hộp thoại Đăng nhập / Đăng ký; hộp thoại Hồ sơ (sửa tên, SĐT, đăng xuất).
+ * Dựng bằng DOM API (textContent) nên không có nguy cơ XSS. Logic tài khoản nằm ở services/account.service.js.
+ */
+
+import { modal } from "../components/modal.js";
+import { toast } from "../components/toast.js";
+import { getAccount, loginWithPassword, registerCustomer, saveProfile, logout } from "../services/account.service.js";
+import { ROLES, MIN_PASSWORD_LENGTH } from "../lib/auth.js";
+
+const ROLE_LABELS = {
+  [ROLES.ADMIN]: "Quản trị viên",
+  [ROLES.STAFF]: "Nhân viên",
+  [ROLES.CUSTOMER]: "Khách hàng"
+};
+
+function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  Object.entries(props).forEach(([key, value]) => {
+    if (key === "style") node.setAttribute("style", value);
+    else if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else node.setAttribute(key, value);
+  });
+  children.forEach((child) => node.appendChild(child));
+  return node;
+}
+
+function field(labelText, id, inputProps) {
+  const input = el("input", { id, class: "form-input", ...inputProps });
+  return {
+    input,
+    group: el("div", { class: "form-group", style: "margin-bottom: var(--space-3);" }, [
+      el("label", { class: "form-label", for: id, text: labelText }),
+      input
+    ])
+  };
+}
+
+function messageBox() {
+  return el("p", { role: "alert", class: "d-none", style: "font-size: var(--font-size-sm); margin: 0 0 var(--space-3);" });
+}
+
+function showMessage(box, text, kind = "error") {
+  box.textContent = text;
+  box.style.color = kind === "error" ? "var(--color-error)" : "var(--color-success, #15803D)";
+  box.classList.toggle("d-none", !text);
+}
+
+/** Tên ngắn hiển thị trên nút header */
+export function shortName(profile) {
+  const base = (profile?.fullName || "").trim() || (profile?.email || "").split("@")[0] || "Tài khoản";
+  return base.length > 14 ? `${base.slice(0, 13)}…` : base;
+}
+
+export class AccountUI {
+  /**
+   * @param {{ mountEl: HTMLElement|null, onOpenMyBookings?: () => void, onLoggedOut?: () => void }} options
+   */
+  constructor({ mountEl, onOpenMyBookings, onLoggedOut } = {}) {
+    this.mountEl = mountEl;
+    this.onOpenMyBookings = onOpenMyBookings || (() => {});
+    this.onLoggedOut = onLoggedOut || (() => {});
+  }
+
+  /** Vẽ nút ở header theo trạng thái đăng nhập */
+  renderHeader(profile = getAccount()) {
+    if (!this.mountEl) return;
+    this.mountEl.innerHTML = "";
+    const btn = profile
+      ? el("button", { type: "button", class: "btn btn-sm btn-outline", id: "btn-account-menu", title: profile.email, text: `👤 ${shortName(profile)}` })
+      : el("button", { type: "button", class: "btn btn-sm btn-luxury-gold", id: "btn-account-login", text: "Đăng nhập" });
+    btn.style.fontSize = "var(--font-size-xs)";
+    if (profile) {
+      // cùng kiểu với nút "Lịch của tôi" cạnh bên để không bị chìm trên nền tối
+      btn.style.borderColor = "var(--color-gold)";
+      btn.style.color = "var(--color-gold-dark, #e07a84)";
+    }
+    btn.addEventListener("click", () => (profile ? this.openAccountModal() : this.openAuthModal()));
+    this.mountEl.appendChild(btn);
+  }
+
+  /**
+   * Hộp thoại Đăng nhập / Đăng ký.
+   * @param {{ tab?: "login"|"register", notice?: string }} [options] notice: dòng giải thích (ví dụ "Đăng nhập để hoàn tất đặt lịch")
+   * @returns {Promise<object|null>} hồ sơ nếu đăng nhập/đăng ký xong, null nếu khách đóng hộp thoại
+   */
+  openAuthModal({ tab = "login", notice = "" } = {}) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+
+      const root = el("div", { class: "auth-dialog" });
+      if (notice) {
+        root.appendChild(
+          el("p", {
+            text: notice,
+            style: "margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); background: rgba(197, 168, 128, 0.12); border: 1px solid var(--color-gold, #C5A880); border-radius: var(--radius-md); font-size: var(--font-size-sm);"
+          })
+        );
+      }
+
+      const tabLogin = el("button", { type: "button", class: "auth-tab", id: "auth-tab-login", text: "Đăng nhập" });
+      const tabRegister = el("button", { type: "button", class: "auth-tab", id: "auth-tab-register", text: "Tạo tài khoản" });
+      root.appendChild(el("div", { class: "auth-tabs" }, [tabLogin, tabRegister]));
+
+      /* ---- Form đăng nhập ---- */
+      const loginEmail = field("Email", "auth-login-email", { type: "email", autocomplete: "username", required: "required" });
+      const loginPass = field("Mật khẩu", "auth-login-password", { type: "password", autocomplete: "current-password", required: "required" });
+      const loginMsg = messageBox();
+      const loginSubmit = el("button", { type: "submit", class: "btn btn-luxury-gold btn-block", text: "Đăng nhập" });
+      const loginForm = el("form", { id: "auth-login-form", novalidate: "novalidate" }, [loginEmail.group, loginPass.group, loginMsg, loginSubmit]);
+
+      /* ---- Form đăng ký ---- */
+      const regName = field("Họ và tên", "auth-reg-name", { type: "text", autocomplete: "name", required: "required" });
+      const regPhone = field("Số điện thoại", "auth-reg-phone", { type: "tel", autocomplete: "tel", placeholder: "0901234567", required: "required" });
+      const regEmail = field("Email", "auth-reg-email", { type: "email", autocomplete: "email", required: "required" });
+      const regPass = field(`Mật khẩu (tối thiểu ${MIN_PASSWORD_LENGTH} ký tự)`, "auth-reg-password", { type: "password", autocomplete: "new-password", required: "required" });
+      const regMsg = messageBox();
+      const regSubmit = el("button", { type: "submit", class: "btn btn-luxury-gold btn-block", text: "Tạo tài khoản" });
+      const regForm = el("form", { id: "auth-register-form", novalidate: "novalidate" }, [
+        regName.group, regPhone.group, regEmail.group, regPass.group, regMsg, regSubmit
+      ]);
+
+      root.appendChild(loginForm);
+      root.appendChild(regForm);
+
+      const showTab = (name) => {
+        const isLogin = name === "login";
+        loginForm.classList.toggle("d-none", !isLogin);
+        regForm.classList.toggle("d-none", isLogin);
+        tabLogin.classList.toggle("is-active", isLogin);
+        tabRegister.classList.toggle("is-active", !isLogin);
+        setTimeout(() => (isLogin ? loginEmail.input : regName.input).focus(), 0);
+      };
+      tabLogin.addEventListener("click", () => showTab("login"));
+      tabRegister.addEventListener("click", () => showTab("register"));
+
+      const backdrop = modal.open({
+        title: "Tài khoản BongBeauty",
+        content: root,
+        actions: [],
+        onClose: () => finish(null)
+      });
+      const close = (value) => {
+        finish(value);
+        modal.close(backdrop);
+      };
+
+      loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showMessage(loginMsg, "");
+        if (!loginEmail.input.value.trim() || !loginPass.input.value) {
+          showMessage(loginMsg, "Vui lòng nhập email và mật khẩu.");
+          return;
+        }
+        loginSubmit.disabled = true;
+        loginSubmit.textContent = "Đang đăng nhập...";
+        const res = await loginWithPassword(loginEmail.input.value, loginPass.input.value);
+        loginSubmit.disabled = false;
+        loginSubmit.textContent = "Đăng nhập";
+        if (res.success) {
+          toast.success(`Xin chào ${res.profile.fullName || res.profile.email}!`);
+          close(res.profile);
+          return;
+        }
+        showMessage(loginMsg, res.message || "Không thể đăng nhập lúc này. Vui lòng thử lại.");
+        loginPass.input.value = "";
+        loginPass.input.focus();
+      });
+
+      regForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showMessage(regMsg, "");
+        regSubmit.disabled = true;
+        regSubmit.textContent = "Đang tạo tài khoản...";
+        const res = await registerCustomer({
+          fullName: regName.input.value,
+          phone: regPhone.input.value,
+          email: regEmail.input.value,
+          password: regPass.input.value
+        });
+        regSubmit.disabled = false;
+        regSubmit.textContent = "Tạo tài khoản";
+
+        if (!res.success) {
+          showMessage(regMsg, res.message || "Không thể tạo tài khoản lúc này. Vui lòng thử lại.");
+          return;
+        }
+        if (res.needsConfirm) {
+          // Chưa có phiên: chuyển sang tab đăng nhập, điền sẵn email và nhắc bấm liên kết xác nhận
+          loginEmail.input.value = regEmail.input.value.trim();
+          showTab("login");
+          showMessage(loginMsg, res.message, "info");
+          return;
+        }
+        if (res.profileWarning) toast.info(`Tài khoản đã tạo nhưng chưa lưu được hồ sơ: ${res.profileWarning}`);
+        toast.success("Đã tạo tài khoản và đăng nhập.");
+        close(res.profile || getAccount());
+      });
+
+      showTab(tab === "register" ? "register" : "login");
+    });
+  }
+
+  /** Hộp thoại Hồ sơ: xem email/vai trò, sửa họ tên + SĐT, mở "Lịch của tôi", đăng xuất */
+  openAccountModal() {
+    const profile = getAccount();
+    if (!profile) return this.openAuthModal();
+
+    const root = el("div", { class: "auth-dialog" });
+    root.appendChild(
+      el("div", { style: "margin-bottom: var(--space-3); font-size: var(--font-size-sm);" }, [
+        el("div", { text: profile.email, id: "account-email", style: "font-weight: 600; word-break: break-all;" }),
+        el("div", { text: ROLE_LABELS[profile.role] || profile.role, style: "color: var(--color-gray-500);" })
+      ])
+    );
+
+    const name = field("Họ và tên", "profile-name", { type: "text", autocomplete: "name" });
+    const phone = field("Số điện thoại", "profile-phone", { type: "tel", autocomplete: "tel", placeholder: "0901234567" });
+    name.input.value = profile.fullName;
+    phone.input.value = profile.phone;
+    const msg = messageBox();
+    const save = el("button", { type: "submit", class: "btn btn-luxury-gold btn-block", text: "Lưu thay đổi" });
+    const form = el("form", { id: "profile-form", novalidate: "novalidate" }, [name.group, phone.group, msg, save]);
+    root.appendChild(form);
+
+    const links = el("div", { style: "display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-4);" });
+    if (profile.role === ROLES.CUSTOMER) {
+      const mine = el("button", { type: "button", class: "btn btn-sm btn-outline", id: "profile-open-bookings", text: "📅 Lịch của tôi" });
+      links.appendChild(mine);
+      mine.addEventListener("click", () => {
+        modal.close(backdrop);
+        this.onOpenMyBookings();
+      });
+    }
+    if (profile.role === ROLES.ADMIN) {
+      links.appendChild(el("a", { href: "/admin", class: "btn btn-sm btn-outline", text: "⚙️ Trang quản trị" }));
+    }
+    root.appendChild(links);
+
+    const backdrop = modal.open({
+      title: "Tài khoản của tôi",
+      content: root,
+      actions: [
+        {
+          label: "Đăng xuất",
+          className: "btn btn-outline",
+          onClick: async () => {
+            await logout();
+            toast.info("Đã đăng xuất.");
+            this.onLoggedOut();
+          }
+        },
+        { label: "Đóng", className: "btn btn-luxury-gold" }
+      ]
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      showMessage(msg, "");
+      save.disabled = true;
+      save.textContent = "Đang lưu...";
+      const res = await saveProfile({ fullName: name.input.value, phone: phone.input.value });
+      save.disabled = false;
+      save.textContent = "Lưu thay đổi";
+      if (res.success) showMessage(msg, "Đã lưu hồ sơ.", "info");
+      else showMessage(msg, res.message || "Không thể lưu hồ sơ lúc này. Vui lòng thử lại.");
+    });
+    return backdrop;
+  }
+}

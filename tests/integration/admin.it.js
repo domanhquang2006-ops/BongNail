@@ -1,10 +1,11 @@
 /**
- * Tích hợp — vai trò ADMIN (JWT của tài khoản có trong admin_users): đồng bộ đầy đủ, CRUD qua RLS,
+ * Tích hợp — vai trò ADMIN (access token của tài khoản có vai trò admin trong user_profiles): đồng bộ đầy đủ, CRUD qua RLS,
  * quy trình trạng thái, chống đè lịch ở tầng DB, ghi nhận thanh toán, cập nhật cấu hình.
  */
 import { describe, it, expect } from "vitest";
 import { store } from "../../src/core/store.js";
-import { startSync } from "../../src/core/sync.service.js";
+import { startSync, syncNow } from "../../src/core/sync.service.js";
+import { getSupabase } from "../../src/lib/supabase.js";
 import { bookingService } from "../../src/services/booking.service.js";
 import { getSalonNow, dayOfWeekOf } from "../../src/utils/helpers.js";
 
@@ -83,9 +84,19 @@ describe("ADMIN — CRUD danh mục / dịch vụ / thợ / khách", () => {
     expect(created.assignedServiceIds).toEqual([srvId]);
     expect(created.daysOff).toEqual([0, 6]);
     expect(created.breakTime).toEqual({ start: "12:00", end: "13:00" });
+    expect(created.phone).toBe("0900111222");
 
+    // Đổi kỹ năng: giữ nguyên SĐT trong cache; đổi riêng SĐT: chỉ ghi bảng staff_contacts
     const updated = await store.staff.update(stfId, { assignedServiceIds: [srvId, "srv_001"] });
     expect(updated.assignedServiceIds).toHaveLength(2);
+    expect(updated.phone).toBe("0900111222");
+    expect((await store.staff.update(stfId, { phone: "0900333444" })).phone).toBe("0900333444");
+
+    // Đọc lại từ server: SĐT được gộp từ staff_contacts, và KHÔNG nằm trong bảng staff (cột extra là công khai)
+    await syncNow();
+    expect(store.staff.getById(stfId).phone).toBe("0900333444");
+    const { data } = await getSupabase().from("staff").select("*").eq("id", stfId).single();
+    expect(JSON.stringify(data)).not.toContain("0900333444");
   });
 
   it("khách hàng: tạo; số điện thoại trùng (khác định dạng) bị DB chặn", async () => {

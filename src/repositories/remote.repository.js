@@ -36,7 +36,7 @@ function friendlyMessage(error) {
   const message = String(error.message || "");
   if (code === "P0001") return message; // lỗi nghiệp vụ (tiếng Việt) do hàm SQL ném ra
   if (code === "42501" || /row-level security|permission denied/i.test(message)) {
-    return "Bạn không có quyền thực hiện thao tác này. Hãy đăng nhập lại bằng tài khoản quản trị.";
+    return "Bạn không có quyền thực hiện thao tác này. Hãy đăng nhập lại bằng đúng tài khoản được cấp quyền.";
   }
   if (code === "23P01") return "Khung giờ bị trùng với một lịch hẹn khác của chuyên viên.";
   if (code === "23505") return "Dữ liệu bị trùng: đã tồn tại bản ghi tương tự.";
@@ -102,8 +102,10 @@ const ENTITIES = {
   [STORAGE_KEYS.STAFF]: {
     table: "staff",
     publicColumns: STAFF_PUBLIC_COLUMNS,
+    // SĐT nhân viên nằm ở bảng riêng staff_contacts (chỉ admin đọc/ghi); không bao giờ đi vào bảng staff hay cột extra
+    privateFields: { phone: { table: "staff_contacts", key: "staff_id", column: "phone" } },
     fields: {
-      id: "id", fullName: "full_name", phone: "phone", position: "position", assignedServiceIds: "assigned_service_ids",
+      id: "id", fullName: "full_name", position: "position", assignedServiceIds: "assigned_service_ids",
       workingHours: "working_hours", breakTime: "break_time", daysOff: "days_off", status: "status",
       isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
     }
@@ -158,8 +160,39 @@ export function fromRow(def, row) {
   return out;
 }
 
+const isPrivateField = (def, key) => Boolean(def.privateFields && key in def.privateFields);
+
 function unknownEntries(def, record) {
-  return Object.fromEntries(Object.entries(record || {}).filter(([k]) => !(k in def.fields)));
+  return Object.fromEntries(
+    Object.entries(record || {}).filter(([k]) => !(k in def.fields) && !isPrivateField(def, k))
+  );
+}
+
+/** Tách các trường riêng tư (ghi vào bảng phụ) khỏi bản ghi */
+function extractPrivate(def, record) {
+  const out = {};
+  for (const key of Object.keys(def.privateFields || {})) {
+    if (record?.[key] !== undefined) out[key] = record[key] ?? "";
+  }
+  return out;
+}
+
+async function savePrivateFields(def, id, values) {
+  for (const [key, value] of Object.entries(values)) {
+    const spec = def.privateFields[key];
+    await run(getSupabase().from(spec.table).upsert({ [spec.key]: id, [spec.column]: value }, { onConflict: spec.key }));
+  }
+}
+
+/** Gắn các trường riêng tư (chỉ admin đọc được) vào danh sách bản ghi */
+async function mergePrivateFields(def, items) {
+  for (const [key, spec] of Object.entries(def.privateFields || {})) {
+    const rows = await run(getSupabase().from(spec.table).select(`${spec.key},${spec.column}`));
+    const byId = new Map(rows.map((r) => [r[spec.key], r[spec.column]]));
+    items.forEach((item) => {
+      item[key] = byId.get(item.id) ?? "";
+    });
+  }
 }
 
 /**
@@ -174,6 +207,7 @@ export function toRow(def, obj, mode, cachedRecord = null) {
     if (value === undefined) continue;
     if (ALWAYS_SKIP.includes(key)) continue;
     if (def.clientReadOnly?.includes(key)) continue;
+    if (isPrivateField(def, key)) continue;
     if (mode === "update" && IMMUTABLE_ON_UPDATE.includes(key)) continue;
     const col = def.fields[key];
     if (col) row[col] = value;
@@ -209,11 +243,33 @@ async function fetchAllRows(table, columns) {
   return rows;
 }
 
-/** Tải toàn bộ một collection. role "public" chỉ chọn cột công khai (ẩn SĐT nhân viên). */
+/** Tải toàn bộ một collection. role "public" chỉ chọn cột công khai; role "admin" gắn thêm trường riêng tư (SĐT nhân viên). */
 export async function fetchCollection(storageKey, role = "public") {
   const def = getEntity(storageKey);
   const columns = role === "public" && def.publicColumns ? def.publicColumns : "*";
   const rows = await fetchAllRows(def.table, columns);
+  const items = rows.map((row) => fromRow(def, row));
+  if (role === "admin" && def.privateFields) await mergePrivateFields(def, items);
+  return items;
+}
+
+/**
+ * Lịch hẹn của hồ sơ khách `customerId` (RLS appointments_customer_read chỉ cho khách thấy lịch của chính mình),
+ * mới nhất trước. Lọc theo customer_id để admin/nhân viên (thấy được nhiều lịch hơn) cũng chỉ nhận lịch đặt với tư cách khách. Không ghi cache.
+ */
+export async function fetchMyAppointments(customerId) {
+  if (!customerId) return [];
+  const def = getEntity(STORAGE_KEYS.APPOINTMENTS);
+  const rows = await run(
+    getSupabase()
+      .from(def.table)
+      .select("*")
+      .eq("customer_id", customerId)
+      .eq("is_deleted", false)
+      .order("appointment_date", { ascending: false })
+      .order("start_time", { ascending: false })
+      .limit(100)
+  );
   return rows.map((row) => fromRow(def, row));
 }
 
@@ -262,16 +318,44 @@ export async function fetchBusySlots(fromDate, toDate) {
 
 export async function insertRecord(storageKey, record) {
   const def = getEntity(storageKey);
+  const priv = extractPrivate(def, record);
   const saved = await run(getSupabase().from(def.table).insert(toRow(def, record, "insert")).select().single());
-  return fromRow(def, saved);
+  const out = fromRow(def, saved);
+  if (Object.keys(priv).length > 0) {
+    try {
+      await savePrivateFields(def, saved.id, priv);
+    } catch (err) {
+      // Không để lại bản ghi dở dang (ví dụ nhân viên không có SĐT): gỡ bản ghi vừa tạo rồi báo lỗi
+      await run(getSupabase().from(def.table).delete().eq("id", saved.id)).catch(() => {});
+      throw err;
+    }
+    Object.assign(out, priv);
+  }
+  return out;
 }
 
 export async function updateRecord(storageKey, id, updates, cachedRecord = null) {
   const def = getEntity(storageKey);
   const row = toRow(def, updates, "update", cachedRecord);
-  if (Object.keys(row).length === 0) return cachedRecord;
-  const saved = await run(getSupabase().from(def.table).update(row).eq("id", id).select().single());
-  return fromRow(def, saved);
+  const priv = extractPrivate(def, updates);
+  const hasRow = Object.keys(row).length > 0;
+  const hasPrivate = Object.keys(priv).length > 0;
+  if (!hasRow && !hasPrivate) return cachedRecord;
+
+  let out = { ...(cachedRecord || {}) };
+  if (hasRow) {
+    const saved = await run(getSupabase().from(def.table).update(row).eq("id", id).select().single());
+    out = fromRow(def, saved);
+    // Giữ lại trường riêng tư đang có (bảng chính không chứa chúng)
+    Object.keys(def.privateFields || {}).forEach((key) => {
+      if (cachedRecord?.[key] !== undefined) out[key] = cachedRecord[key];
+    });
+  }
+  if (hasPrivate) {
+    await savePrivateFields(def, id, priv);
+    Object.assign(out, priv);
+  }
+  return out;
 }
 
 export async function deleteRecord(storageKey, id) {
@@ -287,9 +371,10 @@ export async function deleteRecord(storageKey, id) {
 const rpc = (name, args) => run(getSupabase().rpc(name, args));
 
 export const remoteApi = {
+  // Đặt/xem/hủy lịch đều cần đăng nhập; server xác định chủ lịch theo tài khoản (không còn tra cứu mã + SĐT)
   createBooking: (payload) => rpc("create_booking", { p: payload }),
-  lookupBooking: (code, phone) => rpc("lookup_booking", { p_code: code, p_phone: phone }),
-  cancelBooking: (code, phone, reason) => rpc("cancel_booking", { p_code: code, p_phone: phone, p_reason: reason }),
+  getMyBooking: (code) => rpc("get_my_booking", { p_code: code }),
+  cancelMyBooking: (code, reason) => rpc("cancel_my_booking", { p_code: code, p_reason: reason }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>
     rpc("admin_mark_paid", { p_appointment_id: appointmentId, p_amount: amount, p_method: method, p_note: note }),
   expireUnpaid: () => rpc("expire_unpaid_bookings", {})

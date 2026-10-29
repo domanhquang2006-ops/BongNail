@@ -72,7 +72,8 @@ export function formatCountdown(ms) {
 /**
  * Theo dõi lịch hẹn cho tới khi thanh toán xong/hết hạn (hoặc gọi stop()).
  * Lỗi mạng tạm thời không dừng vòng lặp: tự thử lại ở nhịp sau.
- * @param {{ code: string, phone: string, onUpdate: (apt: object) => void, intervalMs?: number }} options
+ * @param {{ code: string, phone?: string, onUpdate: (apt: object) => void, intervalMs?: number }} options
+ *   phone chỉ cần ở chế độ local; chế độ Supabase server nhận diện chủ lịch theo tài khoản đang đăng nhập
  * @returns {() => void} hàm dừng theo dõi
  */
 export function watchPayment({ code, phone, onUpdate, intervalMs = 4000 }) {

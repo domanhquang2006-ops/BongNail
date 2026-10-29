@@ -1,18 +1,24 @@
 /**
- * BONG BEAUTY SALON — ADMIN AUTH (Supabase Auth)
+ * BONG BEAUTY SALON — AUTH (Supabase Auth)
  * Phạm vi: chỉ chế độ Supabase.
- * Mục đích: đăng nhập email + mật khẩu cho quản trị viên; kiểm tra tài khoản có trong bảng admin_users.
- * Bảo mật thật nằm ở RLS phía DB (is_admin()); lớp này chỉ để giao diện biết khi nào cần hiện màn đăng nhập.
- * Tài khoản admin do chủ salon tạo trong Supabase Dashboard (đã tắt đăng ký công khai).
+ * Mục đích: đăng ký / đăng nhập email + mật khẩu cho 3 vai trò (admin, staff, customer);
+ *           đọc hồ sơ + vai trò từ bảng user_profiles; khách cập nhật hồ sơ qua RPC update_my_profile.
+ * Bảo mật thật nằm ở RLS phía DB (my_role(), is_admin()); lớp này chỉ để giao diện biết khi nào cần hiện màn đăng nhập.
+ * Vai trò do DB gán (mặc định customer, admin cấp staff/admin); frontend KHÔNG bao giờ tự chọn vai trò.
  */
 
 import { getSupabase } from "./supabase.js";
 import { toRemoteError } from "../repositories/remote.repository.js";
+import { normalizePhone } from "../utils/helpers.js";
 
 const AUTH_ERROR_MESSAGES = [
   [/invalid login credentials/i, "Email hoặc mật khẩu không đúng."],
-  [/email not confirmed/i, "Tài khoản chưa được xác nhận. Vui lòng liên hệ chủ salon."],
-  [/too many requests|rate limit/i, "Bạn thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại."]
+  [/email not confirmed/i, "Tài khoản chưa được xác nhận. Vui lòng bấm liên kết trong thư xác nhận đã gửi qua email."],
+  [/already (been )?registered|already exists|email_exists/i, "Email này đã có tài khoản. Hãy chuyển sang tab Đăng nhập."],
+  [/signups? (are |is )?(not allowed|disabled)|sign.?ups? .*disabled/i, "Hiện chưa mở đăng ký tài khoản mới. Vui lòng liên hệ salon."],
+  [/at least \d+ characters|weak password|password should/i, "Mật khẩu chưa đủ mạnh (tối thiểu 8 ký tự)."],
+  [/invalid.*email|unable to validate email/i, "Email không hợp lệ."],
+  [/too many requests|rate limit|security purposes/i, "Bạn thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại."]
 ];
 
 function friendlyAuthMessage(error) {
@@ -137,17 +143,138 @@ export async function changeEmail(newEmail) {
   }
 }
 
-/** Tài khoản đang đăng nhập có phải quản trị viên (có dòng trong admin_users) không */
-export async function isAdminSession(session) {
-  if (!session?.user?.id) return false;
+/* ------------------------------------------------------------------ */
+/* Hồ sơ & vai trò (user_profiles)                                     */
+/* ------------------------------------------------------------------ */
+
+export const ROLES = Object.freeze({ ADMIN: "admin", STAFF: "staff", CUSTOMER: "customer" });
+
+const PHONE_PATTERN = /^0\d{9}$/;
+
+function profileFromRow(row) {
+  return {
+    userId: row.user_id,
+    role: row.role,
+    fullName: row.full_name || "",
+    phone: row.phone || "",
+    email: row.email || "",
+    staffId: row.staff_id || null,
+    customerId: row.customer_id || null
+  };
+}
+
+/**
+ * Hồ sơ của tài khoản đang đăng nhập (RLS user_profiles_self_read), null nếu chưa đăng nhập hoặc không đọc được.
+ * @param {object} [session] truyền vào để khỏi gọi getSession lần nữa
+ */
+export async function getMyProfile(session) {
+  const current = session || (await getSession());
+  if (!current?.user?.id) return null;
   try {
     const { data, error } = await getSupabase()
-      .from("admin_users")
-      .select("user_id")
-      .eq("user_id", session.user.id)
+      .from("user_profiles")
+      .select("user_id,role,full_name,phone,email,staff_id,customer_id")
+      .eq("user_id", current.user.id)
       .maybeSingle();
-    return !error && Boolean(data);
+    if (error || !data) return null;
+    return profileFromRow(data);
   } catch (err) {
-    return false;
+    return null;
+  }
+}
+
+/** Tài khoản đang đăng nhập có phải quản trị viên (vai trò admin trong user_profiles) không */
+export async function isAdminSession(session) {
+  return (await getMyProfile(session))?.role === ROLES.ADMIN;
+}
+
+/**
+ * Cập nhật họ tên + SĐT của chính mình (RPC update_my_profile; khách còn được liên kết vào hồ sơ khách hàng).
+ * @returns {Promise<{ success: boolean, message?: string, profile?: object, code?: string }>}
+ */
+export async function updateMyProfile({ fullName, phone }) {
+  const name = String(fullName || "").trim();
+  const cleanPhone = String(phone || "").trim();
+  if (name.length < 2 || name.length > 100) return { success: false, code: "INVALID_NAME", message: "Vui lòng nhập họ tên hợp lệ (2–100 ký tự)." };
+  if (!PHONE_PATTERN.test(normalizePhone(cleanPhone))) {
+    return { success: false, code: "INVALID_PHONE", message: "Số điện thoại không hợp lệ (cần 10 chữ số, bắt đầu bằng 0)." };
+  }
+  try {
+    const { data, error } = await getSupabase().rpc("update_my_profile", { p_full_name: name, p_phone: cleanPhone });
+    if (error) throw error;
+    return { success: true, profile: data };
+  } catch (err) {
+    const remote = toRemoteError(err);
+    return { success: false, message: remote.message, code: remote.detail, isNetwork: remote.isNetwork };
+  }
+}
+
+/**
+ * Đăng ký tài khoản KHÁCH. Vai trò luôn là customer (trigger DB), tên lưu qua metadata, SĐT lưu bằng update_my_profile.
+ * - Tắt xác nhận email: có phiên ngay => lưu hồ sơ luôn.
+ * - Bật xác nhận email: chưa có phiên => SĐT giữ trong metadata, lần đăng nhập đầu sẽ được lưu (xem syncPendingProfile).
+ * @returns {Promise<{ success: boolean, message?: string, needsConfirm?: boolean, profileWarning?: string }>}
+ */
+export async function signUpCustomer({ fullName, phone, email, password }) {
+  const name = String(fullName || "").trim();
+  const cleanPhone = String(phone || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (name.length < 2 || name.length > 100) return { success: false, message: "Vui lòng nhập họ tên hợp lệ (2–100 ký tự)." };
+  if (!PHONE_PATTERN.test(normalizePhone(cleanPhone))) {
+    return { success: false, message: "Số điện thoại không hợp lệ (cần 10 chữ số, bắt đầu bằng 0)." };
+  }
+  if (!EMAIL_PATTERN.test(cleanEmail)) return { success: false, message: "Email không hợp lệ." };
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+    return { success: false, message: `Mật khẩu cần tối thiểu ${MIN_PASSWORD_LENGTH} ký tự.` };
+  }
+
+  try {
+    const { data, error } = await getSupabase().auth.signUp({
+      email: cleanEmail,
+      password,
+      options: { data: { full_name: name, phone: cleanPhone } }
+    });
+    if (error) return { success: false, message: friendlyAuthMessage(error) };
+    // Email đã đăng ký + đang bật xác nhận: Supabase trả user "giả" không có identities (chống dò email)
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return { success: false, message: friendlyAuthMessage({ message: "User already registered" }) };
+    }
+    if (!data?.session) {
+      return {
+        success: true,
+        needsConfirm: true,
+        message: "Đã gửi thư xác nhận. Vui lòng bấm liên kết trong email rồi quay lại đăng nhập."
+      };
+    }
+    const saved = await updateMyProfile({ fullName: name, phone: cleanPhone });
+    return saved.success
+      ? { success: true, needsConfirm: false }
+      : { success: true, needsConfirm: false, profileWarning: saved.message };
+  } catch (err) {
+    return { success: false, message: friendlyAuthMessage(err) };
+  }
+}
+
+/**
+ * Sau khi xác nhận email và đăng nhập lần đầu, hồ sơ chưa có SĐT nhưng metadata còn SĐT lúc đăng ký => lưu lại.
+ * Không ném lỗi; trả hồ sơ mới nhất (hoặc hồ sơ cũ nếu không cần/không lưu được).
+ */
+export async function syncPendingProfile(profile, session) {
+  if (!profile || profile.role !== ROLES.CUSTOMER || profile.phone) return profile;
+  const meta = session?.user?.user_metadata || {};
+  if (!PHONE_PATTERN.test(normalizePhone(meta.phone))) return profile;
+  const saved = await updateMyProfile({ fullName: profile.fullName || meta.full_name, phone: meta.phone });
+  return saved.success ? await getMyProfile(session) : profile;
+}
+
+/** Lắng nghe đăng nhập/đăng xuất (kể cả từ tab khác). Callback chạy ở tick sau để tránh deadlock với supabase-js. */
+export function onAuthChange(callback) {
+  try {
+    const { data } = getSupabase().auth.onAuthStateChange((event, session) => {
+      setTimeout(() => callback(event, session), 0);
+    });
+    return () => data?.subscription?.unsubscribe();
+  } catch (err) {
+    return () => {};
   }
 }

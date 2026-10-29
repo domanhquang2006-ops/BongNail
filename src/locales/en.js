@@ -64,6 +64,8 @@ export const en = {
     bookingCode: "Your Booking Code",
     keepCodeNote: "Please present this code when arriving at the salon.",
     lookupBtn: "Lookup Booking",
+    myBookingsBtn: "My bookings",
+    myBookingsTitle: "My Appointments",
     lookupModalTitle: "Lookup Salon Appointment",
     lookupCodeLabel: "Booking code (e.g. BB7K3QX2)",
     lookupPhoneLabel: "Phone number used when booking",

@@ -149,7 +149,7 @@ sequenceDiagram
    - Chặn tuyệt đối việc hủy các lịch đã diễn ra trong quá khứ (`appointmentDate` + `startTime` $\le$ thời gian hiện tại).
    - Chặn việc hủy các lịch đã ở trạng thái kết thúc (`completed`, `cancelled`) hoặc khách đã đến salon (`checked_in`).
    - Gọi trực tiếp `store.appointments.transitionStatus(aptId, 'cancelled', reason)` để kích hoạt quy trình thu hồi slot tự động.
-3. **Cửa sổ hủy (cancellation cutoff):** chỉ được tự hủy trước giờ hẹn tối thiểu `cancelCutoffHours` giờ (mặc định 2). Chế độ Supabase kiểm tra lại ở server (`cancel_booking`).
+3. **Cửa sổ hủy (cancellation cutoff):** chỉ được tự hủy trước giờ hẹn tối thiểu `cancelCutoffHours` giờ (mặc định 2). Chế độ Supabase kiểm tra lại ở server (`cancel_my_booking`, chỉ hủy được lịch của chính tài khoản đang đăng nhập).
 
 > Các mục 1–5 mô tả chế độ **demo (LocalStorage)**. Chế độ **chạy thật (Supabase)** giữ nguyên nghiệp vụ nhưng thực thi ở server — xem các mục 6–10.
 
@@ -206,10 +206,11 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant SP as SePay
     participant WH as sepay-webhook
-    C->>UI: chọn dịch vụ/thợ/giờ, nhập thông tin
+    C->>UI: chọn dịch vụ/thợ/giờ (không cần đăng nhập)
     UI->>UI: tự lưu bản nháp (LocalStorage)
     C->>UI: bấm "Xác nhận đặt lịch"
-    UI->>RPC: payload + idempotencyKey
+    UI->>C: chưa đăng nhập → hộp thoại Đăng nhập/Đăng ký, điền sẵn họ tên/SĐT từ hồ sơ
+    UI->>RPC: payload + idempotencyKey (kèm JWT của khách)
     RPC->>DB: tính lại giá, kiểm tra ca/ngày nghỉ/giờ nghỉ, INSERT (EXCLUDE chống trùng)
     DB-->>UI: lịch pending + tiền cọc + hạn giữ chỗ
     UI-->>C: QR VietQR (nội dung = mã booking) + đếm ngược
@@ -217,7 +218,7 @@ sequenceDiagram
     SP->>WH: POST webhook (Authorization: Apikey ...)
     WH->>DB: process_sepay_payment(payload)  (idempotent theo sepay id)
     DB->>DB: khớp mã, cộng tiền, đủ cọc → status = confirmed
-    UI->>RPC: lookup_booking (poll 4 giây)
+    UI->>RPC: get_my_booking (poll 4 giây)
     RPC-->>UI: confirmed → hiện "Đã nhận tiền cọc"
 ```
 
@@ -242,8 +243,10 @@ sequenceDiagram
 
 | Vai trò | Được làm | Không được |
 |---|---|---|
-| Khách (`anon`) | Đọc danh mục/dịch vụ/thợ (không có SĐT nhân viên)/cấu hình; gọi RPC `create_booking`, `lookup_booking`, `cancel_booking`, `get_busy_slots` | Đọc/ghi `appointments`, `customers`, `payments`, `payment_events`; sửa cấu hình |
-| Admin (`authenticated` + có trong `admin_users`) | Toàn quyền CRUD, `admin_mark_paid` | — |
+| Chưa đăng nhập (`anon`) | Đọc danh mục/dịch vụ/thợ (không có SĐT nhân viên)/cấu hình; gọi `get_busy_slots` | Đặt/xem/hủy lịch; đọc/ghi `appointments`, `customers`, `payments`, `payment_events`; sửa cấu hình |
+| Khách (`authenticated`, vai trò `customer`) | Như trên + `create_booking`, `get_my_booking`, `cancel_my_booking`, `update_my_profile`; đọc **lịch và hồ sơ khách của chính mình** | Đọc dữ liệu người khác, `payments`, `payment_events`, `staff_contacts`; tự đổi vai trò; bỏ cọc |
+| Nhân viên (vai trò `staff`) | Đọc lịch được giao + khách của các lịch đó; `staff_set_appointment_status` (`checked_in`/`completed`) — giao diện cổng nhân viên ở Pha 3 | Đặt lịch bằng tài khoản nhân viên; xem lịch của thợ khác |
+| Admin (vai trò `admin` trong `user_profiles`) | Toàn quyền CRUD, `admin_mark_paid`, đọc/ghi `staff_contacts`, `admin_set_role` | — |
 | Webhook (`service_role`, chỉ Edge Function) | `process_sepay_payment` | — |
 
 ---
@@ -260,6 +263,6 @@ sequenceDiagram
 
 | Lớp | Công cụ | Phạm vi |
 |---|---|---|
-| Đơn vị | `pnpm test` (vitest + jsdom) | Chuẩn hóa SĐT, mã booking, QR/đếm ngược, bản nháp, mapper, availability, đặt/hủy/tra cứu (local) |
+| Đơn vị | `pnpm test` (vitest + jsdom) | Chuẩn hóa SĐT, mã booking, QR/đếm ngược, bản nháp, mapper, availability, đặt/hủy/tra cứu (local), tài khoản khách (đăng ký/hồ sơ/vai trò), giao diện đăng nhập, luồng đặt/xem/hủy ở chế độ Supabase, SĐT nhân viên sang `staff_contacts` |
 | Tích hợp | `tests/integration/*.it.js` | RPC, RLS, chống trùng, webhook, CRUD admin trên backend thật |
 | SQL | Chạy trực tiếp trên PostgreSQL | Ràng buộc, 10 phiên đặt đồng thời cùng slot → đúng 1 thành công |
