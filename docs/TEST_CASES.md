@@ -1,14 +1,14 @@
 # DANH MỤC CA KIỂM THỬ (TEST CASES) — BONGBEAUTY
 
-> Cập nhật 29/10/2026 (Pha 2: tài khoản & vai trò). Cột **Kết quả** chỉ ghi `PASSED` khi đã có bằng chứng chạy thật (test tự động hoặc thao tác thủ công trên trình duyệt trong đợt này).
+> Cập nhật 29/10/2026 (Pha 2–4 và Pha 3b: hồ sơ thợ tự thiết lập). Cột **Kết quả** chỉ ghi `PASSED` khi đã có bằng chứng chạy thật (test tự động hoặc thao tác thủ công trên trình duyệt trong đợt này).
 > `CHƯA CHẠY` = cần người thật thực hiện (thiết bị di động thật, chuyển tiền thật, SePay thật, Supabase thật).
 > Tài liệu liên quan: `ARCHITECTURE.md`, `SUPABASE_SETUP.md` (mục 9: checklist go-live), `REQUIREMENTS_CHECKLIST.md`.
 
 ## Cách chạy
 
 ```bash
-pnpm test                                                # 143 test đơn vị (không cần backend)
-# Tích hợp (cần backend): xem SUPABASE_SETUP.md mục 12 — customer.it.js (14), admin.it.js (12), staff.it.js (9), voucher.it.js (22)
+pnpm test                                                # 158 test đơn vị (không cần backend)
+# Tích hợp (cần backend): xem SUPABASE_SETUP.md mục 12 — customer.it.js (14), admin.it.js (12), staff.it.js (17), voucher.it.js (22)
 ```
 
 Tích hợp Pha 2 chạy trên **stack Supabase thật ở máy local** (image Postgres của Supabase + GoTrue + PostgREST, đăng ký/đăng nhập thật qua GoTrue, đã chạy đủ 5 file migration).
@@ -146,6 +146,25 @@ Cổng thợ `/staff/` và việc admin cấp/thu hồi tài khoản. Bằng ch�
 | ST-16 | Điện thoại thật: thợ đăng nhập `/staff/`, bấm gọi khách | Dùng được trên iOS/Android | — | CHƯA CHẠY (cần thiết bị thật) |
 | ST-17 | Tài khoản thợ trên Supabase **thật** | Cấp quyền và dùng được | — | CHƯA CHẠY (chờ mày duyệt triển khai frontend) |
 
+## I2. Hồ sơ thợ tự thiết lập (Pha 3b)
+
+Bằng chứng: `staff.it` (khối Pha 3b, 8 ca, chạy lại 2 lần đều xanh trên stack Supabase local), `staff-profile` (15 test đơn vị, jsdom), kịch bản SQL 37 ca chạy tay trên stack local (đóng vai admin/thợ/khách/anon, kết thúc bằng `ROLLBACK`; **chưa nằm trong repo**), và thao tác trình duyệt (dev server cổng 5110 trỏ stack local, khung 375px và 1280px). Cần file SQL số 7 (`20261031000001_staff_self_setup.sql`).
+
+| ID | Kịch bản | Kết quả mong đợi | Phủ bởi | Kết quả |
+|---|---|---|---|---|
+| ST-18 | Admin đổi vai trò sang Nhân viên, **không chọn hồ sơ** | Tự tạo hồ sơ thợ `stf_<12 hex>`, `inactive`, chưa dịch vụ, có `staff_contacts`; toast báo hồ sơ đang ẩn | `staff.it`, SQL local, trình duyệt | PASSED |
+| ST-19 | Cấp lại vai trò cho tài khoản đã là thợ | Giữ hồ sơ cũ, không tạo hồ sơ trùng | `staff.it`, SQL local | PASSED |
+| ST-20 | Gắn vào hồ sơ có sẵn; thu hồi | Gắn đúng hồ sơ (`staffCreated = false`); thu hồi về khách, hồ sơ thợ còn lại | `staff.it`, SQL local | PASSED |
+| ST-21 | Tab Hồ sơ: thợ đặt tên, tick dịch vụ, Lưu | Tên cắt khoảng trắng, dịch vụ khử trùng lặp, vẫn `inactive`, giờ làm không đổi, tên tài khoản đồng bộ; tải lại trang vẫn giữ | `staff.it`, `staff-profile`, SQL local, trình duyệt | PASSED |
+| ST-22 | Tên quá ngắn / dịch vụ không còn trong danh mục (kể cả tạm ngưng) / quá 100 dịch vụ | `INVALID_NAME` / `SERVICE_NOT_FOUND` / `INVALID_SERVICES`, không ghi dở | `staff.it` (2 ca đầu), `staff-profile`, SQL local | PASSED |
+| ST-23 | Thợ sửa giá, trạng thái, giờ làm, ngày nghỉ, ghi thẳng bảng `staff`, thêm danh mục, tự nâng quyền | Bị chặn (0 dòng hoặc `42501`); dữ liệu không đổi | `staff.it`, SQL local | PASSED |
+| ST-24 | Admin / khách / anon gọi `staff_update_my_profile` | `42501` | `staff.it` (admin), SQL local (khách, anon) | PASSED |
+| ST-25 | Thợ mới còn ẩn: đặt lịch đúng thợ đó | `NO_STAFF`; admin bật hoạt động xong thì đặt được | `staff.it`, SQL local | PASSED |
+| ST-26 | Giao diện: banner hồ sơ ẩn/đang hiển thị, nhóm theo danh mục, bỏ dịch vụ tạm ngưng, làm mới nền 20 giây không mất chữ đang gõ | Đúng như mô tả | `staff-profile` (jsdom), trình duyệt | PASSED |
+| ST-27 | Thu hồi quyền thợ đã được bật hoạt động | Hồ sơ thợ còn lại; **trạng thái giữ nguyên** (chưa tự ẩn, admin tạm ngưng thủ công) | `staff.it` (chỉ kiểm hồ sơ còn lại) | PASSED (hành vi hiện tại; chưa có tự ẩn) |
+| ST-28 | Luồng thợ mới trên Supabase **thật** | Như ST-18…ST-25 | — | CHƯA CHẠY (chờ áp file SQL số 7 lên Supabase thật) |
+| ST-29 | Tab Hồ sơ trên điện thoại thật iOS/Android | Dùng được, không tràn ngang | — | CHƯA CHẠY (cần thiết bị thật; mới thử khung 375px) |
+
 ## J. Voucher (Pha 4)
 
 Bằng chứng: `voucher.it` (22 test, chạy lại 2 lần đều xanh) trên stack Supabase local; `voucher` (đơn vị: công thức, form, dịch lỗi); trình duyệt với GoTrue thật.
@@ -176,7 +195,7 @@ Bằng chứng: `voucher.it` (22 test, chạy lại 2 lần đều xanh) trên s
 | ID | Kịch bản | Kết quả mong đợi | Phủ bởi | Kết quả |
 |---|---|---|---|---|
 | RL-01 | Admin → Tài khoản: danh sách, tìm kiếm, tài khoản của mình bị khóa nút đổi | Hiển thị đúng 8/8 tài khoản; nút khóa ở dòng của mình | trình duyệt | PASSED |
-| RL-02 | Đổi khách → nhân viên: chưa chọn hồ sơ thợ / chọn hồ sơ | Báo cần chọn hồ sơ; lưu xong DB `staff` + `staff_id` | trình duyệt, kiểm tra DB, `voucher` (service) | PASSED |
+| RL-02 | Đổi khách → nhân viên: giữ mặc định "Tạo hồ sơ thợ mới" / chọn một hồ sơ có sẵn | Mặc định: tự tạo hồ sơ ẩn + toast; chọn hồ sơ: gắn đúng hồ sơ; DB `staff` + `staff_id` đúng | trình duyệt, kiểm tra DB, `voucher` (service) | PASSED |
 | RL-03 | Đổi sang admin / về khách; hồ sơ thợ đã có người dùng; tự đổi vai trò | Server chặn các ca sai (`STAFF_TAKEN`, `SELF_CHANGE`) | `staff.it`, `voucher` (service) | PASSED (giao diện chưa thử riêng từng ca) |
 | RL-04 | Thợ đăng nhập ở trang đặt lịch | Tự chuyển sang `/staff/`, thấy lịch của mình | `account-ui`, trình duyệt | PASSED |
 | RL-05 | Admin đăng nhập ở trang đặt lịch / ở cổng thợ | Tự chuyển sang `/admin` | `account-ui`, `staff-portal`, trình duyệt | PASSED |
