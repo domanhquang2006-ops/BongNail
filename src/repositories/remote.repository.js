@@ -123,14 +123,16 @@ const ENTITIES = {
       id: "id", bookingCode: "booking_code", customerId: "customer_id", customerName: "customer_name", phone: "phone",
       email: "email", serviceIds: "service_ids", servicesSnapshot: "services_snapshot", staffId: "staff_id",
       appointmentDate: "appointment_date", startTime: "start_time", endTime: "end_time",
-      totalDuration: "total_duration", totalPrice: "total_price", status: "status", paymentStatus: "payment_status",
+      totalDuration: "total_duration", totalPrice: "total_price", subtotal: "subtotal", discountAmount: "discount_amount",
+      voucherCode: "voucher_code", status: "status", paymentStatus: "payment_status",
       depositAmount: "deposit_amount", paidAmount: "paid_amount", paymentExpiresAt: "payment_expires_at",
       refundStatus: "refund_status", notes: "notes", cancellationReason: "cancellation_reason",
       isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
     },
     // Tiền/mã/trạng thái thanh toán chỉ do server (RPC/webhook) ghi — client không bao giờ gửi các trường này
     clientReadOnly: [
-      "bookingCode", "paymentStatus", "depositAmount", "paidAmount", "paymentExpiresAt", "refundStatus"
+      "bookingCode", "paymentStatus", "depositAmount", "paidAmount", "paymentExpiresAt", "refundStatus",
+      "subtotal", "discountAmount", "voucherCode"
     ]
   }
 };
@@ -312,6 +314,115 @@ export async function fetchBusySlots(fromDate, toDate) {
   }));
 }
 
+/** Tài khoản đăng nhập đang gắn với hồ sơ thợ (chỉ admin đọc được hồ sơ người khác — RLS user_profiles_admin_read) */
+export async function fetchStaffAccounts() {
+  const rows = await run(
+    getSupabase().from("user_profiles").select("user_id,email,full_name,staff_id").eq("role", "staff")
+  );
+  return rows.map((r) => ({ userId: r.user_id, email: r.email, fullName: r.full_name, staffId: r.staff_id }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Voucher (admin quản lý bảng qua RLS; khách chỉ dùng get_my_vouchers) */
+/* ------------------------------------------------------------------ */
+
+const VOUCHER_FIELDS = {
+  id: "id", code: "code", name: "name", description: "description", discountType: "discount_type",
+  discountValue: "discount_value", maxDiscount: "max_discount", minOrder: "min_order", validFrom: "valid_from",
+  validTo: "valid_to", usageLimit: "usage_limit", usedCount: "used_count", autoGrant: "auto_grant", status: "status",
+  createdAt: "created_at"
+};
+const VOUCHER_READONLY = ["usedCount", "createdAt"];
+
+export function voucherFromRow(row) {
+  const out = {};
+  for (const [key, col] of Object.entries(VOUCHER_FIELDS)) if (col in row) out[key] = row[col];
+  return out;
+}
+
+export function voucherToRow(voucher) {
+  const row = {};
+  for (const [key, col] of Object.entries(VOUCHER_FIELDS)) {
+    if (VOUCHER_READONLY.includes(key) || voucher[key] === undefined) continue;
+    row[col] = voucher[key];
+  }
+  return row;
+}
+
+/** Danh sách voucher kèm số phiếu đã tặng / đã dùng (admin) */
+export async function fetchVouchers() {
+  const supabase = getSupabase();
+  const [rows, grants] = await Promise.all([
+    run(supabase.from("vouchers").select("*").order("created_at", { ascending: false }).limit(500)),
+    run(supabase.from("customer_vouchers").select("voucher_id,status").limit(20000))
+  ]);
+  const stats = new Map();
+  grants.forEach((g) => {
+    const s = stats.get(g.voucher_id) || { granted: 0, used: 0 };
+    s.granted += 1;
+    if (g.status === "used") s.used += 1;
+    stats.set(g.voucher_id, s);
+  });
+  return rows.map((row) => ({ ...voucherFromRow(row), grantedCount: stats.get(row.id)?.granted || 0 }));
+}
+
+export async function insertVoucher(voucher) {
+  return voucherFromRow(await run(getSupabase().from("vouchers").insert(voucherToRow(voucher)).select().single()));
+}
+
+export async function updateVoucher(id, voucher) {
+  const row = voucherToRow(voucher);
+  delete row.id;
+  return voucherFromRow(await run(getSupabase().from("vouchers").update(row).eq("id", id).select().single()));
+}
+
+export async function deleteVoucher(id) {
+  await run(getSupabase().from("vouchers").delete().eq("id", id));
+  return true;
+}
+
+/** Mọi tài khoản đăng nhập (chỉ admin đọc được — RLS user_profiles_admin_read), mới nhất trước */
+export async function fetchAccounts() {
+  const rows = await run(
+    getSupabase()
+      .from("user_profiles")
+      .select("user_id,email,full_name,phone,role,staff_id,customer_id,created_at")
+      .order("created_at", { ascending: false })
+      .limit(1000)
+  );
+  return rows.map((r) => ({
+    userId: r.user_id,
+    email: r.email,
+    fullName: r.full_name,
+    phone: r.phone,
+    role: r.role,
+    staffId: r.staff_id,
+    customerId: r.customer_id,
+    createdAt: r.created_at
+  }));
+}
+
+/**
+ * Lịch được giao cho thợ `staffId` từ ngày `fromDate` trở đi, cũ nhất trước.
+ * RLS appointments_staff_read chỉ cho thợ thấy lịch của chính mình; lọc thêm staff_id để admin cũng chỉ nhận lịch của thợ đó. Không ghi cache.
+ */
+export async function fetchAssignedAppointments(staffId, fromDate) {
+  if (!staffId) return [];
+  const def = getEntity(STORAGE_KEYS.APPOINTMENTS);
+  const rows = await run(
+    getSupabase()
+      .from(def.table)
+      .select("*")
+      .eq("staff_id", staffId)
+      .eq("is_deleted", false)
+      .gte("appointment_date", fromDate)
+      .order("appointment_date", { ascending: true })
+      .order("start_time", { ascending: true })
+      .limit(300)
+  );
+  return rows.map((row) => fromRow(def, row));
+}
+
 /* ------------------------------------------------------------------ */
 /* Ghi dữ liệu (admin; RLS kiểm soát quyền)                            */
 /* ------------------------------------------------------------------ */
@@ -375,6 +486,15 @@ export const remoteApi = {
   createBooking: (payload) => rpc("create_booking", { p: payload }),
   getMyBooking: (code) => rpc("get_my_booking", { p_code: code }),
   cancelMyBooking: (code, reason) => rpc("cancel_my_booking", { p_code: code, p_reason: reason }),
+  getMyVouchers: () => rpc("get_my_vouchers", {}),
+  adminGrantVoucher: (voucherId, customerId) => rpc("admin_grant_voucher", { p_voucher_id: voucherId, p_customer_id: customerId }),
+  adminGrantVoucherAll: (voucherId) => rpc("admin_grant_voucher_all", { p_voucher_id: voucherId }),
+  // Phân vai trò (chỉ admin): gắn tài khoản có sẵn với hồ sơ thợ (role "staff") hoặc thu hồi (role "customer")
+  adminSetRole: (email, role, staffId = null) =>
+    rpc("admin_set_role", { p_email: email, p_role: role, p_staff_id: staffId }),
+  // Thợ chỉ được chuyển lịch ĐƯỢC GIAO sang checked_in / completed
+  staffSetAppointmentStatus: (appointmentId, status) =>
+    rpc("staff_set_appointment_status", { p_appointment_id: appointmentId, p_status: status }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>
     rpc("admin_mark_paid", { p_appointment_id: appointmentId, p_amount: amount, p_method: method, p_note: note }),
   expireUnpaid: () => rpc("expire_unpaid_bookings", {})

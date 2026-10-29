@@ -5,7 +5,7 @@
  * Dựng bằng DOM API (textContent) nên không có nguy cơ XSS.
  */
 
-import { getSession, signIn, signOut, isAdminSession } from "../../lib/auth.js";
+import { getSession, signIn, signOut, getMyProfile, homePathForRole } from "../../lib/auth.js";
 
 function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);
@@ -26,7 +26,8 @@ function el(tag, props = {}, children = []) {
  */
 export async function requireAdminSession(rootEl) {
   const session = await getSession();
-  if (session && (await isAdminSession(session))) return true;
+  const profile = session ? await getMyProfile(session) : null;
+  if (profile?.role === "admin") return true;
 
   return new Promise((resolve) => {
     const notAdmin = Boolean(session);
@@ -53,7 +54,14 @@ export async function requireAdminSession(rootEl) {
         await signOut();
         window.location.reload();
       });
-      card = el("div", { class: "login-card", style: cardStyle() }, [title, subtitle, logoutBtn]);
+      card = el("div", { class: "login-card", style: cardStyle() }, [title, subtitle]);
+      // Tài khoản nhân viên có cổng riêng, chỉ dẫn thẳng sang đó thay vì để thợ tưởng bị lỗi
+      if (profile?.role === "staff") {
+        card.appendChild(
+          el("a", { href: "/staff/", class: "btn btn-outline btn-block", style: "margin-bottom: var(--space-2); text-align: center;", text: "Vào cổng nhân viên" })
+        );
+      }
+      card.appendChild(logoutBtn);
     } else {
       const emailInput = el("input", { id: "login-email", type: "email", class: "form-control", autocomplete: "username", required: "required" });
       const passInput = el("input", { id: "login-password", type: "password", class: "form-control", autocomplete: "current-password", required: "required" });
@@ -85,12 +93,13 @@ export async function requireAdminSession(rootEl) {
         const result = await signIn(emailInput.value, passInput.value);
         if (result.success) {
           const fresh = await getSession();
-          if (fresh && (await isAdminSession(fresh))) {
+          const freshProfile = fresh ? await getMyProfile(fresh) : null;
+          if (freshProfile?.role === "admin") {
             resolve(true);
             return;
           }
-          // Đăng nhập đúng nhưng không phải admin: hiện thông báo không đủ quyền
-          window.location.reload();
+          // Đăng nhập đúng nhưng không phải admin: đưa tới giao diện của vai trò đó (thợ -> /staff/, khách -> đặt lịch)
+          window.location.assign(homePathForRole(freshProfile?.role));
           return;
         }
         error.textContent = result.message;

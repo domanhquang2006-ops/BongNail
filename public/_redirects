@@ -1,2 +1,3 @@
 # Netlify / Cloudflare Pages: mọi đường dẫn /admin/* (không phải file tĩnh) trả về shell của Admin SPA.
 /admin/*  /admin/index.html  200
+/staff  /staff/index.html  200

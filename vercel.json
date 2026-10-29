@@ -1,5 +1,8 @@
 {
-  "rewrites": [{ "source": "/admin/:path*", "destination": "/admin/index.html" }],
+  "rewrites": [
+    { "source": "/admin/:path*", "destination": "/admin/index.html" },
+    { "source": "/staff", "destination": "/staff/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -11,6 +14,13 @@
     },
     {
       "source": "/admin/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/staff(.*)",
       "headers": [
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Cache-Control", "value": "no-store" }

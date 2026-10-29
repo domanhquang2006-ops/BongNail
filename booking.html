@@ -207,11 +207,26 @@
             </div>
           </div>
 
+          <!-- Voucher (chỉ chế độ Supabase; booking.page.js điền nội dung) -->
+          <div id="voucher-box" class="d-none" style="margin: var(--space-3) 0;">
+            <label class="summary-label" for="voucher-select">🎟 Voucher ưu đãi</label>
+            <select id="voucher-select" class="form-input" style="margin-top: 4px;"></select>
+            <p id="voucher-hint" class="text-muted" style="font-size: var(--font-size-xs); margin: 4px 0 0;"></p>
+          </div>
+
           <!-- Tổng thời gian và tổng tiền -->
           <div class="summary-totals-block">
             <div class="d-flex justify-between align-center summary-row">
               <span class="summary-label" data-i18n="booking.totalDuration">Tổng thời gian:</span>
               <strong id="summary-duration" class="summary-value">0 phút</strong>
+            </div>
+            <div class="d-flex justify-between align-center summary-row d-none" id="summary-subtotal-row">
+              <span class="summary-label">Tạm tính:</span>
+              <strong id="summary-subtotal" class="summary-value">0 ₫</strong>
+            </div>
+            <div class="d-flex justify-between align-center summary-row d-none" id="summary-discount-row">
+              <span class="summary-label">Voucher <span id="summary-voucher-code"></span>:</span>
+              <strong id="summary-discount" class="summary-value" style="color: var(--color-success, #16a34a);">−0 ₫</strong>
             </div>
             <div class="d-flex justify-between align-center summary-total-row">
               <span class="summary-total-label" data-i18n="booking.totalPrice">Tổng thanh toán:</span>

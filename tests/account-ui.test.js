@@ -80,6 +80,31 @@ describe("hộp thoại Đăng nhập / Đăng ký", () => {
     expect(loginWithPassword).toHaveBeenCalledWith("mai@example.com", "mat-khau-123");
   });
 
+  it.each([
+    ["staff", "/staff/"],
+    ["admin", "/admin"]
+  ])("đăng nhập bằng tài khoản %s: chuyển thẳng tới giao diện %s", async (role, path) => {
+    const navigate = vi.fn();
+    const result = makeUI({ navigate }).openAuthModal();
+    loginWithPassword.mockResolvedValue({ success: true, profile: profile(role) });
+    type("auth-login-email", "x@example.com");
+    type("auth-login-password", "mat-khau-123");
+    submit("auth-login-form");
+    await result;
+    expect(navigate).toHaveBeenCalledWith(path);
+  });
+
+  it("khách đăng nhập thì ở lại trang đặt lịch (không chuyển trang)", async () => {
+    const navigate = vi.fn();
+    const result = makeUI({ navigate }).openAuthModal();
+    loginWithPassword.mockResolvedValue({ success: true, profile: profile("customer") });
+    type("auth-login-email", "x@example.com");
+    type("auth-login-password", "mat-khau-123");
+    submit("auth-login-form");
+    await result;
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("đăng nhập sai: hiện thông báo lỗi, xóa ô mật khẩu, hộp thoại vẫn mở", async () => {
     const ui = makeUI();
     const result = ui.openAuthModal();

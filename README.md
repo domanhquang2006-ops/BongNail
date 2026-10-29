@@ -16,7 +16,8 @@ BongBeauty là hệ thống đặt lịch và quản trị toàn diện cho Salo
    - Đặt lịch làm đẹp 4 bước chuẩn Luxury Editorial (Chọn dịch vụ, Chọn chuyên viên, Chọn ngày & giờ trống, Nhập thông tin).
    - Động cơ tính toán khung giờ khả dụng thời gian thực (`Availability Engine`) chống trùng lặp (`Anti-overlap Algorithm`).
    - Xem dịch vụ, chuyên viên, giờ trống không cần tài khoản. **Hoàn tất đặt lịch bắt buộc đăng nhập** (chế độ Supabase): khách đăng ký/đăng nhập bằng email + mật khẩu, form đặt lịch được điền sẵn từ hồ sơ, mục **Lịch của tôi** xem và hủy lịch của chính mình. Chế độ demo (LocalStorage) không có tài khoản và vẫn tra cứu bằng Mã đặt lịch (`bookingCode`) + Số điện thoại (`customerPhone`).
-   - Ba vai trò: **admin** (quản lý toàn bộ), **staff** (thợ, xử lý lịch được giao — giao diện ở bản cập nhật tới), **customer** (khách).
+   - Ba vai trò: **admin** (quản lý toàn bộ), **staff** (thợ), **customer** (khách). Admin cấp/thu hồi tài khoản thợ trong hộp "Sửa nhân viên"; thợ đăng nhập **Cổng nhân viên** (`/staff/`) để xem lịch được giao cho mình và bấm "Khách đã đến" → "Hoàn thành".
+   - **Voucher:** admin tạo mã ưu đãi (giảm % hoặc số tiền, hạn, đơn tối thiểu, tổng lượt) và tặng vào ví khách; khách chọn tối đa 1 voucher khi đặt lịch, giá và **tiền cọc tính trên giá đã giảm**; voucher chào mừng tự vào ví khách mới. Admin đổi vai trò từng tài khoản ở trang **Tài khoản**. Đăng nhập xong mỗi vai trò được đưa tới đúng giao diện.
    - Khách hàng tự hủy lịch hẹn hợp lệ (`pending` hoặc `confirmed`), tự động giải phóng khung giờ tức thì cho khách khác.
 
 2. **Quản trị Salon (Admin Management SPA — `/admin/index.html`):**
@@ -72,6 +73,7 @@ pnpm test                                   # 45 test đơn vị (không cần b
 
 ### Đường dẫn truy cập các phân hệ
 - **Cổng Khách hàng Đặt lịch:** [http://localhost:5000/booking.html](http://localhost:5000/booking.html)
+- **Cổng Nhân viên (thợ, chỉ chế độ Supabase):** `http://localhost:5000/staff/`
 - **Cổng Quản trị Salon (Admin SPA):** [http://localhost:5000/admin/index.html](http://localhost:5000/admin/index.html)
   - Quản lý Lịch hẹn: `http://localhost:5000/admin/appointments`
   - Quản lý Dịch vụ: `http://localhost:5000/admin/services`
@@ -127,6 +129,7 @@ pnpm test                                   # 45 test đơn vị (không cần b
 
 ```
 BongBeauty/
+├── staff/index.html               # Điểm vào Cổng Nhân viên (mã nguồn ở src/staff)
 ├── admin/                         # Điểm vào HTML các trang Admin
 │   ├── index.html                 # Dashboard SPA Shell
 │   ├── appointments.html          # Route Lịch hẹn
@@ -157,7 +160,7 @@ BongBeauty/
 │   ├── styles/                    # Hệ thống CSS Design System (Tokens, Reset, Base, Components)
 │   └── utils/                     # Tiện ích định dạng tiền tệ, ngày tháng, scroll-lock, a11y
 ├── supabase/
-│   ├── migrations/                # 6 file SQL: schema, hàm nghiệp vụ, RLS, seed, cron, tài khoản & vai trò
+│   ├── migrations/                # 7 file SQL: schema, hàm nghiệp vụ, RLS, seed, cron, tài khoản & vai trò, voucher
 │   └── functions/sepay-webhook/   # Edge Function nhận webhook SePay
 ├── tests/                         # Test đơn vị + tests/integration (cần backend)
 ├── vercel.json, public/_redirects # Rewrite /admin/* cho hosting tĩnh

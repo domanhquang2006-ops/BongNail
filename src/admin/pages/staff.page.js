@@ -19,6 +19,7 @@ import { escapeHtml, createModalA11y, guardAsyncMethods } from "../../utils/help
 import { t, translatePage } from "../../locales/i18n.js";
 import { toast } from "../../components/toast.js";
 import { scrollLockManager } from "../../utils/scroll-lock.js";
+import { staffAccountService } from "../../services/staff-account.service.js";
 
 const DAY_LABELS = {
   1: "Thứ 2",
@@ -39,7 +40,9 @@ export class StaffPageModule {
       statusFilter: "all",
       selectedStaffId: null,
       targetDeleteId: null,
-      confirmedConflict: false
+      confirmedConflict: false,
+      // staffId -> tài khoản đăng nhập đang gắn với thợ (chỉ chế độ Supabase)
+      staffAccounts: new Map()
     };
 
     this.dom = {};
@@ -77,6 +80,7 @@ export class StaffPageModule {
     // 6. Nạp dữ liệu và hiển thị
     this.loadData();
     this.render();
+    this.loadStaffAccounts();
   }
 
   unmount() {
@@ -291,6 +295,13 @@ export class StaffPageModule {
                 <div class="form-error-msg d-none" id="error-staff-services">Vui lòng chọn ít nhất 1 dịch vụ chuyên môn.</div>
               </div>
 
+              <!-- Tài khoản đăng nhập của thợ (chỉ chế độ Supabase, chỉ khi sửa hồ sơ đã lưu). Cấp/thu hồi có hiệu lực ngay, không cần bấm Lưu. -->
+              <div class="form-group d-none" id="staff-account-section" style="background: var(--color-gray-50); padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-gray-200);">
+                <label class="form-label">🔑 Tài khoản đăng nhập cổng nhân viên</label>
+                <div id="staff-account-body"></div>
+                <div id="staff-account-msg" role="status" class="d-none" style="font-size: var(--font-size-xs); margin-top: var(--space-2);"></div>
+              </div>
+
               <!-- Cảnh báo xung đột lịch hẹn nếu sửa đổi ca làm -->
               <div id="staff-conflict-alert" class="d-none" style="padding: var(--space-3); background-color: #FEF2F2; border-left: 4px solid var(--color-error); border-radius: var(--radius-sm); font-size: var(--font-size-xs); color: #991B1B; margin-top: var(--space-3);">
                 🚨 <strong>Cảnh Báo Xung Đột Lịch Hẹn:</strong> Thay đổi ca làm việc/ngày nghỉ làm ảnh hưởng đến <span id="conflict-count" style="font-weight: bold;">0</span> lịch hẹn sắp tới!
@@ -358,6 +369,9 @@ export class StaffPageModule {
       staffBreakEnd: this.container.querySelector("#staff-break-end"),
       daysOffGroup: this.container.querySelector("#days-off-checkbox-group"),
       servicesChecklist: this.container.querySelector("#staff-services-checklist"),
+      accountSection: this.container.querySelector("#staff-account-section"),
+      accountBody: this.container.querySelector("#staff-account-body"),
+      accountMsg: this.container.querySelector("#staff-account-msg"),
       conflictAlert: this.container.querySelector("#staff-conflict-alert"),
       conflictCount: this.container.querySelector("#conflict-count"),
       conflictList: this.container.querySelector("#conflict-list"),
@@ -452,6 +466,27 @@ export class StaffPageModule {
       (e) => {
         e.preventDefault();
         this.handleSubmitStaff();
+      },
+      { signal }
+    );
+
+    // 5b. Cấp / thu hồi tài khoản đăng nhập của thợ (nút vẽ động nên bắt sự kiện ở phần tử cha)
+    this.dom.accountBody?.addEventListener(
+      "click",
+      (e) => {
+        const btn = e.target.closest("[data-account-action]");
+        if (btn) this.handleAccountAction(btn.dataset.accountAction, btn);
+      },
+      { signal }
+    );
+
+    // Enter trong ô email = Cấp quyền (không để form hồ sơ thợ bị gửi nhầm)
+    this.dom.accountBody?.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Enter" || e.target.id !== "staff-account-email") return;
+        e.preventDefault();
+        this.dom.accountBody.querySelector('[data-account-action="grant"]')?.click();
       },
       { signal }
     );
@@ -643,6 +678,10 @@ export class StaffPageModule {
         const safeBreak = escapeHtml(breakStr);
         const safeDaysOff = escapeHtml(daysOffStr);
         const safeInitials = escapeHtml(initials);
+        const account = this.state.staffAccounts.get(stf.id);
+        const accountLine = account
+          ? `<div style="font-size: var(--font-size-xs); color: var(--color-success);" title="Tài khoản đăng nhập cổng nhân viên">🔑 ${escapeHtml(account.email)}</div>`
+          : "";
 
         return `
           <tr data-staff-id="${safeId}">
@@ -654,6 +693,7 @@ export class StaffPageModule {
             <td>
               <div style="font-weight: var(--font-weight-semibold); color: var(--color-charcoal-dark);">${safeName}</div>
               <div style="font-size: var(--font-size-xs); color: var(--color-gray-500);">${safePhone}</div>
+              ${accountLine}
             </td>
             <td>
               <span class="badge badge-pending" style="font-size: 11px;">${safePosition}</span>
@@ -746,6 +786,7 @@ export class StaffPageModule {
     this.dom.staffBreakEnd.value = "13:00";
 
     this.renderServicesChecklist([]);
+    this.renderAccountSection(null); // hồ sơ chưa lưu => chưa cấp tài khoản được
     this.dom.modalStaff.classList.remove("d-none");
     scrollLockManager.acquire("admin-staff-modal");
     this.staffModalA11y?.open(opener || this.dom.btnAddStaff);
@@ -781,10 +822,82 @@ export class StaffPageModule {
 
     // Render assigned services checklist
     this.renderServicesChecklist(Array.isArray(stf.assignedServiceIds) ? stf.assignedServiceIds : []);
+    this.renderAccountSection(stf.id);
 
     this.dom.modalStaff.classList.remove("d-none");
     scrollLockManager.acquire("admin-staff-modal");
     this.staffModalA11y?.open(opener);
+  }
+
+  /* ---------------- Tài khoản đăng nhập của thợ (chế độ Supabase) ---------------- */
+
+  async loadStaffAccounts() {
+    if (!staffAccountService.isSupported()) return;
+    const res = await staffAccountService.list();
+    if (!res.success) return; // lỗi mạng tạm thời: bảng vẫn dùng được, chỉ thiếu nhãn tài khoản
+    this.state.staffAccounts = new Map(res.accounts.map((acc) => [acc.staffId, acc]));
+    this.render();
+  }
+
+  setAccountMessage(text, kind = "error") {
+    const box = this.dom.accountMsg;
+    if (!box) return;
+    box.textContent = text || "";
+    box.style.color = kind === "error" ? "var(--color-error)" : "var(--color-success)";
+    box.classList.toggle("d-none", !text);
+  }
+
+  /** Vẽ phần tài khoản trong hộp sửa thợ: đã gắn -> hiện email + Thu hồi; chưa gắn -> ô nhập email + Cấp quyền */
+  renderAccountSection(staffId) {
+    const section = this.dom.accountSection;
+    if (!section || !this.dom.accountBody) return;
+    this.setAccountMessage("");
+    if (!staffAccountService.isSupported() || !staffId) {
+      section.classList.add("d-none");
+      this.dom.accountBody.innerHTML = "";
+      return;
+    }
+
+    const account = this.state.staffAccounts.get(staffId);
+    section.classList.remove("d-none");
+    this.dom.accountBody.innerHTML = account
+      ? `
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;">
+          <div style="font-size: var(--font-size-sm);">Đang liên kết: <strong>${escapeHtml(account.email)}</strong></div>
+          <button type="button" class="btn btn-sm btn-danger" data-account-action="revoke" data-email="${escapeHtml(account.email)}">Thu hồi quyền</button>
+        </div>`
+      : `
+        <div style="display: flex; gap: var(--space-2); flex-wrap: wrap;">
+          <input type="email" id="staff-account-email" class="form-control" placeholder="Email tài khoản của thợ" style="flex: 1; min-width: 200px;" autocomplete="off">
+          <button type="button" class="btn btn-sm btn-primary" data-account-action="grant">Cấp quyền nhân viên</button>
+        </div>
+        <div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">
+          Thợ cần tự đăng ký tài khoản (trang đặt lịch → Đăng nhập → Tạo tài khoản) bằng email này trước. Có hiệu lực ngay, không cần bấm Lưu.
+        </div>`;
+  }
+
+  async handleAccountAction(action, btn) {
+    const staffId = this.state.selectedStaffId;
+    if (!staffId) return;
+    this.setAccountMessage("");
+    btn.disabled = true;
+
+    let res;
+    if (action === "grant") {
+      const email = this.dom.accountBody.querySelector("#staff-account-email")?.value || "";
+      res = await staffAccountService.grant(email, staffId);
+    } else {
+      res = await staffAccountService.revoke(btn.dataset.email);
+    }
+
+    if (!res.success) {
+      btn.disabled = false;
+      this.setAccountMessage(res.message || "Không thể thực hiện. Vui lòng thử lại.");
+      return;
+    }
+    toast.success(action === "grant" ? "Đã cấp quyền nhân viên." : "Đã thu hồi quyền nhân viên.");
+    await this.loadStaffAccounts();
+    this.renderAccountSection(staffId);
   }
 
   closeStaffModal() {
@@ -1000,6 +1113,14 @@ export class StaffPageModule {
 
     const stf = store.staff.getById(this.state.targetDeleteId);
     const name = stf ? stf.fullName || stf.name : "Chuyên viên";
+
+    // Hồ sơ thợ còn gắn với một tài khoản đăng nhập: phải thu hồi trước (tài khoản tham chiếu hồ sơ này)
+    if (this.state.staffAccounts.has(this.state.targetDeleteId)) {
+      toast.error(`"${name}" đang có tài khoản đăng nhập. Mở Sửa → Thu hồi quyền nhân viên trước khi xóa.`);
+      this.closeDeleteModal();
+      return;
+    }
+
     const result = await store.staff.deleteStaff(this.state.targetDeleteId);
 
     if (result.success) {
@@ -1022,6 +1143,6 @@ export class StaffPageModule {
   }
 }
 
-guardAsyncMethods(StaffPageModule.prototype, ["handleSubmitStaff", "handleConfirmDelete"]);
+guardAsyncMethods(StaffPageModule.prototype, ["handleSubmitStaff", "handleConfirmDelete", "handleAccountAction"]);
 
 export const staffPageModule = new StaffPageModule();

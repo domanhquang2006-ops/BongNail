@@ -38,6 +38,8 @@ export const en = {
     services: "Services",
     staff: "Staff",
     customers: "Customers",
+    accounts: "Accounts",
+    vouchers: "Vouchers",
     settings: "Settings"
   },
   booking: {

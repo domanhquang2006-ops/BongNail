@@ -7,8 +7,8 @@
 ## Cách chạy
 
 ```bash
-pnpm test                                                # 98 test đơn vị (không cần backend)
-# Tích hợp (cần backend): xem SUPABASE_SETUP.md mục 12 — customer.it.js (14 test) và admin.it.js (12 test)
+pnpm test                                                # 143 test đơn vị (không cần backend)
+# Tích hợp (cần backend): xem SUPABASE_SETUP.md mục 12 — customer.it.js (14), admin.it.js (12), staff.it.js (9), voucher.it.js (22)
 ```
 
 Tích hợp Pha 2 chạy trên **stack Supabase thật ở máy local** (image Postgres của Supabase + GoTrue + PostgREST, đăng ký/đăng nhập thật qua GoTrue, đã chạy đủ 5 file migration).
@@ -117,10 +117,71 @@ Chế độ **Supabase**: "Lịch của tôi" theo tài khoản (không còn tra
 | AC-10 | Khách tự nâng quyền (`update user_profiles set role='admin'`) hoặc gửi `skipDeposit` | Không đổi được vai trò; vẫn bị bắt cọc | `customer.it` | PASSED |
 | AC-11 | Khách đọc `staff_contacts`, `payments`, `payment_events`; chỉ thấy hồ sơ của mình | Không thấy dữ liệu của người khác | `customer.it` | PASSED |
 | AC-12 | Admin thêm/sửa nhân viên kèm SĐT | SĐT ghi vào `staff_contacts`, **không** nằm trong bảng `staff`/`extra` | `staff-contacts` (đơn vị), `admin.it` | PASSED |
-| AC-13 | Tài khoản nhân viên (`staff`) đặt lịch | Bị từ chối (FORBIDDEN) | SQL (`40_accounts`, Pha 1); giao diện chặn bằng `account-ui` | PASSED (chưa có tài khoản staff thật trên giao diện — Pha 3) |
+| AC-13 | Tài khoản nhân viên (`staff`) đặt lịch | Bị từ chối (FORBIDDEN) | `staff.it`, SQL (`40_accounts`, Pha 1) | PASSED |
 | AC-14 | Đăng ký khi Supabase bật xác nhận email | Báo cần xác nhận, SĐT được lưu ở lần đăng nhập đầu | `customer-auth`, `account-ui` (giả lập) | PASSED (chưa thử với SMTP thật) |
 | AC-15 | Trang demo (local): không có tài khoản | Không hiện nút đăng nhập; đặt lịch + tra cứu mã/SĐT như cũ | trình duyệt (cổng demo) | PASSED |
 | AC-16 | Đăng ký/đăng nhập với Supabase **thật** (dự án đang dùng) | Đăng ký được, đúng vai trò | — | CHƯA CHẠY (chờ duyệt Pha 2 để áp file SQL và bật đăng ký) |
+
+## I. Nhân viên (Pha 3)
+
+Cổng thợ `/staff/` và việc admin cấp/thu hồi tài khoản. Bằng chứng: `staff.it` (9 test, chạy lại 2 lần đều xanh) trên stack Supabase local, và thao tác trên trình duyệt với GoTrue thật.
+
+| ID | Kịch bản | Kết quả mong đợi | Phủ bởi | Kết quả |
+|---|---|---|---|---|
+| ST-01 | Admin nhập email thợ đã đăng ký → Cấp quyền nhân viên | Vai trò `staff` gắn hồ sơ thợ; bảng nhân viên hiện 🔑 email | `staff.it`, trình duyệt | PASSED |
+| ST-02 | Cấp quyền cho email chưa đăng ký / hồ sơ thợ không tồn tại / hồ sơ đã gắn tài khoản khác | Từ chối với thông điệp rõ (`NOT_FOUND`, `STAFF_NOT_FOUND`, `STAFF_TAKEN`) | `staff.it`, `staff-account` (đơn vị), trình duyệt (email lạ) | PASSED |
+| ST-03 | Thợ/khách tự gọi `admin_set_role`; admin tự đổi vai trò mình | Bị từ chối (`42501` / `SELF_CHANGE`) | `staff.it` | PASSED |
+| ST-04 | Thợ đăng nhập `/staff/` | Chỉ thấy lịch được giao, chia Hôm nay / Sắp tới / Lịch sử | `staff-portal` (jsdom), `staff.it`, trình duyệt | PASSED |
+| ST-05 | Thợ đọc toàn bộ `appointments` | Chỉ thấy `staff_id` của mình | `staff.it` | PASSED |
+| ST-06 | Đón khách → Hoàn thành (bấm 2 lần xác nhận) | `confirmed → checked_in → completed`, DB cập nhật | `staff-portal`, `staff.it`, trình duyệt (kiểm tra DB) | PASSED |
+| ST-07 | Thợ hủy lịch / nhảy cóc `confirmed → completed` / lùi trạng thái | Bị từ chối (`FORBIDDEN_STATUS`, chuyển trạng thái sai) | `staff.it` | PASSED |
+| ST-08 | Thợ đổi lịch của thợ khác | `NOT_FOUND`, lịch giữ nguyên | `staff.it` | PASSED |
+| ST-09 | Thợ đặt lịch, đọc `staff_contacts`, đổi cấu hình salon, tự nâng vai trò | Bị từ chối | `staff.it` | PASSED |
+| ST-10 | Thu hồi quyền | Mất quyền ngay (không thấy lịch, RPC bị từ chối), nhãn 🔑 biến mất | `staff.it`, trình duyệt | PASSED |
+| ST-11 | Khách / admin mở `/staff/` | Báo chưa có quyền nhân viên, có đường sang đặt lịch / quản trị | `staff-portal`, trình duyệt (admin) | PASSED |
+| ST-12 | Tài khoản thợ vào `/admin` | Báo không có quyền, có nút "Vào cổng nhân viên" | trình duyệt | PASSED |
+| ST-13 | Bấm "Khách đã đến" cho lịch của ngày mai | Nút bị khóa kèm lý do (chỉ ở giao diện, DB không ép theo ngày) | `staff-portal` | PASSED |
+| ST-14 | Mất mạng khi đang xem | Giữ dữ liệu cũ, báo "Mất kết nối" | `staff-portal` (giả lập) | PASSED |
+| ST-15 | Xóa hồ sơ thợ đang có tài khoản | Chặn, nhắc thu hồi trước | — | CHƯA CHẠY (logic đã viết, chưa có test) |
+| ST-16 | Điện thoại thật: thợ đăng nhập `/staff/`, bấm gọi khách | Dùng được trên iOS/Android | — | CHƯA CHẠY (cần thiết bị thật) |
+| ST-17 | Tài khoản thợ trên Supabase **thật** | Cấp quyền và dùng được | — | CHƯA CHẠY (chờ mày duyệt triển khai frontend) |
+
+## J. Voucher (Pha 4)
+
+Bằng chứng: `voucher.it` (22 test, chạy lại 2 lần đều xanh) trên stack Supabase local; `voucher` (đơn vị: công thức, form, dịch lỗi); trình duyệt với GoTrue thật.
+
+| ID | Kịch bản | Kết quả mong đợi | Phủ bởi | Kết quả |
+|---|---|---|---|---|
+| VC-01 | Admin tạo voucher (mã chữ thường) | Mã chuẩn hóa chữ HOA, không trùng; DB từ chối giảm > 100%, hạn ngược, mã sai định dạng | `voucher.it`, `voucher` (form), trình duyệt | PASSED |
+| VC-02 | Khách đọc/ghi bảng voucher; anon xem ví; khách tự tặng voucher | Bị từ chối | `voucher.it` | PASSED |
+| VC-03 | Tặng một khách / tất cả khách; tặng lại | Mỗi khách một phiếu, tặng lại trả 0 | `voucher.it`, trình duyệt (10 khách) | PASSED |
+| VC-04 | Đặt lịch với voucher % có trần (10%, trần 20.000, đơn 250.000) | Giảm 20.000, tổng 230.000, **cọc 69.000** tính trên giá sau giảm | `voucher.it`, trình duyệt (giảm 25.000, cọc 68.000, QR đúng) | PASSED |
+| VC-05 | Giảm cố định / % không trần / giảm vượt giá trị đơn | 30.000 / 125.000 / giảm bằng giá trị đơn (tổng 0, không cọc, không hạn giữ chỗ) | `voucher.it`, `voucher` (công thức) | PASSED |
+| VC-06 | Dùng lại phiếu đã dùng; mã không có trong ví | `VOUCHER_NOT_FOUND`, lịch không được tạo | `voucher.it` | PASSED |
+| VC-07 | Voucher hết hạn / chưa đến ngày / tạm ngưng / đơn dưới mức tối thiểu / hết lượt | Từ chối đúng mã lỗi, **cả lịch được hoàn tác** | `voucher.it` | PASSED |
+| VC-08 | Gửi lại cùng `idempotencyKey` | Trả đúng lịch cũ, không tiêu thêm phiếu | `voucher.it` | PASSED |
+| VC-09 | Client gửi `discountAmount/totalPrice/subtotal`; `skipDeposit` | Bị bỏ qua, giá do server tính | `voucher.it` | PASSED |
+| VC-10 | Admin đặt tại quầy kèm voucher | Không giảm, không tiêu phiếu | `voucher.it` | PASSED |
+| VC-11 | Khách hủy lịch / hết hạn giữ chỗ khi chưa trả tiền | Phiếu về ví, lượt dùng giảm | `voucher.it` | PASSED |
+| VC-12 | Đã nhận cọc rồi hủy | Phiếu **không** trả | `voucher.it` | PASSED |
+| VC-13 | Tài khoản mới có hồ sơ khách lần đầu | Nhận voucher tự tặng đang hoạt động (không nhận voucher tạm ngưng), không nhận thêm khi sửa hồ sơ | `voucher.it` (đăng ký thật qua GoTrue) | PASSED |
+| VC-14 | Xóa voucher đã tặng / chưa tặng | Chặn (phải Tắt) / xóa được | `voucher.it` | PASSED |
+| VC-15 | Giao diện: ô chọn voucher, dòng giảm giá, màn xác nhận, ví "Voucher của tôi" | Hiển thị đúng giá sau giảm (desktop + thanh di động) | trình duyệt | PASSED |
+| VC-16 | Trang admin Voucher: tạo (kiểm tra lỗi từng trường), tặng tất cả | Tạo được; tặng đúng số khách | trình duyệt (phát hiện lỗi mất thông báo kết quả ở "Tặng tất cả", đã sửa và thử lại: hiện "Đã tặng mới 0 phiếu." / "…đã có voucher này.") | PASSED |
+| VC-17 | Sửa voucher, bật/tắt, xóa trên giao diện admin | Đúng như mô tả | — | CHƯA CHẠY trên giao diện |
+| VC-18 | Voucher trên Supabase **thật** | Dùng được | — | CHƯA CHẠY (chưa áp file SQL số 6 lên Supabase thật) |
+
+## K. Tài khoản admin & chuyển giao diện theo vai trò
+
+| ID | Kịch bản | Kết quả mong đợi | Phủ bởi | Kết quả |
+|---|---|---|---|---|
+| RL-01 | Admin → Tài khoản: danh sách, tìm kiếm, tài khoản của mình bị khóa nút đổi | Hiển thị đúng 8/8 tài khoản; nút khóa ở dòng của mình | trình duyệt | PASSED |
+| RL-02 | Đổi khách → nhân viên: chưa chọn hồ sơ thợ / chọn hồ sơ | Báo cần chọn hồ sơ; lưu xong DB `staff` + `staff_id` | trình duyệt, kiểm tra DB, `voucher` (service) | PASSED |
+| RL-03 | Đổi sang admin / về khách; hồ sơ thợ đã có người dùng; tự đổi vai trò | Server chặn các ca sai (`STAFF_TAKEN`, `SELF_CHANGE`) | `staff.it`, `voucher` (service) | PASSED (giao diện chưa thử riêng từng ca) |
+| RL-04 | Thợ đăng nhập ở trang đặt lịch | Tự chuyển sang `/staff/`, thấy lịch của mình | `account-ui`, trình duyệt | PASSED |
+| RL-05 | Admin đăng nhập ở trang đặt lịch / ở cổng thợ | Tự chuyển sang `/admin` | `account-ui`, `staff-portal`, trình duyệt | PASSED |
+| RL-06 | Khách đăng nhập ở trang đặt lịch | Ở lại trang đặt lịch | `account-ui`, trình duyệt | PASSED |
+| RL-07 | Thợ / khách đăng nhập ở `/admin` | Chuyển sang `/staff/` / trang đặt lịch | trình duyệt (thợ → `/staff/` đã thử); khách chưa thử riêng; chưa có test tự động cho màn đăng nhập admin | PASSED (thợ), CHƯA CHẠY (khách) |
 
 ## G. Giao diện & thiết bị
 

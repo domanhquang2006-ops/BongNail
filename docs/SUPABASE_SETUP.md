@@ -29,7 +29,7 @@
 
 ---
 
-## 2. Chạy 5 file SQL (theo đúng thứ tự)
+## 2. Chạy 6 file SQL (theo đúng thứ tự)
 
 Vào **SQL Editor → New query**. Mở lần lượt từng file trong thư mục `supabase/migrations/`, dán toàn bộ nội dung, bấm **Run**:
 
@@ -40,10 +40,11 @@ Vào **SQL Editor → New query**. Mở lần lượt từng file trong thư m�
 | 3 | `20261027000003_rls.sql` | Phân quyền (RLS): khách chỉ đọc catalog, admin toàn quyền |
 | 4 | `20261027000004_seed.sql` | Nạp danh mục/dịch vụ/thợ mẫu (không có khách/lịch giả) |
 | 5 | `20261029000001_accounts_roles.sql` | **Tài khoản & vai trò** (admin / staff / customer): `user_profiles`, **đặt lịch bắt buộc đăng nhập**, Lịch của tôi (`get_my_booking`, `cancel_my_booking`), SĐT nhân viên sang `staff_contacts` |
+| 6 | `20261030000001_vouchers.sql` | **Voucher**: bảng `vouchers` + ví `customer_vouchers`, áp voucher khi đặt lịch (cọc tính trên giá đã giảm), trả phiếu khi hủy, tặng voucher, voucher chào mừng mẫu `WELCOME10` (đang **tạm ngưng**) |
 
 Mỗi file phải báo **Success**. Chạy lại chính file đó không gây lỗi (idempotent).
 
-> **Chỉ chạy tiến (forward-only).** Không chạy lại file 2 *sau* file 5: file 2 định nghĩa lại các hàm đặt/tra cứu/hủy kiểu cũ (không cần đăng nhập) và sẽ ghi đè hành vi mới. Với project đã chạy file 1–4 từ trước, chỉ cần chạy thêm **file 5** — admin đang có trong `admin_users` được tự chuyển thành vai trò `admin`, SĐT nhân viên được chuyển sang `staff_contacts` và cột `staff.phone` bị bỏ.
+> **Chỉ chạy tiến (forward-only).** Không chạy lại file 2 *sau* file 5, và không chạy lại file 5 *sau* file 6: các file cũ định nghĩa lại `create_booking`, `appointment_to_json`, `_link_customer_account` theo bản cũ và sẽ ghi đè hành vi mới (mất voucher). Muốn chạy lại thì chạy lần lượt cả chuỗi 2 → 5 → 6. Với project đã chạy file 1–4 từ trước, chỉ cần chạy thêm **file 5 rồi file 6** — admin đang có trong `admin_users` được tự chuyển thành vai trò `admin`, SĐT nhân viên được chuyển sang `staff_contacts` và cột `staff.phone` bị bỏ.
 
 **Kiểm tra nhanh:** Table Editor phải thấy các bảng `salon_settings, categories, services, staff, staff_contacts, customers, appointments, payments, payment_events, user_profiles` (và `admin_users`, `lookup_attempts` còn lại nhưng không còn dùng).
 
@@ -71,7 +72,27 @@ Có 3 vai trò, lưu ở `public.user_profiles.role`: **admin** (quản lý toà
 update public.user_profiles set role = 'admin' where email = 'email-admin-cua-ban@example.com';
 ```
 
-Muốn thêm admin khác: lặp lại bước 3. Cấp vai trò **staff** cho thợ sẽ có giao diện quản trị ở bản cập nhật tiếp theo.
+Muốn thêm admin khác: lặp lại bước 3.
+
+**Đổi vai trò từng tài khoản — không cần SQL:** vào Admin → **🔑 Tài khoản**: thấy mọi tài khoản (email, họ tên, SĐT, vai trò), bấm **Đổi vai trò** để đặt Khách hàng / Nhân viên (chọn hồ sơ thợ chưa có tài khoản) / Quản trị viên. Không tự đổi vai trò của chính mình; mỗi hồ sơ thợ chỉ gắn một tài khoản. (Chỉ tài khoản admin **đầu tiên** cần SQL ở bước 3.)
+
+**Đăng nhập tự chuyển đúng giao diện:** đăng nhập xong, admin được đưa tới `/admin`, thợ tới `/staff/`, khách ở lại trang đặt lịch — dù đăng nhập từ trang nào (đặt lịch, `/staff/` hay `/admin`).
+
+**Tài khoản nhân viên (thợ) — cách khác, ngay trong hồ sơ thợ:**
+1. Thợ tự đăng ký tài khoản ở trang đặt lịch (Đăng nhập → Tạo tài khoản) bằng email của mình.
+2. Admin vào **Nhân viên → ✏️ Sửa** hồ sơ thợ đó → mục **🔑 Tài khoản đăng nhập cổng nhân viên** → nhập email của thợ → **Cấp quyền nhân viên**. Có hiệu lực ngay (không cần bấm Lưu); bảng nhân viên hiện nhãn 🔑 email.
+3. Thợ đăng nhập tại **`/staff/`** (trang đặt lịch cũng có nút "🧰 Cổng nhân viên" trong hộp Tài khoản): xem lịch **được giao cho mình** (Hôm nay / Sắp tới / Lịch sử), bấm **Khách đã đến** rồi **Hoàn thành** (mỗi nút bấm 2 lần để xác nhận, tránh bấm nhầm). Thợ **không** xác nhận/hủy/đổi giờ/thu tiền — các việc đó vẫn do admin.
+4. Thu hồi: cùng chỗ đó → **Thu hồi quyền** (tài khoản trở lại là khách). Muốn xóa hồ sơ thợ đang có tài khoản thì phải thu hồi trước.
+
+Mỗi hồ sơ thợ gắn được với **một** tài khoản; một tài khoản chỉ là một thợ. Tài khoản nhân viên không đặt lịch được (dùng tài khoản khách riêng nếu cần).
+
+### Voucher (Admin → 🎟️ Voucher)
+1. **Tạo voucher**: mã (chữ HOA/số), tên, giảm theo % (có thể đặt mức giảm tối đa) hoặc số tiền, đơn tối thiểu, ngày bắt đầu/hết hạn, tổng lượt dùng, bật/tắt.
+2. **Tặng vào ví khách**: nút 🎁 **Tặng** → một khách (theo SĐT) hoặc **tất cả khách**. Mỗi khách một phiếu/voucher, dùng một lần; tặng lại không nhân đôi.
+3. **Voucher chào mừng**: bật "Tự tặng khi đăng ký" — khách mới nhận ngay khi tài khoản có hồ sơ khách hàng lần đầu (khách cũ cần bấm Tặng → tất cả). Có sẵn mẫu `WELCOME10` (giảm 10%, tối đa 50.000 đ, đơn từ 200.000 đ) đang **tạm ngưng**: sửa nội dung rồi bấm ▶ Bật khi muốn dùng.
+4. **Khách dùng**: trang đặt lịch có ô "🎟 Voucher ưu đãi" (chỉ khi đã đăng nhập), tối đa 1 voucher/lịch; giá hiển thị đã giảm. **Tiền cọc tính trên giá sau giảm.** Mục Tài khoản → "🎟 Voucher của tôi" xem cả phiếu đã dùng/hết hạn.
+5. **Hủy lịch chưa nhận tiền** (khách hủy, admin hủy, hết hạn giữ chỗ) → phiếu trả lại ví. **Đã nhận cọc rồi hủy** → phiếu **không** trả (tiền cần hoàn thủ công).
+6. Voucher đã tặng không xóa được (dùng **Tắt**). Sửa voucher chỉ ảnh hưởng các lần dùng sau; lịch đã đặt giữ nguyên số tiền đã giảm. Admin đặt lịch tại quầy **không** áp voucher.
 
 **Đổi mật khẩu / email admin:** sau khi đăng nhập `/admin`, bấm nút **👤 Tài khoản** ở thanh trên.
 - *Đổi mật khẩu*: có hiệu lực ngay, không cần email.
@@ -193,6 +214,10 @@ Sau khi có domain, vào Supabase → **Authentication → URL Configuration** �
 - [ ] Chưa đăng nhập, chọn dịch vụ + giờ rồi bấm "Xác nhận" → hiện hộp thoại Đăng nhập/Tạo tài khoản, lựa chọn còn nguyên (tải lại trang vẫn còn).
 - [ ] Tạo tài khoản khách mới → form đặt lịch được điền sẵn họ tên/SĐT/email → đặt lịch thử → thấy QR + đếm ngược 15:00.
 - [ ] **Lịch của tôi** hiện lịch vừa đặt; hủy được (có lý do); tài khoản khách khác **không** thấy lịch này.
+- [ ] Đăng nhập bằng tài khoản admin ở trang đặt lịch → tự sang `/admin`; tài khoản thợ → tự sang `/staff/`.
+- [ ] Admin → Tài khoản: đổi vai trò một tài khoản thử, rồi đổi lại.
+- [ ] Admin → Voucher: tạo voucher thử, tặng cho tài khoản thử; khách đặt lịch với voucher → giá và **tiền cọc trong QR** là số sau giảm; hủy lịch chưa trả tiền → phiếu về ví.
+- [ ] Cấp quyền nhân viên cho một thợ (mục 3) → thợ đăng nhập `/staff/` thấy đúng lịch của mình, "Khách đã đến" → "Hoàn thành" cập nhật trạng thái bên Admin; thợ khác không thấy lịch này.
 - [ ] Chuyển khoản **thật một số tiền nhỏ** (ví dụ cọc của một dịch vụ rẻ nhất) đúng nội dung → trong vài giây màn hình khách chuyển "Đã nhận tiền cọc", lịch sang **Đã xác nhận**.
 - [ ] Admin thấy lịch với nhãn thanh toán đúng; thử "Ghi nhận thanh toán" tại quầy.
 - [ ] Đặt lịch thử rồi **không** chuyển khoản → sau hạn giữ chỗ lịch tự hủy, slot được nhả.
@@ -244,7 +269,7 @@ select result, count(*) from public.payment_events group by result order by 2 de
 
 ## 12. Kiểm thử tích hợp (dành cho lập trình viên)
 
-Ngoài `pnpm test` (98 test chạy không cần backend), có bộ test tích hợp chạy với backend thật:
+Ngoài `pnpm test` (143 test chạy không cần backend), có bộ test tích hợp chạy với backend thật:
 
 ```bash
 IT_URL=<URL API> IT_KEY=<access token tài khoản KHÁCH> IT_ANON_KEY=<anon key> IT_SERVICE_KEY=<service_role JWT> \
@@ -252,9 +277,18 @@ IT_URL=<URL API> IT_KEY=<access token tài khoản KHÁCH> IT_ANON_KEY=<anon key
 
 IT_URL=<URL API> IT_KEY=<access token tài khoản ADMIN> IT_SERVICE_KEY=<service_role JWT> \
   pnpm exec vitest run --config vitest.integration.config.js tests/integration/admin.it.js
+
+IT_URL=<URL API> IT_KEY=<access token tài khoản sẽ làm thợ> IT_ADMIN_KEY=<access token ADMIN> \
+IT_ADMIN_EMAIL=<email admin> IT_STAFF_EMAIL=<email tài khoản thợ> IT_STAFF2_EMAIL=<email một tài khoản khách khác> \
+IT_SERVICE_KEY=<service_role JWT> \
+  pnpm exec vitest run --config vitest.integration.config.js tests/integration/staff.it.js
+
+IT_URL=<URL API> IT_KEY=<access token tài khoản KHÁCH> IT_ADMIN_KEY=<access token ADMIN> \
+IT_ANON_KEY=<anon key> IT_SERVICE_KEY=<service_role JWT> \
+  pnpm exec vitest run --config vitest.integration.config.js tests/integration/voucher.it.js
 ```
 
 - Dùng **project Supabase riêng cho test** hoặc `npx supabase start` (Docker). **Không chạy trên project đang có khách thật**: test tạo/xóa dữ liệu.
-- Trước khi chạy: đã chạy 5 file SQL, và đã nhập `bank_account` ở cấu hình salon (để bật cọc).
+- Trước khi chạy: đã chạy 6 file SQL, và đã nhập `bank_account` ở cấu hình salon (để bật cọc).
 - `IT_KEY` là `access_token` của session đăng nhập thật (tài khoản khách: vai trò `customer`; tài khoản admin: vai trò `admin` trong `user_profiles`). Tạo bằng cách đăng nhập rồi lấy `access_token`, hoặc gọi `POST <URL>/auth/v1/token?grant_type=password`.
-- Chạy `admin.it.js` trước `customer.it.js`: bài kiểm tra "không xem được lịch của người khác" cần có sẵn lịch của người khác trong DB thử nghiệm. Test đặt lịch vào các khung giờ cố định nên muốn chạy lại cần dọn lịch cũ (hoặc dùng DB mới).
+- Chạy `admin.it.js` trước `customer.it.js` và `staff.it.js`: các bài kiểm tra "không xem/đổi được lịch của người khác" cần có sẵn lịch của người khác trong DB thử nghiệm. `staff.it.js` tự thu hồi quyền thợ ở cuối và chạy lại được nhiều lần. Test đặt lịch vào các khung giờ cố định nên muốn chạy lại cần dọn lịch cũ (hoặc dùng DB mới).

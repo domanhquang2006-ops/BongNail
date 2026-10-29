@@ -149,6 +149,13 @@ export async function changeEmail(newEmail) {
 
 export const ROLES = Object.freeze({ ADMIN: "admin", STAFF: "staff", CUSTOMER: "customer" });
 
+/** Trang "nhà" của từng vai trò: nơi người dùng được đưa tới sau khi đăng nhập */
+export function homePathForRole(role) {
+  if (role === ROLES.ADMIN) return "/admin";
+  if (role === ROLES.STAFF) return "/staff/";
+  return "/booking.html";
+}
+
 const PHONE_PATTERN = /^0\d{9}$/;
 
 function profileFromRow(row) {

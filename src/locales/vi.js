@@ -38,6 +38,8 @@ export const vi = {
     services: "Dịch vụ",
     staff: "Nhân viên",
     customers: "Khách hàng",
+    accounts: "Tài khoản",
+    vouchers: "Voucher",
     settings: "Cài đặt"
   },
   booking: {

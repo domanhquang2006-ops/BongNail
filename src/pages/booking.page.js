@@ -22,6 +22,8 @@ import { SALON_EVENTS } from "../core/events.js";
 import { getAccount, onAccountChange, startAccount, refreshAccount } from "../services/account.service.js";
 import { ROLES } from "../lib/auth.js";
 import { AccountUI } from "./account.ui.js";
+import { voucherService, computeDiscount, stateForOrder, describeVoucher } from "../services/voucher.service.js";
+import { openVoucherWallet } from "./voucher-wallet.ui.js";
 import {
   isPaymentEnabled,
   buildQrUrl,
@@ -44,8 +46,12 @@ export class BookingPageController {
       email: "",
       notes: "",
       // Khóa chống gửi trùng: sinh khi bấm đặt lịch, giữ cùng bản nháp; đổi nội dung đặt thì bỏ khóa
-      idempotencyKey: null
+      idempotencyKey: null,
+      // Voucher khách chọn từ ví (mã); không lưu vào bản nháp vì ví có thể đổi, server luôn tính lại mức giảm
+      voucherCode: null
     };
+    this.vouchers = [];
+    this.voucherSignature = "";
 
     this.isSubmitting = false;
     this.dom = {};
@@ -192,6 +198,7 @@ export class BookingPageController {
     this.accountUI = new AccountUI({
       mountEl: area,
       onOpenMyBookings: () => document.getElementById("btn-open-lookup")?.click(),
+      onOpenVouchers: () => this.openVoucherWalletModal(),
       onLoggedOut: () => {
         // Đăng xuất chủ động (có thể là máy dùng chung): xóa bản nháp chứa tên/SĐT của người vừa dùng
         clearTimeout(this.draftTimer);
@@ -203,8 +210,12 @@ export class BookingPageController {
     onAccountChange((profile) => {
       this.accountUI.renderHeader(profile);
       this.applyProfileToForm();
+      this.loadVouchers(); // đăng nhập => nạp ví; đăng xuất => xóa ví và voucher đang chọn
     });
-    startAccount().then(() => this.applyProfileToForm());
+    startAccount().then(() => {
+      this.applyProfileToForm();
+      this.loadVouchers();
+    });
   }
 
   /** Điền họ tên / SĐT / email từ hồ sơ vào các ô còn trống (không ghi đè thứ khách đang gõ) */
@@ -262,6 +273,84 @@ export class BookingPageController {
     return false;
   }
 
+  /* ---------------- Voucher ---------------- */
+
+  /** Nạp ví voucher của khách đang đăng nhập (khách mới: rỗng). Chỉ chế độ Supabase và vai trò khách hàng. */
+  async loadVouchers() {
+    const profile = getAccount();
+    if (!isRemote() || !profile || profile.role !== ROLES.CUSTOMER) {
+      this.vouchers = [];
+      this.state.voucherCode = null;
+    } else {
+      const res = await voucherService.loadWallet();
+      if (res.success) this.vouchers = res.vouchers;
+    }
+    this.updateSummary();
+  }
+
+  /** Phiếu đang chọn nếu còn dùng được cho đơn `subtotal`, ngược lại null */
+  getUsableVoucher(subtotal) {
+    if (!this.state.voucherCode) return null;
+    const voucher = this.vouchers.find((v) => v.code === this.state.voucherCode);
+    return voucher && stateForOrder(voucher, subtotal) === "usable" ? voucher : null;
+  }
+
+  /** Vẽ ô chọn voucher (chỉ vẽ lại khi nội dung thật sự đổi để không mất tiêu điểm) */
+  renderVoucherPicker(subtotal) {
+    const { voucherBox, voucherSelect, voucherHint } = this.dom;
+    if (!voucherBox || !voucherSelect) return;
+    if (!isRemote()) {
+      voucherBox.classList.add("d-none");
+      return;
+    }
+    voucherBox.classList.remove("d-none");
+
+    const profile = getAccount();
+    const candidates = profile ? this.vouchers.filter((v) => v.state === "usable") : [];
+    const signature = JSON.stringify([
+      Boolean(profile),
+      this.state.voucherCode,
+      candidates.map((v) => [v.code, stateForOrder(v, subtotal)])
+    ]);
+    if (signature === this.voucherSignature) return;
+    this.voucherSignature = signature;
+
+    voucherSelect.innerHTML = "";
+    voucherSelect.classList.toggle("d-none", candidates.length === 0);
+    if (!profile) {
+      voucherHint.textContent = "Đăng nhập để dùng voucher ưu đãi của bạn.";
+      return;
+    }
+    if (candidates.length === 0) {
+      voucherHint.textContent = "Bạn chưa có voucher nào dùng được lúc này.";
+      return;
+    }
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "Không dùng voucher";
+    voucherSelect.appendChild(none);
+    candidates.forEach((v) => {
+      const option = document.createElement("option");
+      const ok = stateForOrder(v, subtotal) === "usable";
+      option.value = v.code;
+      option.disabled = !ok;
+      option.textContent = `${v.code} — ${describeVoucher(v)}${ok ? "" : " (chưa đủ đơn tối thiểu)"}`;
+      voucherSelect.appendChild(option);
+    });
+    voucherSelect.value = this.state.voucherCode || "";
+    voucherHint.textContent = "Mỗi lịch hẹn dùng tối đa 1 voucher; tiền cọc tính trên giá đã giảm.";
+  }
+
+  async openVoucherWalletModal() {
+    const res = await voucherService.loadWallet();
+    if (!res.success) {
+      toast.error(res.message || "Không tải được voucher lúc này. Vui lòng thử lại.");
+      return;
+    }
+    this.vouchers = res.vouchers;
+    openVoucherWallet(res.vouchers);
+  }
+
   /* ---------------- Bản nháp & khóa chống gửi trùng ---------------- */
 
   /** Chuỗi đặc trưng của nội dung đặt lịch; đổi nội dung thì khóa chống gửi trùng cũ không còn đúng */
@@ -274,7 +363,8 @@ export class BookingPageController {
       this.state.customerName.trim(),
       normalizePhone(this.state.phone),
       this.state.email.trim(),
-      this.state.notes.trim()
+      this.state.notes.trim(),
+      this.state.voucherCode || ""
     ]);
   }
 
@@ -415,6 +505,14 @@ export class BookingPageController {
     this.dom.summaryStaff = document.getElementById("summary-staff");
     this.dom.summaryDateTime = document.getElementById("summary-datetime");
     this.dom.submitBtn = document.getElementById("btn-submit-booking");
+    this.dom.voucherBox = document.getElementById("voucher-box");
+    this.dom.voucherSelect = document.getElementById("voucher-select");
+    this.dom.voucherHint = document.getElementById("voucher-hint");
+    this.dom.summarySubtotalRow = document.getElementById("summary-subtotal-row");
+    this.dom.summarySubtotal = document.getElementById("summary-subtotal");
+    this.dom.summaryDiscountRow = document.getElementById("summary-discount-row");
+    this.dom.summaryDiscount = document.getElementById("summary-discount");
+    this.dom.summaryVoucherCode = document.getElementById("summary-voucher-code");
 
     // Mobile Sticky Summary Bar & Navigation
     this.dom.mobileSummaryBar = document.getElementById("mobile-summary-bar");
@@ -791,12 +889,25 @@ export class BookingPageController {
       }
     }
 
-    // Cập nhật tổng thời lượng & giá Desktop
+    // Voucher: đổi dịch vụ làm đơn không còn đủ điều kiện thì tự bỏ chọn. Mức giảm ở đây chỉ để hiển thị, server tính lại.
+    if (this.state.voucherCode && !this.getUsableVoucher(totalPrice)) this.state.voucherCode = null;
+    const selectedVoucher = this.getUsableVoucher(totalPrice);
+    const discount = selectedVoucher ? computeDiscount(selectedVoucher, totalPrice) : 0;
+    this.renderVoucherPicker(totalPrice);
+
+    // Cập nhật tổng thời lượng & giá Desktop (giá hiển thị là giá SAU giảm)
     if (this.dom.summaryDuration) {
       this.dom.summaryDuration.textContent = formatDuration(totalDuration);
     }
     if (this.dom.summaryPrice) {
-      this.dom.summaryPrice.textContent = formatCurrency(totalPrice);
+      this.dom.summaryPrice.textContent = formatCurrency(totalPrice - discount);
+    }
+    this.dom.summarySubtotalRow?.classList.toggle("d-none", discount <= 0);
+    this.dom.summaryDiscountRow?.classList.toggle("d-none", discount <= 0);
+    if (discount > 0) {
+      if (this.dom.summarySubtotal) this.dom.summarySubtotal.textContent = formatCurrency(totalPrice);
+      if (this.dom.summaryDiscount) this.dom.summaryDiscount.textContent = `−${formatCurrency(discount)}`;
+      if (this.dom.summaryVoucherCode) this.dom.summaryVoucherCode.textContent = `(${selectedVoucher.code})`;
     }
 
     // Cập nhật thông tin thợ & ngày giờ Desktop
@@ -916,6 +1027,12 @@ export class BookingPageController {
       });
     }
 
+    // Chọn / bỏ voucher
+    this.dom.voucherSelect?.addEventListener("change", (e) => {
+      this.state.voucherCode = e.target.value || null;
+      this.updateSummary();
+    });
+
     // Submit booking button (Desktop)
     if (this.dom.submitBtn) {
       this.dom.submitBtn.addEventListener("click", () => this.handleBookingSubmit());
@@ -1025,7 +1142,8 @@ export class BookingPageController {
       customerName: this.dom.inputName ? this.dom.inputName.value : "",
       phone: this.dom.inputPhone ? this.dom.inputPhone.value : "",
       email: this.dom.inputEmail ? this.dom.inputEmail.value : "",
-      notes: this.dom.inputNotes ? this.dom.inputNotes.value : ""
+      notes: this.dom.inputNotes ? this.dom.inputNotes.value : "",
+      voucherCode: this.state.voucherCode || ""
     };
 
     // Khóa chống gửi trùng gắn với đúng nội dung đang gửi
@@ -1092,6 +1210,13 @@ export class BookingPageController {
           this.displayValidationErrors({ [fieldByCode[result.code]]: result.message });
         }
         toast.error(result.message);
+        // Voucher bị từ chối (hết hạn, đã dùng, chưa đủ đơn...): bỏ chọn và nạp lại ví để khách chọn lại
+        if (String(result.code || "").startsWith("VOUCHER_")) {
+          this.state.voucherCode = null;
+          this.state.idempotencyKey = null;
+          this.keySignature = null;
+          this.loadVouchers();
+        }
         // Cập nhật lại danh sách slot nếu bị trùng giờ vừa xong
         this.refreshTimeSlots();
       }
@@ -1107,6 +1232,7 @@ export class BookingPageController {
     toast.success(t("booking.bookingSuccess"));
     this.showConfirmationModal(result.appointment, result.bookingCode);
     this.resetBookingForm();
+    if (result.appointment?.voucherCode) this.loadVouchers(); // phiếu vừa dùng chuyển sang "Đã dùng"
   }
 
   /* ---------------- Thanh toán đặt cọc (SePay VietQR) ---------------- */
@@ -1295,6 +1421,15 @@ export class BookingPageController {
           <span style="color: var(--lux-text-muted);">Dịch vụ (${services.length}):</span>
           <span style="text-align: right; max-width: 60%;">${escapeHtml(services.map((s) => s.name).join(", "))}</span>
         </div>
+        ${Number(appointment.discountAmount) > 0 ? `
+        <div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--lux-border);">
+          <span style="color: var(--lux-text-muted);">Tạm tính:</span>
+          <span>${formatCurrency(appointment.subtotal)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+          <span style="color: var(--lux-text-muted);">Voucher ${escapeHtml(appointment.voucherCode || "")}:</span>
+          <strong style="color: #16a34a;">−${formatCurrency(appointment.discountAmount)}</strong>
+        </div>` : ""}
         <div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--lux-border); font-size: var(--font-size-base);">
           <span>Tổng thanh toán:</span>
           <strong style="color: var(--lux-gold); font-size: 1.15rem;">${formatCurrency(appointment.totalPrice)}</strong>
@@ -1603,6 +1738,10 @@ export class BookingPageController {
                 ${services.map((s) => `<li>${escapeHtml(s.name)} &bull; ${formatCurrency(s.price)}</li>`).join("")}
               </ul>
             </div>
+            ${Number(apt.discountAmount) > 0 ? `<div class="d-flex justify-between align-center" style="margin-top: var(--space-2); font-size: var(--font-size-xs);">
+              <span>🎟 Voucher ${escapeHtml(apt.voucherCode || "")}:</span>
+              <strong style="color: var(--color-success);">−${formatCurrency(apt.discountAmount)}</strong>
+            </div>` : ""}
             <div class="d-flex justify-between align-center" style="margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px dashed var(--color-gray-300);">
               <span>Tổng thanh toán:</span>
               <strong style="color: var(--color-success); font-size: var(--font-size-base);">${formatCurrency(apt.totalPrice)}</strong>
@@ -1706,6 +1845,7 @@ export class BookingPageController {
     this.state.phone = "";
     this.state.email = "";
     this.state.notes = "";
+    this.state.voucherCode = null;
     this.state.idempotencyKey = null;
     this.keySignature = null;
     if (this.dom.inputName) this.dom.inputName.value = "";

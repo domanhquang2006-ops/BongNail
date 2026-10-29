@@ -11,6 +11,10 @@ function adminSpaFallbackPlugin() {
     if (url.startsWith("/admin") && !url.includes(".")) {
       req.url = "/admin/index.html";
     }
+    // Cổng nhân viên là một trang đơn: /staff và /staff/ đều mở staff/index.html
+    if (url === "/staff" || url === "/staff/") {
+      req.url = "/staff/index.html";
+    }
     next();
   };
 
@@ -40,12 +44,15 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         booking: resolve(__dirname, "booking.html"),
+        staff: resolve(__dirname, "staff/index.html"),
         admin: resolve(__dirname, "admin/index.html"),
         admin_categories: resolve(__dirname, "admin/categories.html"),
         admin_services: resolve(__dirname, "admin/services.html"),
         admin_appointments: resolve(__dirname, "admin/appointments.html"),
         admin_staff: resolve(__dirname, "admin/staff.html"),
-        admin_customers: resolve(__dirname, "admin/customers.html")
+        admin_customers: resolve(__dirname, "admin/customers.html"),
+        admin_vouchers: resolve(__dirname, "admin/vouchers.html"),
+        admin_accounts: resolve(__dirname, "admin/accounts.html")
       }
     }
   }

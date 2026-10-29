@@ -65,6 +65,7 @@ class BookingService {
         email: bookingData.email || "",
         notes: bookingData.notes || "",
         idempotencyKey: bookingData.idempotencyKey || null,
+        ...(bookingData.voucherCode ? { voucherCode: bookingData.voucherCode } : {}), // server tự tính lại mức giảm
         skipDeposit: options.asAdmin === true
       });
 

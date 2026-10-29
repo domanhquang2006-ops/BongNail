@@ -1164,7 +1164,11 @@ export class AppointmentsPageModule {
     this.dom.detailServicesList.innerHTML = servicesHtml;
 
     this.dom.detailTotalDuration.textContent = `${apt.totalDuration} phút`;
-    this.dom.detailTotalPrice.textContent = formatCurrency(apt.totalPrice);
+    // Giá đã SAU giảm (cọc/thanh toán tính trên số này); lịch có voucher ghi rõ mức giảm để thu đúng tại quầy
+    this.dom.detailTotalPrice.textContent =
+      Number(apt.discountAmount) > 0
+        ? `${formatCurrency(apt.totalPrice)} (đã giảm ${formatCurrency(apt.discountAmount)} — voucher ${apt.voucherCode || ""}, giá gốc ${formatCurrency(apt.subtotal)})`
+        : formatCurrency(apt.totalPrice);
     this.renderDetailPayment(apt);
 
     const currentCfg = STATUS_CONFIG[apt.status] || { label: apt.status, badgeClass: "badge-pending" };

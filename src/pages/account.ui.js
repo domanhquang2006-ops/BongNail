@@ -8,7 +8,7 @@
 import { modal } from "../components/modal.js";
 import { toast } from "../components/toast.js";
 import { getAccount, loginWithPassword, registerCustomer, saveProfile, logout } from "../services/account.service.js";
-import { ROLES, MIN_PASSWORD_LENGTH } from "../lib/auth.js";
+import { ROLES, MIN_PASSWORD_LENGTH, homePathForRole } from "../lib/auth.js";
 
 const ROLE_LABELS = {
   [ROLES.ADMIN]: "Quản trị viên",
@@ -57,9 +57,12 @@ export function shortName(profile) {
 
 export class AccountUI {
   /**
-   * @param {{ mountEl: HTMLElement|null, onOpenMyBookings?: () => void, onLoggedOut?: () => void }} options
+   * @param {{ mountEl: HTMLElement|null, onOpenMyBookings?: () => void, onLoggedOut?: () => void, navigate?: (url: string) => void }} options
+   *   navigate: chuyển trang sau khi admin/nhân viên đăng nhập (mặc định window.location.assign; test truyền hàm giả)
    */
-  constructor({ mountEl, onOpenMyBookings, onLoggedOut } = {}) {
+  constructor({ mountEl, onOpenMyBookings, onOpenVouchers, onLoggedOut, navigate } = {}) {
+    this.navigate = navigate || ((url) => window.location.assign(url));
+    this.onOpenVouchers = onOpenVouchers || (() => {});
     this.mountEl = mountEl;
     this.onOpenMyBookings = onOpenMyBookings || (() => {});
     this.onLoggedOut = onLoggedOut || (() => {});
@@ -168,6 +171,8 @@ export class AccountUI {
         if (res.success) {
           toast.success(`Xin chào ${res.profile.fullName || res.profile.email}!`);
           close(res.profile);
+          // Admin / nhân viên đăng nhập => đưa thẳng tới giao diện của họ (khách ở lại trang đặt lịch)
+          if (res.profile.role !== ROLES.CUSTOMER) this.navigate(homePathForRole(res.profile.role));
           return;
         }
         showMessage(loginMsg, res.message || "Không thể đăng nhập lúc này. Vui lòng thử lại.");
@@ -239,9 +244,18 @@ export class AccountUI {
         modal.close(backdrop);
         this.onOpenMyBookings();
       });
+      const vouchers = el("button", { type: "button", class: "btn btn-sm btn-outline", id: "profile-open-vouchers", text: "🎟 Voucher của tôi" });
+      links.appendChild(vouchers);
+      vouchers.addEventListener("click", () => {
+        modal.close(backdrop);
+        this.onOpenVouchers();
+      });
     }
     if (profile.role === ROLES.ADMIN) {
       links.appendChild(el("a", { href: "/admin", class: "btn btn-sm btn-outline", text: "⚙️ Trang quản trị" }));
+    }
+    if (profile.role === ROLES.STAFF) {
+      links.appendChild(el("a", { href: "/staff/", class: "btn btn-sm btn-outline", id: "profile-open-staff", text: "🧰 Cổng nhân viên" }));
     }
     root.appendChild(links);
 
