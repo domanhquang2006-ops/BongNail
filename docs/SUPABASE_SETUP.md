@@ -67,6 +67,11 @@ select id from auth.users where email = 'email-admin-cua-ban@example.com';
 
 Muốn thêm admin khác: lặp lại bước 2–3.
 
+**Đổi mật khẩu / email admin:** sau khi đăng nhập `/admin`, bấm nút **👤 Tài khoản** ở thanh trên.
+- *Đổi mật khẩu*: có hiệu lực ngay, không cần email.
+- *Đổi email*: Supabase gửi thư xác nhận (mặc định cần bấm liên kết ở cả email cũ và email mới); email chỉ đổi sau khi xác nhận. Quyền admin gắn theo `user_id` nên **không mất khi đổi email**. Liên kết trong thư quay về **Site URL** của Supabase, nên hãy đặt Site URL thành domain thật (Authentication → URL Configuration) sau khi deploy.
+- Quên hẳn mật khẩu: chủ project đặt lại trong SQL Editor: `update auth.users set encrypted_password = crypt('mật-khẩu-mới', gen_salt('bf')) where email = '...';`
+
 ---
 
 ## 4. Lấy khóa và tạo file `.env.local` cho frontend

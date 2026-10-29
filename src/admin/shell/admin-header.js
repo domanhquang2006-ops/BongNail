@@ -15,7 +15,7 @@ import { createModalA11y, escapeHtml } from "../../utils/helpers.js";
 import { scrollLockManager } from "../../utils/scroll-lock.js";
 import { isRemote } from "../../core/config.js";
 import { clearSensitiveCache, stopSync } from "../../core/sync.service.js";
-import { signOut } from "../../lib/auth.js";
+import { signOut, changePassword, changeEmail, getCurrentEmail, MIN_PASSWORD_LENGTH } from "../../lib/auth.js";
 import seedData from "../../data/seed.json";
 
 export class AdminHeaderComponent {
@@ -51,7 +51,8 @@ export class AdminHeaderComponent {
         </button>
 
         ${isRemote()
-          ? `<button type="button" class="btn btn-sm btn-outline" data-action="admin-logout">Đăng xuất</button>`
+          ? `<button type="button" class="btn btn-sm btn-outline" data-action="admin-account" id="btn-header-account">👤 Tài khoản</button>
+        <button type="button" class="btn btn-sm btn-outline" data-action="admin-logout">Đăng xuất</button>`
           : `<button type="button" class="btn btn-sm btn-outline" data-action="reset-demo" data-i18n="common.resetDemo">
           Đặt lại dữ liệu mẫu
         </button>`}
@@ -111,8 +112,156 @@ export class AdminHeaderComponent {
       window.location.reload();
     }, { signal });
 
+    // Quản lý tài khoản (đổi mật khẩu / đổi email) — chỉ chế độ Supabase
+    if (isRemote()) this._setupAccountModal(signal);
+
     // Thiết lập Modal Cấu hình Salon
     this._setupSettingsModal(signal);
+  }
+
+  /** Hộp thoại "Tài khoản": đổi mật khẩu và đổi email của quản trị viên đang đăng nhập */
+  _setupAccountModal(signal) {
+    let modalEl = document.getElementById("modal-admin-account");
+    if (!modalEl) {
+      modalEl = document.createElement("div");
+      modalEl.className = "modal-overlay d-none";
+      modalEl.id = "modal-admin-account";
+      modalEl.setAttribute("role", "dialog");
+      modalEl.setAttribute("aria-modal", "true");
+      modalEl.setAttribute("aria-labelledby", "modal-account-title");
+
+      modalEl.innerHTML = `
+        <div class="modal-container" style="max-width: 460px;">
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-account-title">👤 Tài khoản quản trị</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-account-modal" aria-label="Đóng">&times;</button>
+          </div>
+          <div class="modal-body">
+            <p style="font-size: var(--font-size-sm); margin: 0 0 var(--space-4);">
+              Đang đăng nhập: <strong id="account-current-email">...</strong>
+            </p>
+
+            <form id="form-change-password" novalidate style="margin-bottom: var(--space-5);">
+              <h4 style="font-size: var(--font-size-sm); margin: 0 0 var(--space-2);">Đổi mật khẩu</h4>
+              <div class="form-group" style="margin-bottom: var(--space-2);">
+                <label class="form-label" for="account-new-password">Mật khẩu mới (tối thiểu ${MIN_PASSWORD_LENGTH} ký tự):</label>
+                <input type="password" id="account-new-password" class="form-control" autocomplete="new-password">
+              </div>
+              <div class="form-group" style="margin-bottom: var(--space-2);">
+                <label class="form-label" for="account-confirm-password">Nhập lại mật khẩu mới:</label>
+                <input type="password" id="account-confirm-password" class="form-control" autocomplete="new-password">
+              </div>
+              <p id="msg-account-password" role="status" style="font-size: var(--font-size-xs); margin: 0 0 var(--space-2); min-height: 1.2em;"></p>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-password">Đổi mật khẩu</button>
+            </form>
+
+            <form id="form-change-email" novalidate>
+              <h4 style="font-size: var(--font-size-sm); margin: 0 0 var(--space-2);">Đổi email đăng nhập</h4>
+              <div class="form-group" style="margin-bottom: var(--space-2);">
+                <label class="form-label" for="account-new-email">Email mới:</label>
+                <input type="email" id="account-new-email" class="form-control" autocomplete="email">
+              </div>
+              <p id="msg-account-email" role="status" style="font-size: var(--font-size-xs); margin: 0 0 var(--space-2); min-height: 1.2em;"></p>
+              <button type="submit" class="btn btn-outline btn-sm" id="btn-submit-email">Gửi thư xác nhận đổi email</button>
+            </form>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" id="btn-dismiss-account">Đóng</button>
+          </div>
+        </div>
+      `;
+
+      const modalRoot = document.getElementById("admin-modal-root") || document.body;
+      modalRoot.appendChild(modalEl);
+    }
+
+    this.accountModalEl = modalEl;
+    this.accountModalA11y = createModalA11y(modalEl, () => this.closeAccountModal());
+
+    this.container.querySelector('[data-action="admin-account"]')?.addEventListener("click", (e) => this.openAccountModal(e.currentTarget), { signal });
+    modalEl.querySelector("#btn-close-account-modal")?.addEventListener("click", () => this.closeAccountModal(), { signal });
+    modalEl.querySelector("#btn-dismiss-account")?.addEventListener("click", () => this.closeAccountModal(), { signal });
+    modalEl.addEventListener("click", (e) => {
+      if (e.target === modalEl) this.closeAccountModal();
+    }, { signal });
+
+    modalEl.querySelector("#form-change-password")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      this.handleChangePassword();
+    }, { signal });
+    modalEl.querySelector("#form-change-email")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      this.handleChangeEmail();
+    }, { signal });
+  }
+
+  _setAccountMessage(id, text, ok = false) {
+    const el = this.accountModalEl?.querySelector(`#${id}`);
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = ok ? "var(--color-success)" : "var(--color-error)";
+  }
+
+  async openAccountModal(opener) {
+    if (!this.accountModalEl) return;
+    ["account-new-password", "account-confirm-password", "account-new-email"].forEach((id) => {
+      this.accountModalEl.querySelector(`#${id}`).value = "";
+    });
+    this._setAccountMessage("msg-account-password", "");
+    this._setAccountMessage("msg-account-email", "");
+
+    this.accountModalEl.classList.remove("d-none");
+    scrollLockManager.acquire("admin-account");
+    this.accountModalA11y?.open(opener);
+
+    const email = await getCurrentEmail();
+    this.accountModalEl.querySelector("#account-current-email").textContent = email || "(chưa xác định)";
+  }
+
+  closeAccountModal() {
+    this.accountModalA11y?.close();
+    this.accountModalEl?.classList.add("d-none");
+    scrollLockManager.release("admin-account");
+  }
+
+  async handleChangePassword() {
+    const newPwd = this.accountModalEl.querySelector("#account-new-password");
+    const confirmPwd = this.accountModalEl.querySelector("#account-confirm-password");
+    const submit = this.accountModalEl.querySelector("#btn-submit-password");
+    this._setAccountMessage("msg-account-password", "");
+
+    if (newPwd.value.length < MIN_PASSWORD_LENGTH) {
+      this._setAccountMessage("msg-account-password", `Mật khẩu mới phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự.`);
+      return;
+    }
+    if (newPwd.value !== confirmPwd.value) {
+      this._setAccountMessage("msg-account-password", "Hai lần nhập mật khẩu không khớp.");
+      return;
+    }
+
+    submit.disabled = true;
+    const result = await changePassword(newPwd.value);
+    submit.disabled = false;
+
+    this._setAccountMessage("msg-account-password", result.message, result.success);
+    if (result.success) {
+      newPwd.value = "";
+      confirmPwd.value = "";
+      toast.success(result.message);
+    }
+  }
+
+  async handleChangeEmail() {
+    const emailInput = this.accountModalEl.querySelector("#account-new-email");
+    const submit = this.accountModalEl.querySelector("#btn-submit-email");
+    this._setAccountMessage("msg-account-email", "");
+
+    submit.disabled = true;
+    const result = await changeEmail(emailInput.value);
+    submit.disabled = false;
+
+    this._setAccountMessage("msg-account-email", result.message, result.success);
+    if (result.success) emailInput.value = "";
   }
 
   _setupSettingsModal(signal) {

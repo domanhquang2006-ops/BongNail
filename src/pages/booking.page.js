@@ -11,7 +11,7 @@ import { availabilityEngine } from "../services/availability.service.js";
 import { validationService } from "../services/validation.service.js";
 import { bookingService } from "../services/booking.service.js";
 import { formatCurrency, formatDuration, formatDate } from "../utils/formatters.js";
-import { escapeHtml, createModalA11y, generateIdempotencyKey, getSalonNow, normalizePhone } from "../utils/helpers.js";
+import { escapeHtml, createModalA11y, generateIdempotencyKey, getSalonNow, normalizePhone, isSameSiteUrl } from "../utils/helpers.js";
 import { scrollLockManager } from "../utils/scroll-lock.js";
 import { toast } from "../components/toast.js";
 import { modal } from "../components/modal.js";
@@ -120,9 +120,15 @@ export class BookingPageController {
     this.cacheDomElements();
     this.dataReady = store.categories.getAll().length > 0;
 
-    // Thiết lập điều hướng quay lại Landing theo cấu hình môi trường
+    // Thiết lập điều hướng quay lại Landing (project riêng) theo cấu hình môi trường.
+    // Chưa cấu hình landing riêng (URL trùng chính site này) thì ẩn nút, tránh link tự trỏ về mình.
     if (this.dom.backLink) {
-      this.dom.backLink.href = this.getLandingUrl();
+      const landingUrl = this.getLandingUrl();
+      if (isSameSiteUrl(landingUrl)) {
+        this.dom.backLink.classList.add("d-none");
+      } else {
+        this.dom.backLink.href = landingUrl;
+      }
     }
 
     this.initDatePicker();
@@ -1190,11 +1196,13 @@ export class BookingPageController {
       title: "Xác nhận Lịch hẹn",
       content,
       actions: [
-        {
-          label: "Về trang chủ",
-          className: "btn btn-outline",
-          onClick: () => { window.location.href = landingHomeUrl; }
-        },
+        ...(isSameSiteUrl(landingHomeUrl)
+          ? []
+          : [{
+              label: "Về trang chủ",
+              className: "btn btn-outline",
+              onClick: () => { window.location.href = landingHomeUrl; }
+            }]),
         {
           label: "Đặt thêm lịch mới",
           className: "btn btn-luxury-gold",

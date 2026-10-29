@@ -4,7 +4,7 @@
 > **Công nghệ:** Pure Vanilla JavaScript ES6+, HTML5 Semantic, CSS3 Custom Properties (Design Tokens), Native ES Modules, Vite Dev/Build System.  
 > **Dữ liệu:** Supabase (PostgreSQL + RLS + Edge Functions) cho bản chạy thật; LocalStorage cho chế độ demo/dev và làm cache + bản nháp đặt lịch.  
 > **Thanh toán:** đặt cọc QR VietQR, xác nhận tự động qua webhook SePay.  
-> **Tiêu chí cam kết:** không dùng framework giao diện (không React, Vue, Tailwind, Bootstrap JS, jQuery). Thư viện duy nhất ngoài Vite: `@supabase/supabase-js` (và `lenis` cho trang Landing).
+> **Tiêu chí cam kết:** không dùng framework giao diện (không React, Vue, Tailwind, Bootstrap JS, jQuery). Thư viện duy nhất ngoài Vite: `@supabase/supabase-js` . Trang Landing giới thiệu nằm ở project riêng, repo này chỉ gồm app Đặt lịch và Quản trị.
 
 ---
 

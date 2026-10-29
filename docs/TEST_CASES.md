@@ -82,6 +82,8 @@ SQL: 3 kịch bản (`tạo/chống trùng/RLS/admin`, `webhook SePay/hết hạ
 | AD-07 | Cấu hình salon: giá trị vô lý (cọc 150%) | DB từ chối | `admin.it` | PASSED |
 | AD-08 | Chưa đăng nhập / tài khoản không thuộc `admin_users` | Không đọc/ghi được dữ liệu | SQL (RLS), `public.it` | PASSED |
 | AD-09 | Màn hình đăng nhập admin, đăng xuất xóa cache nhạy cảm | Đúng như mô tả | — | CHƯA CHẠY (cần Supabase Auth thật) |
+| AD-11 | Admin đổi mật khẩu / đổi email trong hộp thoại "Tài khoản" | Kiểm tra độ dài và khớp mật khẩu, gọi đúng API, dịch lỗi thân thiện; đổi email báo cần xác nhận qua thư | `account` (đơn vị, Supabase giả lập) | PASSED |
+| AD-12 | Đổi mật khẩu/email với Supabase Auth thật và thư xác nhận thật | Đổi được, đăng nhập lại bằng thông tin mới | — | CHƯA CHẠY (cần mày thử) |
 | AD-10 | Admin SPA chế độ local: bảng lịch hẹn, hộp chi tiết, khối thanh toán, console sạch | Hiển thị đúng, không lỗi console | trình duyệt | PASSED |
 
 ## F. Bảo mật
@@ -101,5 +103,5 @@ SQL: 3 kịch bản (`tạo/chống trùng/RLS/admin`, `webhook SePay/hết hạ
 |---|---|---|---|
 | UI-01 | Điện thoại thật iOS/Android: đặt lịch, quét QR bằng app ngân hàng | Dùng được, không tràn ngang | CHƯA CHẠY (cần thiết bị thật) |
 | UI-02 | Chuyển VI/EN toàn bộ trang | Không còn chuỗi cứng sót | CHƯA CHẠY — nhiều chuỗi mới (đặt cọc, đăng nhập, cấu hình thanh toán) hiện là tiếng Việt cố định |
-| UI-03 | Trang Landing → nút "Đặt lịch" mở `booking.html` | Mở đúng | Liên kết đã có trong `index.html`; chưa kiểm thử trên domain thật |
+| UI-03 | Trang gốc `/` | Tự chuyển sang `/booking.html`; nút "Về trang chủ" trỏ landing riêng khi đã cấu hình, ẩn khi landing trùng chính site | `helpers` (đơn vị: `isSameSiteUrl`), trình duyệt | PASSED (chưa thử trên domain thật) |
 | UI-04 | Dọn dữ liệu demo trước buổi trình diễn | Không còn lịch test | Chế độ chạy thật không có dữ liệu giả (seed chỉ gồm catalog); chế độ local dùng nút "Đặt lại dữ liệu mẫu" |

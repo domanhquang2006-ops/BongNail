@@ -56,6 +56,21 @@ export function generateIdempotencyKey() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * URL có cùng nguồn (origin) với trang hiện tại không (đường dẫn tương đối, "/" cũng tính là cùng nguồn).
+ * Dùng để ẩn nút "Về trang chủ" khi chưa cấu hình landing riêng (trỏ về chính app này là vô nghĩa).
+ * @param {string} url
+ * @param {string} [origin]
+ * @returns {boolean}
+ */
+export function isSameSiteUrl(url, origin = window.location.origin) {
+  try {
+    return new URL(url, origin).origin === origin;
+  } catch (err) {
+    return true;
+  }
+}
+
 /** Múi giờ cố định của salon (khớp SQL: 'Asia/Ho_Chi_Minh') */
 export const SALON_TIMEZONE = "Asia/Ho_Chi_Minh";
 

@@ -6,7 +6,8 @@ import {
   getSalonNow,
   dayOfWeekOf,
   guardAsyncMethods,
-  generateIdempotencyKey
+  generateIdempotencyKey,
+  isSameSiteUrl
 } from "../src/utils/helpers.js";
 
 describe("normalizePhone", () => {
@@ -74,6 +75,21 @@ describe("guardAsyncMethods (chống bấm đúp)", () => {
     expect(second).toBeUndefined();
     await page.save(); // xong rồi thì gọi lại được
     expect(calls).toBe(2);
+  });
+});
+
+describe("isSameSiteUrl (ẩn nút Về trang chủ khi không có landing riêng)", () => {
+  const origin = "https://app.example.com";
+
+  it("đường dẫn tương đối và cùng origin là cùng site", () => {
+    expect(isSameSiteUrl("/", origin)).toBe(true);
+    expect(isSameSiteUrl("https://app.example.com/", origin)).toBe(true);
+    expect(isSameSiteUrl("/booking.html", origin)).toBe(true);
+  });
+
+  it("domain/cổng khác là landing riêng", () => {
+    expect(isSameSiteUrl("https://bongnail.vn/", origin)).toBe(false);
+    expect(isSameSiteUrl("http://localhost:5174/", "http://localhost:5000")).toBe(false);
   });
 });
 
