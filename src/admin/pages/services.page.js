@@ -16,6 +16,7 @@ import { escapeHtml, createModalA11y, guardAsyncMethods } from "../../utils/help
 import { t, translatePage } from "../../locales/i18n.js";
 import { toast } from "../../components/toast.js";
 import { scrollLockManager } from "../../utils/scroll-lock.js";
+import { validateImageFile, servicePath, compressToWebp, uploadMedia, resolveImageUrl } from "../../services/media.service.js";
 
 const FALLBACK_THUMB = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' fill='%23F4EBE1'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='18' fill='%23C5A880'%3E✨%3C/text%3E%3C/svg%3E";
 
@@ -224,8 +225,16 @@ export class ServicesPageModule {
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="service-image-input">Đường Dẫn Ảnh (Tùy chọn)</label>
-                <input type="text" id="service-image-input" class="form-control" placeholder="assets/images/services/goi-dau.jpg">
+                <label class="form-label" for="service-image-file">Ảnh Dịch Vụ (Tùy chọn)</label>
+                <div style="display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap;">
+                  <img id="service-image-preview" alt="Xem trước ảnh dịch vụ" style="width: 96px; height: 72px; object-fit: cover; border-radius: var(--radius-md); background: var(--color-gray-100);" class="d-none">
+                  <input type="file" id="service-image-file" class="form-control" accept="image/jpeg,image/png,image/webp" style="max-width: 100%;">
+                </div>
+                <div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">Ảnh được thu nhỏ và lưu lên kho ảnh của salon. Có thể để trống.</div>
+                <details style="margin-top: var(--space-2);">
+                  <summary style="font-size: 11px; color: var(--color-gray-500); cursor: pointer;">Hoặc nhập đường dẫn ảnh có sẵn</summary>
+                  <input type="text" id="service-image-input" class="form-control" placeholder="assets/images/services/goi-dau.jpg" style="margin-top: var(--space-2);">
+                </details>
               </div>
 
               <div class="form-group">
@@ -294,6 +303,8 @@ export class ServicesPageModule {
       serviceDurationInput: this.container.querySelector("#service-duration-input"),
       serviceDescInput: this.container.querySelector("#service-desc-input"),
       serviceImageInput: this.container.querySelector("#service-image-input"),
+      serviceImageFile: this.container.querySelector("#service-image-file"),
+      serviceImagePreview: this.container.querySelector("#service-image-preview"),
       serviceStaffChecklist: this.container.querySelector("#service-staff-checklist"),
       btnCloseServiceModal: this.container.querySelector("#btn-close-service-modal"),
       btnCancelServiceModal: this.container.querySelector("#btn-cancel-service-modal"),
@@ -320,7 +331,41 @@ export class ServicesPageModule {
     this.deleteModalA11y = createModalA11y(this.dom.modalDelete, () => this.closeDeleteModal());
   }
 
+  /** Chọn ảnh dịch vụ: kiểm tra, nén, tải lên kho ảnh rồi ghi đường dẫn vào ô ảnh (lưu theo form khi bấm Lưu) */
+  async _handleServiceImageFile(file) {
+    const message = validateImageFile(file);
+    if (message) {
+      toast.error(message);
+      this.dom.serviceImageFile.value = "";
+      return;
+    }
+    const path = servicePath();
+    const preview = this.dom.serviceImagePreview;
+    try {
+      const blob = await compressToWebp(file);
+      const res = await uploadMedia(path, blob);
+      if (!res.success) {
+        toast.error(res.message);
+        this.dom.serviceImageFile.value = "";
+        return;
+      }
+      this.dom.serviceImageInput.value = path;
+      if (preview) {
+        preview.src = resolveImageUrl(path);
+        preview.classList.remove("d-none");
+      }
+      toast.success("Đã tải ảnh dịch vụ lên.");
+    } catch (err) {
+      toast.error("Không xử lý được ảnh này. Thử ảnh khác.");
+      this.dom.serviceImageFile.value = "";
+    }
+  }
+
   _bindEvents(signal) {
+    this.dom.serviceImageFile?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) this._handleServiceImageFile(file);
+    }, { signal });
     // 1. Tìm kiếm có debounce (250ms)
     this.dom.searchInput?.addEventListener("input", (e) => {
       clearTimeout(this.searchDebounceTimer);
@@ -759,6 +804,11 @@ export class ServicesPageModule {
     this.dom.serviceDurationInput.value = srv.duration || "";
     this.dom.serviceDescInput.value = srv.description || "";
     this.dom.serviceImageInput.value = srv.image || "";
+    if (this.dom.serviceImagePreview) {
+      const url = resolveImageUrl(srv.image);
+      this.dom.serviceImagePreview.src = url;
+      this.dom.serviceImagePreview.classList.toggle("d-none", !url);
+    }
 
     this.dom.modalService.classList.remove("d-none");
     scrollLockManager.acquire("admin-service-modal");

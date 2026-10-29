@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 let account = null;
 const fetchStaffSelfSetup = vi.fn();
 const staffUpdateMyProfile = vi.fn();
+const staffUpdateMyMedia = vi.fn();
 const fetchAssignedAppointments = vi.fn();
 
 vi.mock("../src/core/config.js", async (importOriginal) => ({
@@ -25,7 +26,10 @@ vi.mock("../src/repositories/remote.repository.js", async (importOriginal) => ({
   ...(await importOriginal()),
   fetchStaffSelfSetup: (...args) => fetchStaffSelfSetup(...args),
   fetchAssignedAppointments: (...args) => fetchAssignedAppointments(...args),
-  remoteApi: { staffUpdateMyProfile: (...args) => staffUpdateMyProfile(...args) }
+  remoteApi: {
+    staffUpdateMyProfile: (...args) => staffUpdateMyProfile(...args),
+    staffUpdateMyMedia: (...args) => staffUpdateMyMedia(...args)
+  }
 }));
 
 const { groupServicesByCategory, validateProfile, staffProfileService } = await import("../src/services/staff-profile.service.js");
@@ -124,7 +128,8 @@ describe("giao diện /staff/ — tab Hồ sơ", () => {
     document.body.innerHTML = '<div id="staff-app"></div>';
     root = document.getElementById("staff-app");
     account = { userId: "u1", role: "staff", staffId: "stf_new", fullName: "Thợ Mới", email: "moi@example.com" };
-    [fetchStaffSelfSetup, staffUpdateMyProfile, fetchAssignedAppointments].forEach((fn) => fn.mockReset());
+    [fetchStaffSelfSetup, staffUpdateMyProfile, staffUpdateMyMedia, fetchAssignedAppointments].forEach((fn) => fn.mockReset());
+    staffUpdateMyMedia.mockResolvedValue({ id: "stf_new", avatarUrl: null, bio: "" });
     fetchAssignedAppointments.mockResolvedValue([]);
   });
 

@@ -81,7 +81,7 @@ async function run(promise) {
 /* ------------------------------------------------------------------ */
 
 const STAFF_PUBLIC_COLUMNS =
-  "id,full_name,position,assigned_service_ids,working_hours,break_time,days_off,status,is_deleted,extra,created_at,updated_at";
+  "id,full_name,position,assigned_service_ids,working_hours,break_time,days_off,status,is_deleted,extra,created_at,updated_at,avatar_url,bio";
 
 const ENTITIES = {
   [STORAGE_KEYS.CATEGORIES]: {
@@ -107,6 +107,7 @@ const ENTITIES = {
     fields: {
       id: "id", fullName: "full_name", position: "position", assignedServiceIds: "assigned_service_ids",
       workingHours: "working_hours", breakTime: "break_time", daysOff: "days_off", status: "status",
+      avatarUrl: "avatar_url", bio: "bio",
       isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
     }
   },
@@ -516,6 +517,9 @@ export const remoteApi = {
   // Thợ tự đặt tên hiển thị + chọn dịch vụ mình làm (chỉ hồ sơ của chính mình; server kiểm tra danh mục)
   staffUpdateMyProfile: (fullName, serviceIds) =>
     rpc("staff_update_my_profile", { p_full_name: fullName, p_service_ids: serviceIds }),
+  // Thợ đặt ảnh đại diện (đường dẫn trong thư mục của chính mình) và giới thiệu
+  staffUpdateMyMedia: (avatarPath, bio) =>
+    rpc("staff_update_my_media", { p_avatar_url: avatarPath, p_bio: bio }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>
     rpc("admin_mark_paid", { p_appointment_id: appointmentId, p_amount: amount, p_method: method, p_note: note }),
   expireUnpaid: () => rpc("expire_unpaid_bookings", {})

@@ -7,6 +7,7 @@
 
 import { store } from "../core/store.js";
 import { pricingService } from "../services/pricing.service.js";
+import { resolveImageUrl } from "../services/media.service.js";
 import { availabilityEngine } from "../services/availability.service.js";
 import { validationService } from "../services/validation.service.js";
 import { bookingService } from "../services/booking.service.js";
@@ -618,12 +619,16 @@ export class BookingPageController {
       const isSelected = this.state.selectedServiceIds.has(srv.id);
       const safeName = escapeHtml(srv.name || "Dịch vụ");
       const safeDesc = escapeHtml(srv.description || "");
+      const imageUrl = escapeHtml(resolveImageUrl(srv.image));
+      const categoryName = escapeHtml(store.categories.getById(srv.categoryId)?.name || srv.category || "");
 
       const card = document.createElement("article");
       card.className = `service-card ${isSelected ? "is-selected" : ""}`;
       card.dataset.serviceId = srv.id;
 
       card.innerHTML = `
+        <div class="service-card-media${imageUrl ? "" : " is-empty"}" ${imageUrl ? `style="background-image:url('${imageUrl}')"` : ""}></div>
+        ${categoryName ? `<span class="service-card-kind">${categoryName}</span>` : ""}
         <div class="service-card-header">
           <h3 class="service-card-title">${safeName}</h3>
           <input type="checkbox" class="service-checkbox" ${isSelected ? "checked" : ""} aria-label="${safeName}">
@@ -718,6 +723,8 @@ export class BookingPageController {
     availableStaff.forEach((stf) => {
       const isSelected = this.state.staffId === stf.id;
       const initials = (stf.fullName || stf.name || "KTV").split(" ").map((w) => w[0]).join("").slice(-2);
+      const photoUrl = escapeHtml(resolveImageUrl(stf.avatarUrl));
+      const bioText = escapeHtml(stf.bio || "");
       const safeName = escapeHtml(stf.fullName || stf.name || "Kỹ thuật viên");
       const safePos = escapeHtml(stf.position || "Kỹ thuật viên");
       const safeShift = `${escapeHtml(stf.workingHours?.start || "09:00")} - ${escapeHtml(stf.workingHours?.end || "19:00")}`;
@@ -726,9 +733,10 @@ export class BookingPageController {
       card.className = `staff-card ${isSelected ? "is-selected" : ""}`;
       card.dataset.staffId = stf.id;
       card.innerHTML = `
-        <div class="staff-avatar">${escapeHtml(initials)}</div>
+        ${photoUrl ? `<div class="staff-photo" style="background-image:url('${photoUrl}')"></div>` : `<div class="staff-avatar">${escapeHtml(initials)}</div>`}
         <strong style="font-size: var(--font-size-sm); display: block; margin-bottom: 2px;">${safeName}</strong>
         <span class="text-muted" style="font-size: var(--font-size-xs);">${safePos}</span>
+        ${bioText ? `<p class="staff-bio">${bioText}</p>` : ""}
         <div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">
           Ca làm: ${safeShift}
         </div>

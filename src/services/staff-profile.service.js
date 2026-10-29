@@ -7,6 +7,7 @@
  */
 
 import { fetchStaffSelfSetup, remoteApi, toRemoteError } from "../repositories/remote.repository.js";
+import { validateImageFile, compressToWebp, staffAvatarPath, uploadMedia } from "./media.service.js";
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 100;
@@ -52,6 +53,32 @@ export const staffProfileService = {
       const data = await fetchStaffSelfSetup(staffId);
       if (!data.staff) return { success: false, message: "Không tìm thấy hồ sơ thợ của bạn." };
       return { success: true, staff: data.staff, groups: groupServicesByCategory(data.services, data.categories) };
+    } catch (err) {
+      return failure(err);
+    }
+  },
+
+  /** Nén ảnh đại diện rồi tải lên thư mục của thợ. Trả về đường dẫn để lưu bằng saveMedia. */
+  async uploadAvatar(staffId, file) {
+    const message = validateImageFile(file);
+    if (message) return { success: false, message };
+    try {
+      const path = staffAvatarPath(staffId);
+      const blob = await compressToWebp(file);
+      const res = await uploadMedia(path, blob);
+      return res.success ? { success: true, path } : res;
+    } catch (err) {
+      return { success: false, message: "Không xử lý được ảnh này. Thử ảnh khác." };
+    }
+  },
+
+  /** Lưu ảnh đại diện (đường dẫn, hoặc null để bỏ) và giới thiệu. Server kiểm tra thư mục và độ dài. */
+  async saveMedia(avatarPath, bio) {
+    const text = String(bio || "").trim();
+    if (text.length > 300) return { success: false, message: "Giới thiệu tối đa 300 ký tự." };
+    try {
+      await remoteApi.staffUpdateMyMedia(avatarPath || null, text);
+      return { success: true };
     } catch (err) {
       return failure(err);
     }

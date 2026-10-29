@@ -887,3 +887,54 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: #09090b;
   font-weight: 600;
 }
+
+/* ---- Pha 7A: ảnh dịch vụ, ảnh chuyên viên (theo landing: nền đen, accent hồng, Anton uppercase) ---- */
+.service-card-media {
+  height: 160px;
+  border-radius: var(--radius-md, 8px);
+  background: linear-gradient(135deg, #2b1f24, #8a5b67) center / cover no-repeat;
+  margin-bottom: var(--space-3);
+}
+.service-card-media.is-empty { background: linear-gradient(135deg, #3a2430, #ff98a2); opacity: 0.85; }
+.service-card-kind {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lux-gold);
+  margin-bottom: 4px;
+}
+.staff-photo {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--lux-surface-hover) center top / cover no-repeat;
+  margin: 0 auto var(--space-2);
+  border: 1px solid var(--lux-border-subtle);
+}
+.staff-bio {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--lux-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Tiêu đề theo landing: Anton, viết hoa (chỉ áp cho tên dịch vụ và tên chuyên viên) */
+.service-card-title {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-size: 22px;
+  line-height: 1.1;
+}
+.staff-card > strong {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: 18px !important;
+  letter-spacing: 0.02em;
+}

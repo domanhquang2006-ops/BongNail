@@ -12,6 +12,7 @@ import { startAccount, getAccount, refreshAccount, onAccountChange, loginWithPas
 import { ROLES, homePathForRole } from "../lib/auth.js";
 import { staffPortalService, groupAppointments, nextActionFor } from "../services/staff-portal.service.js";
 import { staffProfileService, NAME_MAX } from "../services/staff-profile.service.js";
+import { validateImageFile, resolveImageUrl } from "../services/media.service.js";
 import { formatDate, formatCurrency } from "../utils/formatters.js";
 import { getSalonNow } from "../utils/helpers.js";
 import { toast } from "../components/toast.js";
@@ -278,6 +279,38 @@ export class StaffPortal {
     });
     const nameInput = el("input", { id: "sp-name", type: "text", class: "sp-input", maxlength: String(NAME_MAX), autocomplete: "name" });
     nameInput.value = staff.fullName || "";
+
+    // Ảnh đại diện: xem trước ngay, tải lên khi bấm Lưu
+    let pendingAvatar = null;
+    const currentAvatar = resolveImageUrl(staff.avatarUrl);
+    const avatarPreview = el("img", { class: "sp-avatar", id: "sp-avatar-preview", alt: "Ảnh đại diện hiện tại", ...(currentAvatar ? { src: currentAvatar } : {}) });
+    if (!currentAvatar) avatarPreview.classList.add("sp-hidden");
+    const avatarInput = el("input", { id: "sp-avatar", type: "file", class: "sp-file", accept: "image/jpeg,image/png,image/webp" });
+    avatarInput.addEventListener("change", () => {
+      const file = avatarInput.files[0];
+      const message = file ? validateImageFile(file) : "";
+      if (message) {
+        error.textContent = message;
+        error.classList.remove("sp-hidden");
+        avatarInput.value = "";
+        pendingAvatar = null;
+        return;
+      }
+      error.classList.add("sp-hidden");
+      pendingAvatar = file || null;
+      if (file) {
+        avatarPreview.src = URL.createObjectURL(file);
+        avatarPreview.classList.remove("sp-hidden");
+      }
+    });
+
+    // Giới thiệu: tối đa 300 ký tự, đếm ký tự ngay khi gõ
+    const bioInput = el("textarea", { id: "sp-bio", class: "sp-input sp-textarea", rows: "4", maxlength: "300", placeholder: "Vài dòng giới thiệu về bạn: kinh nghiệm, thế mạnh..." });
+    bioInput.value = staff.bio || "";
+    bioInput.addEventListener("input", () => {
+      const counter = this.dom.profile.querySelector("#sp-bio-count");
+      if (counter) counter.textContent = `${bioInput.value.length}/300 ký tự`;
+    });
     const count = el("p", { class: "sp-hint sp-muted", id: "sp-count", role: "status" });
     const updateCount = () => {
       count.textContent = `Đã chọn ${selected.size} dịch vụ`;
@@ -308,7 +341,17 @@ export class StaffPortal {
     const save = el("button", { type: "submit", class: "sp-btn sp-btn-primary sp-btn-block", id: "sp-save", text: "Lưu hồ sơ" });
     const form = el("form", { id: "sp-profile-form", novalidate: "novalidate" }, [
       banner,
+      el("div", { class: "sp-field" }, [
+        el("label", { for: "sp-avatar", text: "Ảnh đại diện" }),
+        el("div", { class: "sp-avatar-row" }, [avatarPreview, avatarInput]),
+        el("p", { class: "sp-hint sp-muted", text: "Ảnh JPG, PNG hoặc WebP, sẽ được thu nhỏ trước khi tải lên." })
+      ]),
       el("div", { class: "sp-field" }, [el("label", { for: "sp-name", text: "Tên hiển thị" }), nameInput]),
+      el("div", { class: "sp-field" }, [
+        el("label", { for: "sp-bio", text: "Giới thiệu" }),
+        bioInput,
+        el("p", { class: "sp-hint sp-muted", id: "sp-bio-count", text: `${bioInput.value.length}/300 ký tự` })
+      ]),
       el("p", { class: "sp-hint sp-muted", text: "Chọn các dịch vụ bạn làm. Giá và danh mục do chủ salon quản lý, bạn không chỉnh được." }),
       count,
       ...(sections.length > 0 ? sections : [el("p", { class: "sp-empty", text: "Salon chưa có dịch vụ nào để chọn." })]),
@@ -321,7 +364,35 @@ export class StaffPortal {
       error.classList.add("sp-hidden");
       save.disabled = true;
       save.textContent = "Đang lưu...";
+      // 1) ảnh mới (nếu có) tải lên trước, để lỗi ảnh không ghi dở phần tên/dịch vụ
+      let avatarPath = staff.avatarUrl || null;
+      if (pendingAvatar) {
+        const up = await staffProfileService.uploadAvatar(staff.id, pendingAvatar);
+        if (!up.success) {
+          save.disabled = false;
+          save.textContent = "Lưu hồ sơ";
+          error.textContent = up.message || "Không tải được ảnh lên.";
+          error.classList.remove("sp-hidden");
+          return;
+        }
+        avatarPath = up.path;
+      }
+      // 2) tên và dịch vụ (như trước)
       const res = await staffProfileService.save(nameInput.value, [...selected]);
+      if (res.success) {
+        // 3) ảnh đại diện và giới thiệu
+        const media = await staffProfileService.saveMedia(avatarPath, bioInput.value);
+        if (!media.success) {
+          save.disabled = false;
+          save.textContent = "Lưu hồ sơ";
+          error.textContent = media.message || "Không lưu được ảnh hoặc giới thiệu.";
+          error.classList.remove("sp-hidden");
+          return;
+        }
+        staff.avatarUrl = avatarPath;
+        staff.bio = bioInput.value.trim();
+        pendingAvatar = null;
+      }
       save.disabled = false;
       save.textContent = "Lưu hồ sơ";
       if (!res.success) {

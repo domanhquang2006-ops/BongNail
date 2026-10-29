@@ -163,3 +163,9 @@
 .sp-check input { flex: none; width: 20px; height: 20px; accent-color: var(--color-gold); }
 .sp-check-name { flex: 1; font-size: var(--font-size-sm); font-weight: 500; }
 .sp-check-meta { font-size: var(--font-size-xs); color: var(--color-gray-500, #6b7280); white-space: nowrap; }
+
+/* ---- Ảnh đại diện và giới thiệu (Pha 7A) ---- */
+.sp-avatar-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.sp-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--color-gray-100, #f3f4f6); flex: none; }
+.sp-file { font: inherit; font-size: var(--font-size-sm); max-width: 100%; }
+.sp-textarea { resize: vertical; min-height: 96px; line-height: 1.5; }
