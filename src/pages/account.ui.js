@@ -124,7 +124,7 @@ export class AccountUI {
     document.addEventListener("keydown", (e) => e.key === "Escape" && this.closeMenu?.());
   }
 
-  /** Menu tài khoản: nút to theo vai trò (vào quản trị/cổng nhân viên), trang của tôi, chỉnh sửa, đăng xuất */
+  /** Menu tài khoản: nút to theo vai trò (vào quản trị/cổng nhân viên), trang của tôi, đăng xuất */
   buildMenu(profile) {
     const roleKey = profile.role === ROLES.ADMIN ? "roleAdmin" : profile.role === ROLES.STAFF ? "roleStaff" : "roleCustomer";
     const menu = el("div", { class: "ah-menu", id: "account-menu", role: "menu", hidden: "hidden" }, [
@@ -150,7 +150,6 @@ export class AccountUI {
       action("menu-my-bookings", t("shell.nav.myBookings"), () => this.onOpenMyBookings(), "sh-pill--ghost");
     }
     menu.appendChild(el("hr"));
-    action("menu-edit-profile", t("shell.account.editInfo"), () => this.openAccountModal());
     action("menu-logout", t("shell.account.logout"), async () => {
       await logout();
       toast.info("Đã đăng xuất.");

@@ -61,13 +61,13 @@ describe("nút tài khoản ở header", () => {
     expect(btn.textContent).toContain("…");
     expect(shortName({ fullName: "", email: "abc@x.com" })).toBe("abc");
     btn.click();
-    // Menu thả xuống: ẩn khi chưa bấm; bấm nút mở menu, rồi "Chỉnh sửa thông tin" mới mở hộp thoại hồ sơ
+    // Menu thả xuống: mở khi bấm nút; không còn mục "Chỉnh sửa thông tin" (sửa hồ sơ ở Trang của tôi); hộp thoại hồ sơ vẫn mở được
     const menu = document.getElementById("account-menu");
     expect(menu.hidden).toBe(false);
     expect(btn.getAttribute("aria-expanded")).toBe("true");
-    document.getElementById("menu-edit-profile").click();
+    expect(document.getElementById("menu-edit-profile")).toBeNull();
+    ui.openAccountModal();
     expect(document.getElementById("profile-form")).toBeTruthy();
-    expect(menu.hidden).toBe(true);
   });
 
   it("menu theo vai trò: khách có Trang của tôi; admin có nút vào quản trị; thợ có cổng nhân viên + hồ sơ công khai", () => {

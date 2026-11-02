@@ -222,6 +222,8 @@
 }
 
 .auth-dialog .form-input:focus {
+  background: #ffffff;
+  color: var(--color-charcoal, #27272a);
   border-color: var(--lux-gold, #ff98a2);
   box-shadow: 0 0 0 3px var(--lux-gold-glow, rgba(255, 152, 162, 0.25));
   outline: none;
