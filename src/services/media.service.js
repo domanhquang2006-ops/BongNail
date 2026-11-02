@@ -58,14 +58,14 @@ export function publicMediaUrl(path, baseUrl = SUPABASE_URL) {
 /**
  * Chuyển giá trị lưu trong bảng thành URL để hiển thị.
  * - URL http(s) và data: giữ nguyên.
- * - assets/...: đường dẫn file tĩnh cũ của dữ liệu mẫu, repo không còn các file này nên coi như CHƯA CÓ ẢNH (trả "").
+ * - assets/...: file tĩnh trong public/ (ảnh tạm của dữ liệu mẫu), phục vụ từ gốc site: "/assets/...".
  * - Đường dẫn bucket: đổi thành URL công khai.
  */
 export function resolveImageUrl(value, baseUrl = SUPABASE_URL) {
   const v = String(value || "").trim();
   if (!v) return "";
   if (/^https?:\/\//i.test(v) || v.startsWith("data:")) return v;
-  if (v.startsWith("assets/")) return "";
+  if (v.startsWith("assets/")) return `/${v}`;
   return publicMediaUrl(v, baseUrl);
 }
 

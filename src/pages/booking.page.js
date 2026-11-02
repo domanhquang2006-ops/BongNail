@@ -16,7 +16,7 @@ import { escapeHtml, createModalA11y, generateIdempotencyKey, getSalonNow, norma
 import { scrollLockManager } from "../utils/scroll-lock.js";
 import { toast } from "../components/toast.js";
 import { modal } from "../components/modal.js";
-import { t } from "../locales/i18n.js";
+import { t, getLocale } from "../locales/i18n.js";
 import { isRemote } from "../core/config.js";
 import { syncNow } from "../core/sync.service.js";
 import { SALON_EVENTS } from "../core/events.js";
@@ -33,10 +33,23 @@ import {
   watchPayment
 } from "../services/payment.service.js";
 
+/** Chuẩn hóa để tìm kiếm: bỏ dấu tiếng Việt, không phân biệt hoa thường ("gội" khớp "Gội", "goi") */
+const normalizeSearch = (value) =>
+  String(value || "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+
+const THEME_KEY = "salon_app_theme_v1";
+
 export class BookingPageController {
   constructor() {
     this.state = {
       activeCategory: "all",
+      searchQuery: "",
       selectedServiceIds: new Set(),
       staffId: "any",
       date: this.getTodayDateString(),
@@ -427,6 +440,8 @@ export class BookingPageController {
     this.keySignature = this.state.idempotencyKey ? this.getBookingSignature() : null;
 
     if (this.dom.dateInput) this.dom.dateInput.value = this.state.date;
+    this.calMonth = this.state.date.slice(0, 7);
+    this.renderCalendar();
     if (this.dom.inputName) this.dom.inputName.value = this.state.customerName;
     if (this.dom.inputPhone) this.dom.inputPhone.value = this.state.phone;
     if (this.dom.inputEmail) this.dom.inputEmail.value = this.state.email;
@@ -488,6 +503,16 @@ export class BookingPageController {
   cacheDomElements() {
     this.dom.categoryTabs = document.getElementById("category-tabs");
     this.dom.servicesGrid = document.getElementById("service-list-container");
+    document.getElementById("theme-toggle")?.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem(THEME_KEY, next); } catch (err) { /* trình duyệt chặn lưu: chỉ đổi lần này */ }
+    });
+    this.dom.serviceSearch = document.getElementById("service-search");
+    this.dom.serviceSearch?.addEventListener("input", (e) => {
+      this.state.searchQuery = e.target.value;
+      this.renderServicesList();
+    });
     this.dom.staffContainer = document.getElementById("staff-list-container");
     this.dom.dateInput = document.getElementById("booking-date-input");
     this.dom.slotsContainer = document.getElementById("time-slots-container");
@@ -604,7 +629,14 @@ export class BookingPageController {
     }
 
     // Chỉ lấy các dịch vụ đang ở trạng thái hoạt động (active) cho khách hàng đặt lịch
-    const services = store.services.getByCategory(this.state.activeCategory, true);
+    const query = normalizeSearch(this.state.searchQuery);
+    const services = store.services
+      .getByCategory(this.state.activeCategory, true)
+      .filter((srv) => {
+        if (!query) return true;
+        const categoryName = store.categories.getById(srv.categoryId)?.name || "";
+        return normalizeSearch(`${srv.name} ${srv.description || ""} ${categoryName}`).includes(query);
+      });
 
     if (services.length === 0) {
       this.dom.servicesGrid.innerHTML = `
@@ -759,6 +791,45 @@ export class BookingPageController {
     this.updateSummary();
   }
 
+  /** Vẽ lịch tháng (tuần bắt đầu Thứ Hai). Ngày trước hôm nay và sau giới hạn đặt trước bị khóa. */
+  renderCalendar() {
+    const host = this.dom.calendar;
+    if (!host || !this.calMonth) return;
+    const min = this.getTodayDateString();
+    const max = this.getMaxBookingDate();
+    const [y, m] = this.calMonth.split("-").map(Number);
+    const pad = (n) => String(n).padStart(2, "0");
+    const loc = getLocale() === "en" ? "en-US" : "vi-VN";
+    const fmt = (opts, dt) => new Intl.DateTimeFormat(loc, { ...opts, timeZone: "UTC" }).format(dt);
+    const first = new Date(Date.UTC(y, m - 1, 1));
+    const lead = (first.getUTCDay() + 6) % 7;
+    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const monthKey = `${y}-${pad(m)}`;
+    const weekdays = Array.from({ length: 7 }, (_, i) => `<span class="cal-wd">${fmt({ weekday: "short" }, new Date(Date.UTC(2024, 0, 1 + i)))}</span>`).join("");
+    // Ngày không còn giờ nào đặt được (thợ nghỉ, salon nghỉ, kín lịch, thợ không làm dịch vụ đã chọn) bị khóa ngay từ đầu
+    const selectedIds = Array.from(this.state.selectedServiceIds);
+    const { totalDuration } = pricingService.calculateTotals(selectedIds);
+    const duration = totalDuration > 0 ? totalDuration : 30; // chưa chọn dịch vụ: tính theo 30 phút
+    const hasSlot = (iso) => availabilityEngine
+      .generateSlots({ date: iso, totalDuration: duration, staffId: this.state.staffId, serviceIds: selectedIds })
+      .some((s) => s.available);
+    let cells = '<span class="cal-blank"></span>'.repeat(lead);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${monthKey}-${pad(d)}`;
+      const off = iso < min || iso > max || !hasSlot(iso);
+      const cls = `cal-day${iso === this.state.date ? " is-selected" : ""}${iso === min ? " is-today" : ""}`;
+      const label = fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }, new Date(Date.UTC(y, m - 1, d)));
+      cells += `<button type="button" class="${cls}" data-date="${iso}" aria-label="${label}" aria-pressed="${iso === this.state.date}" ${off ? "disabled" : ""}>${d}</button>`;
+    }
+    host.innerHTML = `
+      <div class="cal-head">
+        <button type="button" class="cal-nav" data-cal-nav="-1" aria-label="Tháng trước" ${monthKey <= min.slice(0, 7) ? "disabled" : ""}>&larr;</button>
+        <strong class="cal-title">${fmt({ month: "long", year: "numeric" }, first)}</strong>
+        <button type="button" class="cal-nav" data-cal-nav="1" aria-label="Tháng sau" ${monthKey >= max.slice(0, 7) ? "disabled" : ""}>&rarr;</button>
+      </div>
+      <div class="cal-grid">${weekdays}${cells}</div>`;
+  }
+
   /**
    * Khởi tạo ngày chọn (mặc định hôm nay, min = hôm nay)
    */
@@ -767,6 +838,27 @@ export class BookingPageController {
     this.dom.dateInput.min = this.getTodayDateString();
     this.dom.dateInput.max = this.getMaxBookingDate(); // khớp giới hạn đặt trước của server
     this.dom.dateInput.value = this.state.date;
+
+    // Lịch tháng: bấm ngày thì ghi vào ô ẩn và phát "change" (đi qua đúng đoạn xử lý bên dưới); mũi tên đổi tháng đang xem
+    this.dom.calendar = document.getElementById("booking-calendar");
+    this.calMonth = this.state.date.slice(0, 7);
+    this.dom.calendar?.addEventListener("click", (e) => {
+      const nav = e.target.closest("[data-cal-nav]");
+      if (nav && !nav.disabled) {
+        const [y, m] = this.calMonth.split("-").map(Number);
+        const d = new Date(Date.UTC(y, m - 1 + Number(nav.dataset.calNav), 1));
+        this.calMonth = d.toISOString().slice(0, 7);
+        this.renderCalendar();
+        return;
+      }
+      const day = e.target.closest("[data-date]");
+      if (day && !day.disabled) {
+        this.dom.dateInput.value = day.dataset.date;
+        this.dom.dateInput.dispatchEvent(new Event("change"));
+      }
+    });
+    window.addEventListener("languageChanged", () => this.renderCalendar());
+    this.renderCalendar();
 
     this.dom.dateInput.addEventListener("change", (e) => {
       const picked = e.target.value;
@@ -777,6 +869,8 @@ export class BookingPageController {
         e.target.value = this.dom.dateInput.max;
       }
       this.state.date = e.target.value;
+      this.calMonth = this.state.date.slice(0, 7);
+      this.renderCalendar();
       this.state.startTime = null; // Đổi ngày thì reset giờ
       if (isRemote()) syncNow(); // lấy khung giờ bận mới nhất
       this.refreshTimeSlots();
@@ -788,6 +882,7 @@ export class BookingPageController {
    * Làm mới danh sách khung giờ trống (Availability Engine)
    */
   refreshTimeSlots() {
+    this.renderCalendar(); // đổi dịch vụ, thợ hoặc dữ liệu lịch kín thì ngày khóa cũng tính lại
     if (!this.dom.slotsContainer) return;
     this.dom.slotsContainer.innerHTML = "";
 
@@ -1224,6 +1319,12 @@ export class BookingPageController {
           this.state.idempotencyKey = null;
           this.keySignature = null;
           this.loadVouchers();
+        }
+        // Trùng giờ (người khác vừa đặt) hoặc thợ không còn nhận giờ này: bỏ giờ đã chọn và đưa khách về bước chọn giờ
+        if (result.code === "SLOT_TAKEN" || result.code === "STAFF_UNAVAILABLE") {
+          this.state.startTime = null;
+          this.state.endTime = null;
+          document.getElementById("step-datetime")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }
         // Cập nhật lại danh sách slot nếu bị trùng giờ vừa xong
         this.refreshTimeSlots();

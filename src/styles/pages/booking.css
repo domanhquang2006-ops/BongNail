@@ -938,3 +938,222 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   font-size: 18px !important;
   letter-spacing: 0.02em;
 }
+
+/* ---- Pha 7A: hero "Đặt lịch" và ô tìm dịch vụ (theo mockup D / landing) ---- */
+.booking-hero { text-align: center; padding: var(--space-6) var(--space-4) var(--space-4); }
+.booking-hero-title {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: clamp(44px, 9vw, 96px);
+  line-height: 1.05; /* 0.95 làm dấu tiếng Việt vượt dòng; giữ 1.05 */
+  letter-spacing: 0.01em;
+  color: var(--lux-text-primary);
+  margin: 0;
+}
+.booking-hero-sub {
+  font-size: clamp(13px, 2.2vw, 18px);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lux-text-secondary);
+  margin: var(--space-2) auto 0;
+  max-width: 720px;
+}
+.service-search {
+  width: 100%;
+  height: 40px;
+  margin-bottom: var(--space-3);
+  padding: 0 14px;
+  background: transparent;
+  color: var(--lux-text-primary);
+  border: 1px solid var(--lux-border-subtle);
+  border-radius: 32px;
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+.service-search::placeholder { color: var(--lux-text-dim); }
+.service-search:focus { outline: 2px solid var(--lux-gold); outline-offset: 1px; }
+
+/* ---- Pha 7A-A: dịch vụ dạng hàng, chuyên viên dạng dải tròn (theo landing) ---- */
+.service-cards-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.service-card {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  align-items: center;
+  padding: var(--space-3) var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--lux-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.service-card:hover { transform: none; box-shadow: none; background: var(--lux-surface-hover); }
+.service-card.is-selected { box-shadow: inset 3px 0 0 var(--lux-gold); background: rgba(255, 152, 162, 0.08); }
+.service-card-media { grid-row: 1 / span 4; grid-column: 1; height: 72px; margin: 0; border-radius: 8px; }
+.service-card-kind, .service-card-header, .service-card-desc, .service-card-footer { grid-column: 2; }
+.service-card-desc { margin-bottom: 0; }
+.service-card-footer { border-top: 0; padding-top: 0; margin-top: 0; gap: var(--space-3); justify-content: flex-start; }
+.service-card-price { margin-left: auto; }
+
+.staff-cards-grid {
+  display: flex; gap: var(--space-4); overflow-x: auto;
+  padding-bottom: var(--space-2); scroll-snap-type: x proximity;
+}
+.staff-card {
+  flex: none; width: 132px; border: 0; background: transparent;
+  padding: var(--space-2); scroll-snap-align: start;
+}
+.staff-card:hover { transform: none; background: transparent; }
+.staff-card.is-selected { box-shadow: none; background: transparent; }
+.staff-photo, .staff-avatar {
+  width: 68px; height: 68px; border-radius: 50%;
+  border: 1px solid var(--lux-border);
+  outline: 2px solid var(--lux-border); outline-offset: 3px;
+}
+.staff-card.is-selected .staff-photo,
+.staff-card.is-selected .staff-avatar { outline-color: var(--lux-gold); }
+.staff-card.is-selected strong { color: var(--lux-gold); }
+
+@media (max-width: 600px) {
+  .service-card { grid-template-columns: 72px minmax(0, 1fr); }
+  .service-card-media { height: 60px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-card, .staff-card { transition: none; }
+}
+
+/* ---- Pha 7A-B: tên chuyên viên gọn trong dải; tiêu đề bước theo landing ---- */
+.staff-card > strong {
+  font-family: inherit; text-transform: none; letter-spacing: 0;
+  font-weight: 600; font-size: 13px !important; line-height: 1.3;
+}
+.booking-step-title [data-i18n] {
+  font-family: Anton, Impact, sans-serif; font-weight: 400;
+  text-transform: uppercase; font-size: 26px; line-height: 1.15; letter-spacing: 0.01em;
+}
+
+/* ---- Pha 7A-C: trạng thái khung giờ và chú thích ---- */
+.time-slot-btn { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.time-slot-btn small { font-family: var(--font-sans, inherit); font-size: 10px; font-weight: 500; letter-spacing: 0; }
+.time-slot-btn:not(:disabled):not(.is-selected) { border-color: var(--lux-gold); color: var(--lux-text-primary); }
+.time-slot-btn.is-booked:disabled {
+  opacity: 1; text-decoration: none;
+  background: var(--lux-error-bg); border-color: var(--lux-error); color: var(--lux-error);
+}
+.time-slot-btn.is-off:disabled, .time-slot-btn.is-past:disabled {
+  opacity: 0.55; text-decoration: none; border-style: dashed;
+}
+.slot-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-3); font-size: 12px; color: var(--lux-text-muted); }
+.slot-legend .lg::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px;
+  border-radius: 3px; border: 1px solid var(--lux-border-subtle);
+}
+.slot-legend .lg-free::before { border-color: var(--lux-gold); }
+.slot-legend .lg-picked::before { background: var(--lux-gold); border-color: var(--lux-gold); }
+.slot-legend .lg-booked::before { background: var(--lux-error-bg); border-color: var(--lux-error); }
+.slot-legend .lg-off::before { border-style: dashed; }
+
+/* ---- Pha 7A-C: chế độ sáng (mặc định tối; chọn bằng nút Sáng/Tối) ---- */
+:root[data-theme="light"] {
+  --lux-bg: #faf7f6;
+  --lux-surface: #ffffff;
+  --lux-surface-card: #ffffff;
+  --lux-surface-hover: #f6efee;
+  --lux-border: #e6dedc;
+  --lux-border-subtle: #d9cfcc;
+  --lux-gold: #c2415a;
+  --lux-gold-light: #d9566a;
+  --lux-gold-glow: rgba(194, 65, 90, 0.2);
+  --lux-gold-bg: rgba(194, 65, 90, 0.08);
+  --lux-text-primary: #1f1b1b;
+  --lux-text-secondary: #4a4343;
+  --lux-text-muted: #6b6361;
+  --lux-text-dim: #8a8280;
+  --lux-error: #b42318;
+  --lux-error-bg: rgba(180, 35, 24, 0.08);
+}
+:root[data-theme="light"] .time-slot-btn.is-selected { color: #ffffff; }
+:root[data-theme="light"] .service-card-footer { border-top-color: rgba(0, 0, 0, 0.08); }
+:root[data-theme="light"] .luxury-header { background-color: rgba(250, 247, 246, 0.94); }
+:root[data-theme="light"] .booking-progress-strip { background: rgba(255, 255, 255, 0.7); }
+:root[data-theme="light"] .mobile-sticky-summary { background: rgba(255, 255, 255, 0.96); }
+
+/* ---- Pha 7A-D: lịch tháng chọn ngày (thay ô ngày của trình duyệt) ---- */
+.cal {
+  max-width: 340px; padding: 12px;
+  border: 1px solid var(--lux-border); border-radius: var(--radius-lg, 12px);
+  background: var(--lux-surface-card);
+}
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-title { font-size: var(--font-size-sm); font-weight: 600; text-transform: capitalize; color: var(--lux-text-primary); }
+.cal-nav {
+  width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--lux-border-subtle); background: transparent; color: var(--lux-text-primary);
+}
+.cal-nav:hover:not(:disabled) { border-color: var(--lux-gold); color: var(--lux-gold); }
+.cal-nav:disabled { opacity: 0.35; cursor: not-allowed; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-wd { text-align: center; font-size: 11px; color: var(--lux-text-muted); padding: 4px 0; }
+.cal-day {
+  aspect-ratio: 1 / 1; border-radius: 50%; border: 1px solid transparent; cursor: pointer;
+  background: transparent; color: var(--lux-text-primary); font: inherit; font-size: var(--font-size-sm);
+}
+.cal-day:hover:not(:disabled) { border-color: var(--lux-gold); background: var(--lux-surface-hover); }
+.cal-day.is-today { border-color: var(--lux-border-subtle); }
+.cal-day.is-selected { background: var(--lux-gold); border-color: var(--lux-gold); color: #09090b; font-weight: 700; }
+.cal-day:disabled { opacity: 0.3; cursor: not-allowed; }
+.cal-day:focus-visible, .cal-nav:focus-visible { outline: 2px solid var(--lux-gold); outline-offset: 2px; }
+:root[data-theme="light"] .cal-day.is-selected { color: #ffffff; }
+
+/* ---- Pha 7A-E: lịch tháng lớn (ô ngày to, ngày không nhận lịch bị khóa) ---- */
+.cal { max-width: none; width: 100%; padding: 0; overflow: hidden; }
+.cal-head {
+  margin: 0; padding: 10px 12px;
+  background: var(--lux-gold-bg); border-bottom: 1px solid var(--lux-border);
+}
+.cal-title {
+  font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 20px;
+  text-transform: uppercase; letter-spacing: 0.02em; color: var(--lux-gold);
+}
+.cal-grid { gap: 0; }
+.cal-wd {
+  padding: 8px 0; background: var(--lux-gold-bg); color: var(--lux-gold);
+  font-size: 12px; font-weight: 600; text-transform: uppercase;
+  border-right: 1px solid var(--lux-border);
+}
+.cal-wd:last-child { border-right: 0; }
+.cal-blank { min-height: 64px; background: var(--lux-surface); border-right: 1px solid var(--lux-border); border-top: 1px solid var(--lux-border); }
+.cal-day {
+  aspect-ratio: auto; min-height: 64px; border-radius: 0; text-align: left; vertical-align: top;
+  padding: 8px 10px; font-size: 16px; font-weight: 700;
+  border: 0; border-top: 1px solid var(--lux-border); border-right: 1px solid var(--lux-border);
+  background: var(--lux-surface-card);
+}
+.cal-day:hover:not(:disabled) { background: var(--lux-surface-hover); box-shadow: inset 0 0 0 1px var(--lux-gold); }
+.cal-day.is-today { box-shadow: inset 0 0 0 2px var(--lux-border-subtle); }
+.cal-day.is-today::after { content: "Hôm nay"; display: block; margin-top: 4px; font-size: 10px; font-weight: 500; color: var(--lux-gold); }
+.cal-day.is-selected { background: var(--lux-gold); color: #09090b; box-shadow: none; }
+.cal-day.is-selected::after { color: inherit; }
+.cal-day:disabled { opacity: 1; color: var(--lux-text-dim); background: var(--lux-surface); cursor: not-allowed; text-decoration: line-through; font-weight: 400; }
+.cal-day:focus-visible { outline-offset: -3px; }
+@media (max-width: 600px) {
+  .cal-blank, .cal-day { min-height: 48px; padding: 6px; font-size: 14px; }
+  .cal-day.is-today::after { display: none; }
+  .cal-title { font-size: 17px; }
+}
+
+/* ---- Pha 7A-F: mục đang chọn không đổi khi rê chuột ---- */
+.cal-day.is-selected:hover:not(:disabled) { background: var(--lux-gold); box-shadow: none; color: #09090b; cursor: default; }
+.time-slot-btn.is-selected:hover:not(:disabled) {
+  background: var(--lux-gold); color: #09090b; border-color: var(--lux-gold);
+  box-shadow: 0 4px 12px rgba(255, 152, 162, 0.3); cursor: default;
+}
+.service-card.is-selected:hover {
+  background: rgba(255, 152, 162, 0.08); transform: none;
+  box-shadow: inset 3px 0 0 var(--lux-gold); cursor: default;
+}
+.staff-card.is-selected:hover { background: transparent; transform: none; cursor: default; }
+:root[data-theme="light"] .cal-day.is-selected:hover:not(:disabled),
+:root[data-theme="light"] .time-slot-btn.is-selected:hover:not(:disabled) { color: #ffffff; }

@@ -66,12 +66,12 @@ describe("nhận diện và chuyển đường dẫn thành URL", () => {
     expect(publicMediaUrl("services/1.webp", "")).toBe("");
   });
 
-  it("resolveImageUrl: đường dẫn bucket đổi thành URL; URL giữ nguyên; assets/ cũ coi như chưa có ảnh", () => {
+  it("resolveImageUrl: đường dẫn bucket đổi thành URL; URL giữ nguyên; assets/ thành đường dẫn gốc site", () => {
     const base = "https://abc.supabase.co";
     expect(resolveImageUrl("services/1.webp", base)).toBe(`${base}/storage/v1/object/public/media/services/1.webp`);
     expect(resolveImageUrl("https://img.test/x.jpg", base)).toBe("https://img.test/x.jpg");
     expect(resolveImageUrl("data:image/png;base64,AAA", base)).toBe("data:image/png;base64,AAA");
-    expect(resolveImageUrl("assets/images/services/a.jpg", base)).toBe("");
+    expect(resolveImageUrl("assets/images/services/a.jpg", base)).toBe("/assets/images/services/a.jpg");
     expect(resolveImageUrl("", base)).toBe("");
   });
 });

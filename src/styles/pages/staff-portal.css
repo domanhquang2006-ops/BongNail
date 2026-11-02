@@ -169,3 +169,16 @@
 .sp-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--color-gray-100, #f3f4f6); flex: none; }
 .sp-file { font: inherit; font-size: var(--font-size-sm); max-width: 100%; }
 .sp-textarea { resize: vertical; min-height: 96px; line-height: 1.5; }
+
+/* ---- Pha 7A-C: đầu trang thợ theo mẫu hồ sơ (ảnh bìa, vòng tròn tên, tên đậm) ---- */
+.sp-header { display: block; padding: 0 0 var(--space-3); }
+.sp-cover { height: 84px; background: #f6d4d8; border-radius: 0 0 12px 12px; }
+.sp-id { display: flex; align-items: flex-end; gap: var(--space-3); padding: 0 var(--space-2); margin-top: -32px; }
+.sp-avatar-big {
+  width: 68px; height: 68px; flex: none; border-radius: 50%;
+  background: #e9b8be; color: #5a1f2a; border: 3px solid var(--color-gray-50, #f7f7f6);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px;
+}
+.sp-who { flex: 1; min-width: 0; padding-bottom: 4px; }
+.sp-who .sp-user { font-size: var(--font-size-lg, 18px); font-weight: 600; color: #1f1b1b; word-break: normal; overflow-wrap: anywhere; }
+.sp-who .sp-brand { font-size: var(--font-size-sm, 13px); font-weight: 400; color: var(--color-gray-500, #6b7280); }

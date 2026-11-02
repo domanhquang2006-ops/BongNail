@@ -194,17 +194,22 @@ export class StaffPortal {
       tabs: el("div", { class: "sp-tabs", role: "tablist" })
     };
 
+    const initials = (profile.fullName || profile.email || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(-2).toUpperCase();
     const out = el("button", { type: "button", class: "sp-btn sp-btn-small", id: "sp-logout", text: "Đăng xuất" });
     out.addEventListener("click", () => logout());
 
     this.root.appendChild(
       el("div", { class: "sp-page" }, [
         el("header", { class: "sp-header" }, [
-          el("div", {}, [
-            el("div", { class: "sp-brand", text: "BongBeauty · Nhân viên" }),
-            this.dom.user
-          ]),
-          out
+          el("div", { class: "sp-cover", "aria-hidden": "true" }),
+          el("div", { class: "sp-id" }, [
+            el("div", { class: "sp-avatar-big", "aria-hidden": "true", text: initials }),
+            el("div", { class: "sp-who" }, [
+              this.dom.user,
+              el("div", { class: "sp-brand", text: "BongBeauty · Nhân viên" })
+            ]),
+            out
+          ])
         ]),
         this.dom.tabs,
         this.dom.status,

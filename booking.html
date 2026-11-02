@@ -6,6 +6,17 @@
   <meta name="landing-url" content="/" />
   <meta name="landing-url-dev" content="http://localhost:5174/" />
   <title>Đặt lịch Làm đẹp — BongBeauty</title>
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        var saved = localStorage.getItem("salon_app_theme_v1");
+        if (saved === "light" || saved === "dark") theme = saved;
+        else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
 
   <!-- Google Fonts: Be Vietnam Pro (Chính) & Noto Serif (Thương hiệu/Tiêu đề trưng bày) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,6 +55,7 @@
         </button>
         <button class="btn btn-sm btn-lang-toggle is-active" data-action="change-lang" data-lang="vi">VI</button>
         <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="en">EN</button>
+        <button type="button" class="btn btn-sm btn-lang-toggle" id="theme-toggle" aria-label="Đổi giao diện sáng hoặc tối">Sáng/Tối</button>
       </div>
     </div>
     
@@ -85,8 +97,12 @@
       <span>Đã khôi phục thông tin đặt lịch dở dang lần trước của quý khách.</span>
       <button type="button" class="btn btn-sm btn-outline" id="btn-discard-draft">Bắt đầu lại</button>
     </div>
+    <header class="booking-hero">
+      <h1 class="booking-hero-title">Đặt lịch</h1>
+      <p class="booking-hero-sub">Chọn dịch vụ, chọn chuyên viên, rồi giữ chỗ trong vài bước</p>
+    </header>
     <div class="booking-layout">
-      
+
       <!-- Cột Trái: Các bước Đặt lịch -->
       <section class="booking-steps-column">
         
@@ -97,6 +113,9 @@
             <span data-i18n="booking.step1">Chọn Dịch vụ</span>
           </h2>
           
+          <!-- Ô tìm dịch vụ theo tên (không phân biệt hoa thường và dấu) -->
+          <input type="search" id="service-search" class="service-search" placeholder="Tìm dịch vụ, ví dụ: nail, da, gội đầu" aria-label="Tìm dịch vụ">
+
           <!-- Category Tabs Filter -->
           <div id="category-tabs" class="category-filter-tabs"></div>
 
@@ -128,9 +147,10 @@
             <span data-i18n="booking.step3">Chọn Ngày & Khung giờ</span>
           </h2>
           
-          <div class="form-group" style="max-width: 320px;">
-            <label class="form-label" for="booking-date-input" data-i18n="booking.selectDate">Chọn ngày hẹn</label>
-            <input type="date" id="booking-date-input" class="form-input">
+          <div class="form-group">
+            <label class="form-label" id="booking-calendar-label" data-i18n="booking.selectDate">Chọn ngày hẹn</label>
+            <input type="hidden" id="booking-date-input">
+            <div id="booking-calendar" class="cal" role="group" aria-labelledby="booking-calendar-label"></div>
             <span class="form-error-msg" id="err-date"></span>
           </div>
 
