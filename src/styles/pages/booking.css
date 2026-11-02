@@ -1157,3 +1157,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .staff-card.is-selected:hover { background: transparent; transform: none; cursor: default; }
 :root[data-theme="light"] .cal-day.is-selected:hover:not(:disabled),
 :root[data-theme="light"] .time-slot-btn.is-selected:hover:not(:disabled) { color: #ffffff; }
+
+/* ===== U1-a: lối vào theo vai trò + chân trang ===== */
+#account-area { display: inline-flex; align-items: center; gap: var(--space-2); }
+.role-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 999px;
+  background: var(--color-gold); color: #000; font-size: var(--font-size-xs); font-weight: 600; text-decoration: none; }
+.role-pill:hover { background: var(--color-gold-light); }
+.role-pill:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
+.auth-dialog .btn-block + .btn-block { margin-top: var(--space-2); }
+.app-footer { border-top: 1px solid var(--lux-border); margin-top: var(--space-8, 48px);
+  padding: var(--space-5) 0 calc(var(--space-8, 48px) + 56px); font-size: var(--font-size-xs); color: var(--lux-text-muted); }
+.app-footer-inner { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.app-footer nav { display: flex; gap: var(--space-4); }
+.app-footer a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.app-footer a:hover { color: var(--color-gold); }
+@media (min-width: 1024px) { .app-footer { padding-bottom: var(--space-6); } }
+:root[data-theme="light"] .role-pill { background: #c2415a; color: #fff; }

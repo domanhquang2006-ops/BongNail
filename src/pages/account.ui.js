@@ -72,6 +72,12 @@ export class AccountUI {
   renderHeader(profile = getAccount()) {
     if (!this.mountEl) return;
     this.mountEl.innerHTML = "";
+    if (profile && profile.role !== ROLES.CUSTOMER) {
+      const isAdmin = profile.role === ROLES.ADMIN;
+      this.mountEl.appendChild(
+        el("a", { href: isAdmin ? "/admin" : "/staff/", class: "role-pill", id: "btn-role-entry", text: isAdmin ? "Quản trị" : "Nhân viên" })
+      );
+    }
     const btn = profile
       ? el("button", { type: "button", class: "btn btn-sm btn-outline", id: "btn-account-menu", title: profile.email, text: `👤 ${shortName(profile)}` })
       : el("button", { type: "button", class: "btn btn-sm btn-luxury-gold", id: "btn-account-login", text: "Đăng nhập" });
@@ -252,10 +258,10 @@ export class AccountUI {
       });
     }
     if (profile.role === ROLES.ADMIN) {
-      links.appendChild(el("a", { href: "/admin", class: "btn btn-sm btn-outline", text: "⚙️ Trang quản trị" }));
+      links.appendChild(el("a", { href: "/admin", class: "btn btn-luxury-gold btn-block", text: "Vào trang quản trị" }));
     }
     if (profile.role === ROLES.STAFF) {
-      links.appendChild(el("a", { href: "/staff/", class: "btn btn-sm btn-outline", id: "profile-open-staff", text: "🧰 Cổng nhân viên" }));
+      links.appendChild(el("a", { href: "/staff/", class: "btn btn-luxury-gold btn-block", id: "profile-open-staff", text: "Vào cổng nhân viên" }));
     }
     root.appendChild(links);
 
