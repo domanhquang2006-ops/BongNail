@@ -158,6 +158,7 @@ export class BookingPageController {
 
     this.initDatePicker();
     this.tryRestoreDraft();
+    this.applyQueryParams();
     this.renderCategoryFilter();
     this.renderServicesList();
     this.renderStaffOptions();
@@ -179,12 +180,37 @@ export class BookingPageController {
   refresh() {
     if (!this.dataReady && store.categories.getAll().length > 0) this.dataReady = true;
     this.tryRestoreDraft();
+    this.applyQueryParams();
     this.applyProfileToForm(); // bản nháp khôi phục có thể làm trống ô đã điền sẵn từ hồ sơ
     this.renderCategoryFilter();
     this.renderServicesList();
     this.renderStaffOptions();
     this.refreshTimeSlots();
     this.updateSummary();
+  }
+
+  /**
+   * Liên kết từ trang Đội ngũ / Trang của tôi:
+   *  - ?staff=<mã thợ>: chọn sẵn thợ đó (chỉ khi thợ đang hoạt động; áp dụng một lần khi dữ liệu có thợ)
+   *  - ?open=bookings: mở hộp thoại "Lịch của tôi" (sau khi biết trạng thái đăng nhập, xem openFromQuery)
+   */
+  applyQueryParams() {
+    this.queryApplied = this.queryApplied || {};
+    const wanted = new URLSearchParams(window.location.search).get("staff");
+    if (!wanted || this.queryApplied.staff) return;
+    const staff = store.staff.getAll().find((s) => s.id === wanted && !s.isDeleted && s.status === "active");
+    if (!staff) return;
+    this.queryApplied.staff = true;
+    this.state.staffId = staff.id;
+  }
+
+  openFromQuery() {
+    this.queryApplied = this.queryApplied || {};
+    const open = new URLSearchParams(window.location.search).get("open");
+    if (!open || this.queryApplied.open) return;
+    this.queryApplied.open = true;
+    if (open === "bookings") document.getElementById("btn-open-lookup")?.click();
+    if (open === "vouchers") this.openVoucherWalletModal?.();
   }
 
   /** main.js báo dữ liệu đã sẵn sàng (đã nạp seed hoặc đã đồng bộ lần đầu) */
@@ -229,6 +255,7 @@ export class BookingPageController {
     startAccount().then(() => {
       this.applyProfileToForm();
       this.loadVouchers();
+      this.openFromQuery();
     });
   }
 

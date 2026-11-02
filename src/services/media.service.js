@@ -42,6 +42,12 @@ export function staffAvatarPath(staffId, now = Date.now()) {
   return `staff/${staffId}/avatar-${now}.webp`;
 }
 
+/** Đường dẫn ảnh bài đăng của một thợ (thư mục posts/ trong thư mục riêng của thợ). */
+export function staffPostPath(staffId, now = Date.now()) {
+  if (!STAFF_ID_PATTERN.test(String(staffId || ""))) throw new Error("Mã thợ không hợp lệ.");
+  return `staff/${staffId}/posts/${now}.webp`;
+}
+
 /** Giá trị trong cột image/avatar có phải đường dẫn trong bucket không (không phải URL, không phải file tĩnh assets/). */
 export function isStoragePath(value) {
   const v = String(value || "").trim();

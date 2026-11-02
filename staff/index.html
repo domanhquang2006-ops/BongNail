@@ -5,20 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Cổng nhân viên — BongBeauty</title>
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        var saved = localStorage.getItem("salon_app_theme_v1");
+        if (saved === "light" || saved === "dark") theme = saved;
+        else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
 
-  <!-- Google Fonts: Be Vietnam Pro -->
+  <!-- Google Fonts: Be Vietnam Pro (chữ chính) + Anton (tiêu đề, giống landing) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Anton&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="/src/styles/global/tokens.css">
   <link rel="stylesheet" href="/src/styles/global/reset.css">
   <link rel="stylesheet" href="/src/styles/global/base.css">
   <link rel="stylesheet" href="/src/styles/components/badge.css">
   <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/global/shell.css">
   <link rel="stylesheet" href="/src/styles/pages/staff-portal.css">
 </head>
-<body class="sp-body">
+<body class="sp-body sh-body">
   <div id="staff-app"></div>
   <script type="module" src="/src/staff/main.js"></script>
 </body>

@@ -61,7 +61,45 @@ describe("nút tài khoản ở header", () => {
     expect(btn.textContent).toContain("…");
     expect(shortName({ fullName: "", email: "abc@x.com" })).toBe("abc");
     btn.click();
+    // Menu thả xuống: ẩn khi chưa bấm; bấm nút mở menu, rồi "Chỉnh sửa thông tin" mới mở hộp thoại hồ sơ
+    const menu = document.getElementById("account-menu");
+    expect(menu.hidden).toBe(false);
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    document.getElementById("menu-edit-profile").click();
     expect(document.getElementById("profile-form")).toBeTruthy();
+    expect(menu.hidden).toBe(true);
+  });
+
+  it("menu theo vai trò: khách có Trang của tôi; admin có nút vào quản trị; thợ có cổng nhân viên + hồ sơ công khai", () => {
+    account = profile("customer");
+    makeUI().renderHeader(account);
+    expect(document.getElementById("menu-my-page").getAttribute("href")).toBe("/me");
+    expect(document.getElementById("menu-open-admin")).toBeNull();
+    expect(document.getElementById("btn-role-entry")).toBeNull();
+
+    document.body.innerHTML = '<span id="account-area"></span>';
+    account = profile("admin");
+    makeUI().renderHeader(account);
+    expect(document.getElementById("menu-open-admin").getAttribute("href")).toBe("/admin");
+    expect(document.getElementById("btn-role-entry").getAttribute("href")).toBe("/admin");
+    expect(document.getElementById("menu-my-page")).toBeNull();
+
+    document.body.innerHTML = '<span id="account-area"></span>';
+    account = profile("staff", { staffId: "stf_001" });
+    makeUI().renderHeader(account);
+    expect(document.getElementById("menu-open-staff").getAttribute("href")).toBe("/staff/");
+    expect(document.getElementById("menu-public-profile").getAttribute("href")).toBe("/team?s=stf_001");
+    expect(document.querySelector('a[href="/admin"]')).toBeNull();
+  });
+
+  it("đăng xuất từ menu gọi logout và onLoggedOut", async () => {
+    account = profile("customer");
+    const onLoggedOut = vi.fn();
+    makeUI({ onLoggedOut }).renderHeader(account);
+    document.getElementById("menu-logout").click();
+    await tick();
+    expect(logout).toHaveBeenCalled();
+    expect(onLoggedOut).toHaveBeenCalled();
   });
 });
 

@@ -9,6 +9,7 @@ import { modal } from "../components/modal.js";
 import { toast } from "../components/toast.js";
 import { getAccount, loginWithPassword, registerCustomer, saveProfile, logout } from "../services/account.service.js";
 import { ROLES, MIN_PASSWORD_LENGTH, homePathForRole } from "../lib/auth.js";
+import { t } from "../locales/i18n.js";
 
 const ROLE_LABELS = {
   [ROLES.ADMIN]: "Quản trị viên",
@@ -49,6 +50,12 @@ function showMessage(box, text, kind = "error") {
   box.classList.toggle("d-none", !text);
 }
 
+/** Chữ cái viết tắt trong ảnh tròn của nút tài khoản */
+function initials(profile) {
+  const base = (profile?.fullName || "").trim() || (profile?.email || "?");
+  return base.split(/\s+/).map((w) => w[0]).join("").slice(-2).toUpperCase() || "?";
+}
+
 /** Tên ngắn hiển thị trên nút header */
 export function shortName(profile) {
   const base = (profile?.fullName || "").trim() || (profile?.email || "").split("@")[0] || "Tài khoản";
@@ -72,23 +79,84 @@ export class AccountUI {
   renderHeader(profile = getAccount()) {
     if (!this.mountEl) return;
     this.mountEl.innerHTML = "";
-    if (profile && profile.role !== ROLES.CUSTOMER) {
+    if (!profile) {
+      const login = el("button", { type: "button", class: "sh-pill", id: "btn-account-login", text: t("shell.account.login") });
+      login.addEventListener("click", () => this.openAuthModal());
+      this.mountEl.appendChild(login);
+      return;
+    }
+    if (profile.role !== ROLES.CUSTOMER) {
       const isAdmin = profile.role === ROLES.ADMIN;
       this.mountEl.appendChild(
-        el("a", { href: isAdmin ? "/admin" : "/staff/", class: "role-pill", id: "btn-role-entry", text: isAdmin ? "Quản trị" : "Nhân viên" })
+        el("a", { href: isAdmin ? "/admin" : "/staff/", class: "sh-pill role-pill", id: "btn-role-entry", text: t(isAdmin ? "shell.account.roleAdmin" : "shell.account.roleStaff") })
       );
     }
-    const btn = profile
-      ? el("button", { type: "button", class: "btn btn-sm btn-outline", id: "btn-account-menu", title: profile.email, text: `👤 ${shortName(profile)}` })
-      : el("button", { type: "button", class: "btn btn-sm btn-luxury-gold", id: "btn-account-login", text: "Đăng nhập" });
-    btn.style.fontSize = "var(--font-size-xs)";
-    if (profile) {
-      // cùng kiểu với nút "Lịch của tôi" cạnh bên để không bị chìm trên nền tối
-      btn.style.borderColor = "var(--color-gold)";
-      btn.style.color = "var(--color-gold-dark, #e07a84)";
-    }
-    btn.addEventListener("click", () => (profile ? this.openAccountModal() : this.openAuthModal()));
+    const btn = el(
+      "button",
+      { type: "button", class: "ah-avatar-btn", id: "btn-account-menu", title: profile.email, "aria-haspopup": "menu", "aria-expanded": "false" },
+      [el("span", { class: "ah-avatar", "aria-hidden": "true", text: initials(profile) }), el("span", { class: "ah-avatar-name", text: shortName(profile) })]
+    );
+    const menu = this.buildMenu(profile);
+    const setOpen = (open) => {
+      menu.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+    };
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setOpen(menu.hidden);
+    });
+    menu.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) setOpen(false);
+    });
+    this.closeMenu = () => setOpen(false);
     this.mountEl.appendChild(btn);
+    this.mountEl.appendChild(menu);
+    this.bindDismiss();
+  }
+
+  /** Đóng menu thả xuống khi bấm ra ngoài hoặc nhấn Escape (đăng ký một lần cho mỗi AccountUI) */
+  bindDismiss() {
+    if (this.dismissBound) return;
+    this.dismissBound = true;
+    document.addEventListener("click", (e) => {
+      if (this.mountEl && !this.mountEl.contains(e.target)) this.closeMenu?.();
+    });
+    document.addEventListener("keydown", (e) => e.key === "Escape" && this.closeMenu?.());
+  }
+
+  /** Menu tài khoản: nút to theo vai trò (vào quản trị/cổng nhân viên), trang của tôi, chỉnh sửa, đăng xuất */
+  buildMenu(profile) {
+    const roleKey = profile.role === ROLES.ADMIN ? "roleAdmin" : profile.role === ROLES.STAFF ? "roleStaff" : "roleCustomer";
+    const menu = el("div", { class: "ah-menu", id: "account-menu", role: "menu", hidden: "hidden" }, [
+      el("div", { class: "ah-menu-head" }, [
+        el("div", { class: "ah-menu-name", text: profile.fullName || profile.email }),
+        el("div", { class: "ah-menu-role", text: t(`shell.account.${roleKey}`) })
+      ])
+    ]);
+    const link = (href, id, text, variant = "") => menu.appendChild(el("a", { href, id, class: `sh-pill ${variant}`.trim(), role: "menuitem", text }));
+    const action = (id, text, onClick, variant = "sh-pill--quiet") => {
+      const b = el("button", { type: "button", id, class: `sh-pill ${variant}`, role: "menuitem", text });
+      b.addEventListener("click", onClick);
+      menu.appendChild(b);
+    };
+
+    if (profile.role === ROLES.ADMIN) link("/admin", "menu-open-admin", t("shell.account.openAdmin"));
+    if (profile.role === ROLES.STAFF) {
+      link("/staff/", "menu-open-staff", t("shell.account.openStaff"));
+      if (profile.staffId) link(`/team?s=${encodeURIComponent(profile.staffId)}`, "menu-public-profile", t("shell.account.publicProfile"), "sh-pill--ghost");
+    }
+    if (profile.role === ROLES.CUSTOMER) {
+      link("/me", "menu-my-page", t("shell.account.myPage"));
+      action("menu-my-bookings", t("shell.nav.myBookings"), () => this.onOpenMyBookings(), "sh-pill--ghost");
+    }
+    menu.appendChild(el("hr"));
+    action("menu-edit-profile", t("shell.account.editInfo"), () => this.openAccountModal());
+    action("menu-logout", t("shell.account.logout"), async () => {
+      await logout();
+      toast.info("Đã đăng xuất.");
+      this.onLoggedOut();
+    });
+    return menu;
   }
 
   /**

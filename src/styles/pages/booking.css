@@ -1173,3 +1173,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .app-footer a:hover { color: var(--color-gold); }
 @media (min-width: 1024px) { .app-footer { padding-bottom: var(--space-6); } }
 :root[data-theme="light"] .role-pill { background: #c2415a; color: #fff; }
+
+/* ===== U1-c: cột các bước không nở theo hàng thợ cuộn ngang (trên điện thoại trang bị rộng hơn màn hình) ===== */
+.booking-layout > * { min-width: 0; }

@@ -1,0 +1,38 @@
+/**
+ * BONG BEAUTY — TRANG CỦA TÔI (/me): lịch hẹn, voucher, thợ đang theo dõi, thông tin.
+ * Điện thoại: tab ngang cuộn được; từ 1024px: thẻ hồ sơ bên trái, nội dung bên phải.
+ */
+
+.me-main { padding-top: 28px; min-height: 60vh; }
+.me-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@media (min-width: 1024px) { .me-layout { grid-template-columns: 300px minmax(0, 1fr); gap: 28px; align-items: start; } }
+
+.me-card { padding: 18px; }
+@media (min-width: 1024px) { .me-card { position: sticky; top: calc(var(--sh-header-h) + 16px); } }
+.me-who { display: flex; align-items: center; gap: 14px; }
+.me-avatar { width: 56px; height: 56px; border-radius: 50%; flex: none; background: var(--sh-accent); color: var(--sh-accent-ink); display: flex; align-items: center; justify-content: center; font: 700 18px/1 var(--sh-font); }
+.me-name { margin: 0; font: 600 17px/1.25 var(--sh-font); color: var(--sh-text); overflow-wrap: anywhere; }
+.me-email { margin: 2px 0 0; font-size: 12px; color: var(--sh-muted); overflow-wrap: anywhere; }
+.me-card .sh-pill { margin-top: 14px; }
+
+.me-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: thin; }
+.me-tab { flex: none; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--sh-border-strong); background: transparent; color: var(--sh-text-2); font: 600 13px/1 var(--sh-font); cursor: pointer; }
+.me-tab[aria-selected="true"] { background: var(--sh-accent); border-color: var(--sh-accent); color: var(--sh-accent-ink); }
+.me-tab:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+
+.me-list { display: grid; gap: 12px; }
+.me-item { padding: 16px; display: grid; gap: 10px; }
+.me-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.me-code { font: 600 15px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; color: var(--sh-accent); }
+.me-when { font-size: 14px; color: var(--sh-text); }
+.me-meta { font-size: 13px; color: var(--sh-muted); line-height: 1.5; }
+.me-money { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--sh-text-2); }
+.me-item .sh-pill { justify-self: start; }
+
+.me-follow { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.me-follow a.me-follow-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-decoration: none; color: inherit; }
+.me-follow .me-avatar { width: 46px; height: 46px; font-size: 15px; background-size: cover; background-position: center; }
+.me-follow strong { display: block; font: 600 15px/1.25 var(--sh-font); color: var(--sh-text); }
+.me-follow span { font-size: 12px; color: var(--sh-muted); }
+.me-voucher-code { font: 600 14px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; }
+.me-info { display: grid; gap: 10px; }

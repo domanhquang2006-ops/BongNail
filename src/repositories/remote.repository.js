@@ -315,6 +315,53 @@ export async function fetchBusySlots(fromDate, toDate) {
   }));
 }
 
+/* ---- Hồ sơ công khai: bài đăng, theo dõi (migration 20261103000001) ---- */
+
+const postFromRow = (r) => ({ id: r.id, staffId: r.staff_id, imagePath: r.image_path, caption: r.caption || "", createdAt: r.created_at });
+
+/** Bài đăng còn hiển thị của một thợ, mới nhất trước (khách đọc được, RLS giới hạn thợ đang hoạt động) */
+export async function fetchStaffPosts(staffId, limit = 60) {
+  const rows = await run(
+    getSupabase()
+      .from("staff_posts")
+      .select("id,staff_id,image_path,caption,created_at")
+      .eq("staff_id", staffId)
+      .eq("is_deleted", false)
+      .order("created_at", { ascending: false })
+      .limit(limit)
+  );
+  return (rows || []).map(postFromRow);
+}
+
+/** Bài mới nhất của mọi thợ (để hiện ảnh xem trước trên trang Đội ngũ) */
+export async function fetchRecentPosts(limit = 200) {
+  const rows = await run(
+    getSupabase()
+      .from("staff_posts")
+      .select("id,staff_id,image_path,caption,created_at")
+      .eq("is_deleted", false)
+      .order("created_at", { ascending: false })
+      .limit(limit)
+  );
+  return (rows || []).map(postFromRow);
+}
+
+/** Số bài và số người theo dõi (công khai) của nhiều thợ: { [staffId]: { postCount, followerCount } } */
+export async function fetchStaffStats(staffIds) {
+  const rows = await run(getSupabase().rpc("staff_public_stats", { p_staff_ids: staffIds }));
+  const out = {};
+  (rows || []).forEach((r) => {
+    out[r.staff_id] = { postCount: r.post_count || 0, followerCount: r.follower_count || 0 };
+  });
+  return out;
+}
+
+/** Mã các thợ tài khoản đang đăng nhập theo dõi (RLS chỉ trả danh sách của chính mình) */
+export async function fetchMyFollows() {
+  const rows = await run(getSupabase().from("staff_follows").select("staff_id").order("created_at", { ascending: false }));
+  return (rows || []).map((r) => r.staff_id);
+}
+
 /** Tài khoản đăng nhập đang gắn với hồ sơ thợ (chỉ admin đọc được hồ sơ người khác — RLS user_profiles_admin_read) */
 export async function fetchStaffAccounts() {
   const rows = await run(
@@ -520,6 +567,11 @@ export const remoteApi = {
   // Thợ đặt ảnh đại diện (đường dẫn trong thư mục của chính mình) và giới thiệu
   staffUpdateMyMedia: (avatarPath, bio) =>
     rpc("staff_update_my_media", { p_avatar_url: avatarPath, p_bio: bio }),
+  // Bài đăng của thợ (ảnh nằm trong staff/<id>/posts/ của chính thợ) và theo dõi
+  staffCreatePost: (imagePath, caption) => rpc("staff_create_post", { p_image_path: imagePath, p_caption: caption }),
+  staffDeletePost: (postId) => rpc("staff_delete_post", { p_id: postId }),
+  followStaff: (staffId) => rpc("follow_staff", { p_staff_id: staffId }),
+  unfollowStaff: (staffId) => rpc("unfollow_staff", { p_staff_id: staffId }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>
     rpc("admin_mark_paid", { p_appointment_id: appointmentId, p_amount: amount, p_method: method, p_note: note }),
   expireUnpaid: () => rpc("expire_unpaid_bookings", {})

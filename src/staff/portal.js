@@ -13,6 +13,8 @@ import { ROLES, homePathForRole } from "../lib/auth.js";
 import { staffPortalService, groupAppointments, nextActionFor } from "../services/staff-portal.service.js";
 import { staffProfileService, NAME_MAX } from "../services/staff-profile.service.js";
 import { validateImageFile, resolveImageUrl } from "../services/media.service.js";
+import { socialService, postImageUrl, CAPTION_MAX } from "../services/social.service.js";
+import { toggleTheme } from "../components/app-header.js";
 import { formatDate, formatCurrency } from "../utils/formatters.js";
 import { getSalonNow } from "../utils/helpers.js";
 import { toast } from "../components/toast.js";
@@ -33,6 +35,16 @@ const TABS = [
 ];
 
 const PROFILE_TAB = { id: "profile", label: "Hồ sơ" };
+
+/** Thanh tab chính (dưới màn hình trên điện thoại, thanh bên trái từ 1024px). "Lịch" gộp Sắp tới và Lịch sử. */
+const ICON = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const MAIN_TABS = [
+  { id: "today", label: "Hôm nay", icon: ICON('<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/>') },
+  { id: "schedule", label: "Lịch", icon: ICON('<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>') },
+  { id: "posts", label: "Bài đăng", icon: ICON('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="m21 15-4.5-4.5L5 21"/>') },
+  { id: "profile", label: "Hồ sơ", icon: ICON('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>') }
+];
+const SCHEDULE_TABS = ["upcoming", "history"];
 
 const CONFIRM_WINDOW_MS = 4000;
 
@@ -69,6 +81,11 @@ export class StaffPortal {
     this.updatedAt = null;
     this.lastError = "";
     this.profileState = "idle"; // idle | loading | ready | error (tab Hồ sơ chỉ tải khi thợ mở tab)
+    this.postsState = "idle";
+    this.posts = [];
+    this.postDeleteId = null;
+    this.postDeleteTimer = null;
+    this.lastSchedule = "upcoming";
     this.dom = {};
   }
 
@@ -186,12 +203,15 @@ export class StaffPortal {
   renderShell(profile) {
     this.root.innerHTML = "";
     this.profileState = "idle"; // DOM vừa dựng lại: hồ sơ phải được tải/vẽ lại
+    this.postsState = "idle"; // idle | loading | ready | error (tab Bài đăng chỉ tải khi thợ mở tab)
     this.dom = {
       user: el("div", { class: "sp-user", text: profile.fullName || profile.email }),
       status: el("p", { class: "sp-status", role: "status" }),
       list: el("div", { class: "sp-list", id: "sp-list" }),
+      seg: el("div", { class: "sp-seg sp-hidden", role: "tablist", "aria-label": "Lịch sắp tới hoặc lịch sử" }),
+      posts: el("div", { class: "sp-posts sp-hidden", id: "sp-posts" }),
       profile: el("div", { class: "sp-profile sp-hidden", id: "sp-profile" }),
-      tabs: el("div", { class: "sp-tabs", role: "tablist" })
+      tabs: el("nav", { class: "sh-tabbar", role: "tablist", "aria-label": "Các mục của cổng nhân viên" })
     };
 
     const initials = (profile.fullName || profile.email || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(-2).toUpperCase();
@@ -199,6 +219,21 @@ export class StaffPortal {
     const out = el("button", { type: "button", class: "sp-btn sp-btn-small", id: "sp-logout", text: "Đăng xuất" });
     out.addEventListener("click", () => logout());
 
+    // Thanh đầu cùng khung với app khách: logo về trang khách, nhãn vai trò, hồ sơ công khai, đổi sáng/tối
+    const theme = el("button", { type: "button", class: "sh-pill sh-pill--quiet", id: "sp-theme", text: "Sáng/Tối" });
+    theme.addEventListener("click", () => toggleTheme());
+    const topbar = el("header", { class: "app-header" }, [
+      el("div", { class: "ah-bar sp-bar" }, [
+        el("a", { class: "ah-logo", href: "/booking.html", "aria-label": "BongBeauty, về trang khách", text: "B" }),
+        el("div", { class: "ah-actions" }, [
+          el("span", { class: "sh-pill", id: "sp-role-pill", text: "Nhân viên" }),
+          el("a", { class: "sh-pill sh-pill--ghost", id: "sp-public-link", href: `/team?s=${encodeURIComponent(profile.staffId)}`, text: "Hồ sơ công khai" }),
+          theme
+        ])
+      ])
+    ]);
+
+    this.root.appendChild(topbar);
     this.root.appendChild(
       el("div", { class: "sp-page" }, [
         el("header", { class: "sp-header" }, [
@@ -212,10 +247,10 @@ export class StaffPortal {
             out
           ])
         ]),
-        this.dom.tabs,
-        this.dom.status,
-        this.dom.list,
-        this.dom.profile
+        el("div", { class: "sp-layout" }, [
+          this.dom.tabs,
+          el("div", { class: "sp-main" }, [this.dom.status, this.dom.seg, this.dom.list, this.dom.posts, this.dom.profile])
+        ])
       ])
     );
     this.renderAll();
@@ -242,6 +277,179 @@ export class StaffPortal {
       this.lastError = res.isNetwork ? "Mất kết nối mạng — đang hiển thị dữ liệu lần trước." : res.message || "Không tải được lịch.";
     }
     this.renderAll();
+  }
+
+  /* ---------------- Tab Bài đăng (thợ đăng thành quả lên hồ sơ công khai) ---------------- */
+
+  ensurePosts() {
+    if (this.postsState === "idle") this.loadPosts();
+  }
+
+  async loadPosts() {
+    const container = this.dom.posts;
+    this.postsState = "loading";
+    this.renderPostsMessage("Đang tải bài đăng...");
+    const res = await socialService.loadProfile(getAccount()?.staffId);
+    if (!container || container !== this.dom.posts) return; // đã chuyển màn hình trong lúc chờ
+    if (!res.success) {
+      this.postsState = "error";
+      this.renderPostsMessage(res.isNetwork ? "Mất kết nối mạng. Vui lòng thử lại." : res.message || "Không tải được bài đăng.", true);
+      return;
+    }
+    this.posts = res.posts;
+    this.postsState = "ready";
+    this.renderPosts();
+  }
+
+  renderPostsMessage(text, withRetry = false) {
+    this.dom.posts.innerHTML = "";
+    this.dom.posts.appendChild(el("p", { class: "sp-empty", text }));
+    if (withRetry) {
+      const retry = el("button", { type: "button", class: "sp-btn sp-btn-small", id: "sp-posts-retry", text: "Thử lại" });
+      retry.addEventListener("click", () => {
+        this.postsState = "idle";
+        this.ensurePosts();
+      });
+      this.dom.posts.appendChild(retry);
+    }
+  }
+
+  renderPosts() {
+    const root = this.dom.posts;
+    root.innerHTML = "";
+
+    // Ảnh mới: xem trước ngay, nén và tải lên khi bấm Đăng bài
+    let pending = null;
+    const file = el("input", { id: "sp-post-file", type: "file", class: "sp-file", accept: "image/jpeg,image/png,image/webp" });
+    const preview = el("img", { class: "sp-post-preview sp-hidden", id: "sp-post-preview", alt: "Xem trước ảnh bài đăng" });
+    const caption = el("textarea", {
+      id: "sp-post-caption",
+      class: "sp-input sp-textarea",
+      rows: "3",
+      maxlength: String(CAPTION_MAX),
+      placeholder: "Vài dòng về tác phẩm: kiểu nail, dịch vụ, cảm hứng..."
+    });
+    const count = el("p", { class: "sp-hint sp-muted", id: "sp-post-count", text: `0/${CAPTION_MAX} ký tự` });
+    const error = el("p", { class: "sp-error sp-hidden", role: "alert", id: "sp-post-error" });
+    const submit = el("button", { type: "submit", class: "sp-btn sp-btn-primary sp-btn-block", id: "sp-post-submit", text: "Đăng bài" });
+
+    file.addEventListener("change", () => {
+      const chosen = file.files[0];
+      const message = chosen ? validateImageFile(chosen) : "";
+      if (message) {
+        error.textContent = message;
+        error.classList.remove("sp-hidden");
+        file.value = "";
+        pending = null;
+        preview.classList.add("sp-hidden");
+        return;
+      }
+      error.classList.add("sp-hidden");
+      pending = chosen || null;
+      if (chosen) {
+        preview.src = URL.createObjectURL(chosen);
+        preview.classList.remove("sp-hidden");
+      } else {
+        preview.classList.add("sp-hidden");
+      }
+    });
+    caption.addEventListener("input", () => {
+      count.textContent = `${caption.value.length}/${CAPTION_MAX} ký tự`;
+    });
+
+    const form = el("form", { id: "sp-post-form", class: "sp-post-form", novalidate: "novalidate" }, [
+      el("h2", { class: "sp-section-title", text: "Đăng thành quả mới" }),
+      el("div", { class: "sp-field" }, [el("label", { for: "sp-post-file", text: "Ảnh" }), file, preview]),
+      el("div", { class: "sp-field" }, [el("label", { for: "sp-post-caption", text: "Chú thích" }), caption, count]),
+      error,
+      submit
+    ]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      error.classList.add("sp-hidden");
+      if (!pending) {
+        error.textContent = "Hãy chọn một ảnh để đăng.";
+        error.classList.remove("sp-hidden");
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = "Đang đăng...";
+      const res = await socialService.createPost(getAccount()?.staffId, pending, caption.value);
+      submit.disabled = false;
+      submit.textContent = "Đăng bài";
+      if (!res.success) {
+        error.textContent = res.message || "Không đăng được bài lúc này.";
+        error.classList.remove("sp-hidden");
+        return;
+      }
+      this.posts = [res.post, ...this.posts];
+      pending = null;
+      file.value = "";
+      caption.value = "";
+      count.textContent = `0/${CAPTION_MAX} ký tự`;
+      preview.classList.add("sp-hidden");
+      toast.success("Đã đăng bài. Khách thấy ngay trên hồ sơ công khai của bạn.");
+      this.renderPostGrid();
+    });
+
+    root.appendChild(form);
+    this.dom.postGrid = el("section", { class: "sp-post-section" });
+    root.appendChild(this.dom.postGrid);
+    this.renderPostGrid();
+  }
+
+  renderPostGrid() {
+    const grid = this.dom.postGrid;
+    if (!grid) return;
+    grid.innerHTML = "";
+    grid.appendChild(el("h2", { class: "sp-section-title", text: `Bài đã đăng (${this.posts.length})` }));
+    if (this.posts.length === 0) {
+      grid.appendChild(el("p", { class: "sp-empty", text: "Bạn chưa đăng bài nào. Ảnh đăng ở đây sẽ hiện trên hồ sơ công khai của bạn." }));
+      return;
+    }
+    const tiles = el("div", { class: "sp-post-grid" });
+    this.posts.forEach((post) => {
+      const del = el("button", { type: "button", class: "sp-btn sp-btn-small sp-post-del", "data-post-id": post.id, text: "Xóa" });
+      del.addEventListener("click", () => this.onDeletePost(post, del));
+      tiles.appendChild(
+        el("figure", { class: "sp-post", "data-post-id": post.id }, [
+          el("img", { src: postImageUrl(post), alt: post.caption || "Tác phẩm", loading: "lazy" }),
+          post.caption ? el("figcaption", { text: post.caption }) : null,
+          del
+        ])
+      );
+    });
+    grid.appendChild(tiles);
+  }
+
+  /** Bấm lần 1: hỏi lại trong 4 giây (xóa không hoàn tác được). Bấm lần 2: xóa. Không dựng lại cả tab để khỏi mất chữ đang gõ. */
+  async onDeletePost(post, btn) {
+    if (this.postDeleteId !== post.id) {
+      this.postDeleteId = post.id;
+      btn.textContent = "Bấm lại để xóa";
+      btn.classList.add("is-confirming");
+      clearTimeout(this.postDeleteTimer);
+      this.postDeleteTimer = setTimeout(() => {
+        this.postDeleteId = null;
+        btn.textContent = "Xóa";
+        btn.classList.remove("is-confirming");
+      }, CONFIRM_WINDOW_MS);
+      return;
+    }
+    clearTimeout(this.postDeleteTimer);
+    this.postDeleteId = null;
+    btn.disabled = true;
+    const res = await socialService.deletePost(post.id);
+    if (res.success) {
+      this.posts = this.posts.filter((p) => p.id !== post.id);
+      toast.success("Đã xóa bài đăng.");
+      this.renderPostGrid();
+    } else {
+      btn.disabled = false;
+      btn.textContent = "Xóa";
+      btn.classList.remove("is-confirming");
+      toast.error(res.message || "Không xóa được bài này.");
+    }
   }
 
   /* ---------------- Tab Hồ sơ ---------------- */
@@ -433,34 +641,67 @@ export class StaffPortal {
     const today = getSalonNow().date;
     const groups = groupAppointments(this.appointments, today);
 
+    // Thanh tab chính: Hôm nay · Lịch · Bài đăng · Hồ sơ
+    const activeMain = SCHEDULE_TABS.includes(this.tab) ? "schedule" : this.tab;
     this.dom.tabs.innerHTML = "";
-    [...TABS, PROFILE_TAB].forEach((tab) => {
-      const count = groups[tab.id]?.length ?? 0;
+    MAIN_TABS.forEach((tab) => {
+      const count = tab.id === "today" ? groups.today?.length ?? 0 : tab.id === "schedule" ? groups.upcoming?.length ?? 0 : 0;
       const btn = el("button", {
         type: "button",
-        class: `sp-tab${this.tab === tab.id ? " is-active" : ""}`,
+        class: "sh-tab",
         role: "tab",
-        "data-tab": tab.id,
-        text: count > 0 && tab.id !== "history" ? `${tab.label} (${count})` : tab.label
+        "aria-selected": String(activeMain === tab.id),
+        "data-tab": tab.id === "schedule" ? "schedule" : tab.id
       });
+      btn.innerHTML = `${tab.icon}<span>${tab.label}${count > 0 ? ` (${count})` : ""}</span>`;
       btn.addEventListener("click", () => {
-        this.tab = tab.id;
+        this.tab = tab.id === "schedule" ? this.lastSchedule : tab.id;
         this.renderAll();
       });
       this.dom.tabs.appendChild(btn);
     });
 
+    // Tab phụ của "Lịch": Sắp tới / Lịch sử (luôn có trong DOM, chỉ hiện khi đang ở mục Lịch)
+    this.dom.seg.innerHTML = "";
+    SCHEDULE_TABS.forEach((id) => {
+      const tab = TABS.find((t) => t.id === id);
+      const count = groups[id]?.length ?? 0;
+      const btn = el("button", {
+        type: "button",
+        class: `sp-seg-btn${this.tab === id ? " is-active" : ""}`,
+        role: "tab",
+        "aria-selected": String(this.tab === id),
+        "data-tab": id,
+        text: count > 0 && id !== "history" ? `${tab.label} (${count})` : tab.label
+      });
+      btn.addEventListener("click", () => {
+        this.tab = id;
+        this.lastSchedule = id;
+        this.renderAll();
+      });
+      this.dom.seg.appendChild(btn);
+    });
+    if (SCHEDULE_TABS.includes(this.tab)) this.lastSchedule = this.tab;
+
     const time = this.updatedAt ? this.updatedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "";
     this.dom.status.textContent = this.lastError || (time ? `Cập nhật lúc ${time}` : "Đang tải lịch...");
     this.dom.status.classList.toggle("sp-error", Boolean(this.lastError));
 
-    // Tab Hồ sơ chỉ đổi ẩn/hiện: KHÔNG dựng lại form khi cổng tự làm mới lịch (tránh mất chữ thợ đang gõ)
+    // Tab Hồ sơ và Bài đăng chỉ đổi ẩn/hiện: KHÔNG dựng lại form khi cổng tự làm mới lịch (tránh mất chữ thợ đang gõ)
     const onProfile = this.tab === PROFILE_TAB.id;
-    this.dom.list.classList.toggle("sp-hidden", onProfile);
+    const onPosts = this.tab === "posts";
+    const onList = !onProfile && !onPosts;
+    this.dom.list.classList.toggle("sp-hidden", !onList);
+    this.dom.seg.classList.toggle("sp-hidden", !SCHEDULE_TABS.includes(this.tab));
     this.dom.profile.classList.toggle("sp-hidden", !onProfile);
-    this.dom.status.classList.toggle("sp-hidden", onProfile);
+    this.dom.posts.classList.toggle("sp-hidden", !onPosts);
+    this.dom.status.classList.toggle("sp-hidden", !onList);
     if (onProfile) {
       this.ensureProfile();
+      return;
+    }
+    if (onPosts) {
+      this.ensurePosts();
       return;
     }
 

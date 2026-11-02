@@ -31,35 +31,44 @@
   <link rel="stylesheet" href="/src/styles/components/badge.css">
   <link rel="stylesheet" href="/src/styles/components/toast.css">
   <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <link rel="stylesheet" href="/src/styles/global/shell.css">
   <link rel="stylesheet" href="/src/styles/pages/booking.css">
 </head>
 <body>
 
-  <!-- Luxury Sticky Header -->
-  <header class="booking-header luxury-header">
-    <div class="container d-flex justify-between align-center">
-      <div class="d-flex align-center" style="gap: var(--space-4);">
-        <a id="back-to-landing" href="http://localhost:5174/" class="btn-luxury-back" aria-label="Về trang chủ Khám phá">
-          <span class="back-arrow">&larr;</span> <span data-i18n="common.backToHome">Về trang chủ</span>
-        </a>
-        <div class="luxury-brand-logo">
-          <span class="logo-mark">B</span>
-          <span class="logo-text">BongBeauty</span>
+  <!-- Thanh đầu chung (cùng khung với /team, /me): liên kết trái, logo giữa, tài khoản phải; dưới 1024px dùng hamburger -->
+  <header class="app-header" id="app-header">
+    <div class="ah-bar">
+      <nav class="ah-nav" aria-label="Điều hướng chính">
+        <a class="ah-link" id="back-to-landing" href="http://localhost:5174/" data-i18n="shell.nav.discover">Khám phá</a>
+        <a class="ah-link" href="/booking.html" aria-current="page" data-i18n="shell.nav.services">Dịch vụ</a>
+        <a class="ah-link" href="/team" data-i18n="shell.nav.team">Đội ngũ</a>
+      </nav>
+      <a class="ah-logo" href="/booking.html" aria-label="BongBeauty">B</a>
+      <div class="ah-actions">
+        <button type="button" class="sh-pill sh-pill--quiet ah-lookup" id="btn-open-lookup"><span data-i18n="booking.lookupBtn">Tra cứu lịch hẹn</span></button>
+        <span id="account-area" class="ah-account"></span>
+        <div class="ah-tools">
+          <button class="btn btn-sm btn-lang-toggle is-active" data-action="change-lang" data-lang="vi" type="button">VI</button>
+          <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="en" type="button">EN</button>
+          <button type="button" class="btn btn-sm btn-lang-toggle" id="theme-toggle" aria-label="Đổi giao diện sáng hoặc tối" data-i18n="shell.nav.themeShort">Sáng/Tối</button>
         </div>
-      </div>
-      <div class="header-actions-wrap d-flex align-center" style="gap: var(--space-2);">
-        <!-- Nút Đăng nhập / tài khoản (chỉ chế độ Supabase; booking.page.js vẽ vào đây) -->
-        <span id="account-area"></span>
-        <button type="button" class="btn btn-sm btn-outline" id="btn-open-lookup" style="font-size: var(--font-size-xs); display: flex; align-items: center; gap: 4px; border-color: var(--color-gold); color: var(--color-gold-dark, #e07a84);">
-          🔍 <span data-i18n="booking.lookupBtn">Tra cứu lịch hẹn</span>
-        </button>
-        <button class="btn btn-sm btn-lang-toggle is-active" data-action="change-lang" data-lang="vi">VI</button>
-        <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="en">EN</button>
-        <button type="button" class="btn btn-sm btn-lang-toggle" id="theme-toggle" aria-label="Đổi giao diện sáng hoặc tối">Sáng/Tối</button>
+        <button class="ah-burger" type="button" aria-expanded="false" aria-controls="ah-drawer" aria-label="Mở menu"><span></span><span></span></button>
       </div>
     </div>
-    
-    <!-- Thanh chỉ báo tiến trình 4 bước Luxury -->
+    <div class="ah-drawer" id="ah-drawer" hidden>
+      <a class="ah-link" data-drawer-landing href="http://localhost:5174/" data-i18n="shell.nav.discover">Khám phá</a>
+      <a class="ah-link" href="/booking.html" aria-current="page" data-i18n="shell.nav.services">Dịch vụ</a>
+      <a class="ah-link" href="/team" data-i18n="shell.nav.team">Đội ngũ</a>
+      <button class="ah-link" type="button" data-open-lookup data-i18n="shell.nav.myBookings" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--sh-border);cursor:pointer">Lịch của tôi</button>
+      <div class="ah-drawer-tools">
+        <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="vi" type="button">VI</button>
+        <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="en" type="button">EN</button>
+        <button class="btn btn-sm btn-lang-toggle" data-action="toggle-theme" type="button" data-i18n="shell.nav.themeShort">Sáng/Tối</button>
+      </div>
+    </div>
+
+    <!-- Thanh chỉ báo tiến trình 4 bước -->
     <div class="booking-progress-strip">
       <div class="container progress-steps-bar">
         <div class="progress-step is-active" id="progress-step-1">
@@ -364,6 +373,7 @@
   </footer>
 
   <!-- Scripts -->
+  <script type="module" src="/src/components/app-header.js"></script>
   <script type="module" src="/src/main.js"></script>
   <script type="module" src="/src/pages/booking.page.js"></script>
 </body>
