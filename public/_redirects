@@ -1,3 +1,10 @@
-# Netlify / Cloudflare Pages: mọi đường dẫn /admin/* (không phải file tĩnh) trả về shell của Admin SPA.
-/admin/*  /admin/index.html  200
+# Cloudflare Pages: các trang con của Admin SPA trả về shell /admin/ (URL giữ nguyên, router trong JS tự chọn trang).
+# Không dùng "/admin/* /admin/index.html 200": Cloudflare coi là vòng lặp và bỏ qua luật.
+/admin/appointments  /admin/  200
+/admin/categories    /admin/  200
+/admin/services      /admin/  200
+/admin/staff         /admin/  200
+/admin/customers     /admin/  200
+/admin/vouchers      /admin/  200
+/admin/accounts      /admin/  200
 /staff  /staff/index.html  200
