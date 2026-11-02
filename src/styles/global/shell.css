@@ -90,7 +90,7 @@ body.sh-body {
 .ah-link:hover { color: var(--sh-accent); }
 .ah-link[aria-current="page"] { color: var(--sh-accent); border-bottom-color: var(--sh-accent); }
 .ah-logo {
-  width: 40px; height: 40px; border-radius: 6px; background: var(--sh-accent); color: var(--sh-accent-ink);
+  width: 40px; height: 40px; border-radius: 10px; background: var(--sh-accent); color: var(--sh-accent-ink);
   display: flex; align-items: center; justify-content: center; text-decoration: none;
   font: 400 26px/1 var(--sh-display);
 }

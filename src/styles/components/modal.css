@@ -187,3 +187,94 @@
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   HỘP THOẠI TÀI KHOẢN (Đăng nhập / Đăng ký / Hồ sơ)
+   Nằm trong .modal-dialog nền trắng nên tự khai báo màu chữ, nhãn, ô nhập, nút
+   (không phụ thuộc booking.css để /me, /team, /staff hiển thị giống /booking).
+   ========================================================================== */
+.auth-dialog {
+  color: var(--color-charcoal, #27272a);
+}
+
+.auth-dialog .form-group {
+  margin-bottom: var(--space-3);
+}
+
+.auth-dialog .form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--font-size-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--color-gray-600, #52525b);
+}
+
+.auth-dialog .form-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid var(--color-gray-300, #d4d4d8);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--color-charcoal, #27272a);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.auth-dialog .form-input:focus {
+  border-color: var(--lux-gold, #ff98a2);
+  box-shadow: 0 0 0 3px var(--lux-gold-glow, rgba(255, 152, 162, 0.25));
+  outline: none;
+}
+
+.auth-dialog .btn-outline,
+.modal-footer .btn-outline {
+  color: var(--color-charcoal, #27272a);
+  border-color: var(--color-gray-300, #d4d4d8);
+}
+
+.auth-dialog .btn-block {
+  width: 100%;
+}
+
+.modal-dialog .btn-luxury-gold {
+  background-color: var(--lux-gold, #ff98a2);
+  color: #09090b;
+  border: 1px solid var(--lux-gold, #ff98a2);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modal-dialog .btn-luxury-gold:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-dialog .btn-block + .btn-block {
+  margin-top: var(--space-2);
+}
+
+.auth-tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.auth-tab {
+  padding: 6px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-gray-300, #d4d4d8);
+  background: #ffffff;
+  color: var(--color-charcoal, #27272a);
+  font-size: var(--font-size-sm);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.auth-tab.is-active {
+  background: var(--lux-gold, #ff98a2);
+  border-color: var(--lux-gold, #ff98a2);
+  color: #09090b;
+  font-weight: 600;
+}

@@ -25,8 +25,9 @@ class ToastManager {
    * @param {string} message Nội dung thông báo
    * @param {"success"|"error"|"warning"|"info"} [type="info"]
    * @param {number} [duration=3500] Thời gian tự đóng (ms)
+   * @param {{ actionLabel?: string, onAction?: () => void }} [options] Nút hành động tùy chọn (bấm xong toast tự đóng)
    */
-  show(message, type = "info", duration = 3500) {
+  show(message, type = "info", duration = 3500, options = {}) {
     if (!this.container) this.init();
 
     const toast = document.createElement("div");
@@ -35,6 +36,18 @@ class ToastManager {
     const textSpan = document.createElement("span");
     textSpan.textContent = message;
     toast.appendChild(textSpan);
+
+    if (options.actionLabel && typeof options.onAction === "function") {
+      const actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      actionBtn.className = "toast-action";
+      actionBtn.textContent = options.actionLabel;
+      actionBtn.addEventListener("click", () => {
+        options.onAction();
+        this.dismiss(toast);
+      });
+      toast.appendChild(actionBtn);
+    }
 
     const closeBtn = document.createElement("button");
     closeBtn.className = "toast-close";

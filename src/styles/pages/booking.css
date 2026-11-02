@@ -839,54 +839,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 }
 
-/* ========================================================================
-   HỘP THOẠI TÀI KHOẢN (Đăng nhập / Đăng ký / Hồ sơ)
-   Nằm trong .modal-dialog nền trắng nên đảo lại màu chữ, nhãn, ô nhập của giao diện tối.
-   ======================================================================== */
-.auth-dialog {
-  color: var(--color-charcoal, #27272a);
-}
-
-.auth-dialog .form-label {
-  color: var(--color-gray-600, #52525b);
-  font-weight: 500;
-}
-
-.auth-dialog .form-input {
-  background: #ffffff;
-  color: var(--color-charcoal, #27272a);
-  border: 1px solid var(--color-gray-300, #d4d4d8);
-}
-
-.auth-dialog .form-input:focus {
-  border-color: var(--lux-gold);
-  box-shadow: 0 0 0 3px var(--lux-gold-glow);
-  outline: none;
-}
-
-.auth-tabs {
-  display: flex;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.auth-tab {
-  padding: 6px 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-gray-300, #d4d4d8);
-  background: #ffffff;
-  color: var(--color-charcoal, #27272a);
-  font-size: var(--font-size-sm);
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.auth-tab.is-active {
-  background: var(--lux-gold);
-  border-color: var(--lux-gold);
-  color: #09090b;
-  font-weight: 600;
-}
+/* Hộp thoại tài khoản (.auth-dialog, .auth-tabs): style nằm trong components/modal.css để mọi trang dùng chung */
 
 /* ---- Pha 7A: ảnh dịch vụ, ảnh chuyên viên (theo landing: nền đen, accent hồng, Anton uppercase) ---- */
 .service-card-media {
@@ -998,12 +951,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .service-card-price { margin-left: auto; }
 
 .staff-cards-grid {
-  display: flex; gap: var(--space-4); overflow-x: auto;
-  padding-bottom: var(--space-2); scroll-snap-type: x proximity;
+  display: grid; gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
 }
 .staff-card {
-  flex: none; width: 132px; border: 0; background: transparent;
-  padding: var(--space-2); scroll-snap-align: start;
+  min-width: 0; border: 0; background: transparent;
+  padding: var(--space-2);
 }
 .staff-card:hover { transform: none; background: transparent; }
 .staff-card.is-selected { box-shadow: none; background: transparent; }
@@ -1118,6 +1071,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   text-transform: uppercase; letter-spacing: 0.02em; color: var(--lux-gold);
 }
 .cal-grid { gap: 0; }
+.cal-grid > :nth-child(7n) { border-right: 0; } /* cột cuối: viền phải đã có ở khung .cal */
 .cal-wd {
   padding: 8px 0; background: var(--lux-gold-bg); color: var(--lux-gold);
   font-size: 12px; font-weight: 600; text-transform: uppercase;
@@ -1164,7 +1118,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background: var(--color-gold); color: #000; font-size: var(--font-size-xs); font-weight: 600; text-decoration: none; }
 .role-pill:hover { background: var(--color-gold-light); }
 .role-pill:focus-visible { outline: 2px solid var(--color-gold-light); outline-offset: 2px; }
-.auth-dialog .btn-block + .btn-block { margin-top: var(--space-2); }
 .app-footer { border-top: 1px solid var(--lux-border); margin-top: var(--space-8, 48px);
   padding: var(--space-5) 0 calc(var(--space-8, 48px) + 56px); font-size: var(--font-size-xs); color: var(--lux-text-muted); }
 .app-footer-inner { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; }

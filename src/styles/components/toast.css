@@ -38,6 +38,25 @@
 .toast-warning { border-left-color: var(--color-warning); }
 .toast-info { border-left-color: var(--color-info); }
 
+.toast-action {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-charcoal);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.toast-action:hover {
+  border-color: var(--color-gold);
+}
+.toast-action:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
 .toast-close {
   color: var(--color-gray-400);
   font-size: var(--font-size-lg);

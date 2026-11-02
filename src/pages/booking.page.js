@@ -479,19 +479,14 @@ export class BookingPageController {
   }
 
   showDraftNotice() {
-    const box = document.getElementById("draft-notice");
-    if (!box) return;
-    box.classList.remove("d-none");
-    const btn = document.getElementById("btn-discard-draft");
-    if (btn && !btn.dataset.bound) {
-      btn.dataset.bound = "1";
-      btn.addEventListener("click", () => {
+    toast.show("Đã khôi phục thông tin đặt lịch dở dang lần trước của quý khách.", "info", 9000, {
+      actionLabel: "Bắt đầu lại",
+      onAction: () => {
         clearTimeout(this.draftTimer);
         store.clearBookingDraft();
-        box.classList.add("d-none");
         this.resetBookingForm();
-      });
-    }
+      }
+    });
   }
 
   /* ---------------- Banner mất mạng ---------------- */
@@ -848,6 +843,7 @@ export class BookingPageController {
       const label = fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }, new Date(Date.UTC(y, m - 1, d)));
       cells += `<button type="button" class="${cls}" data-date="${iso}" aria-label="${label}" aria-pressed="${iso === this.state.date}" ${off ? "disabled" : ""}>${d}</button>`;
     }
+    cells += '<span class="cal-blank"></span>'.repeat((7 - ((lead + daysInMonth) % 7)) % 7); // đủ hàng cuối để lưới kín viền
     host.innerHTML = `
       <div class="cal-head">
         <button type="button" class="cal-nav" data-cal-nav="-1" aria-label="Tháng trước" ${monthKey <= min.slice(0, 7) ? "disabled" : ""}>&larr;</button>
