@@ -45,14 +45,9 @@ export default defineConfig({
         main: resolve(__dirname, "index.html"),
         booking: resolve(__dirname, "booking.html"),
         staff: resolve(__dirname, "staff/index.html"),
-        admin: resolve(__dirname, "admin/index.html"),
-        admin_categories: resolve(__dirname, "admin/categories.html"),
-        admin_services: resolve(__dirname, "admin/services.html"),
-        admin_appointments: resolve(__dirname, "admin/appointments.html"),
-        admin_staff: resolve(__dirname, "admin/staff.html"),
-        admin_customers: resolve(__dirname, "admin/customers.html"),
-        admin_vouchers: resolve(__dirname, "admin/vouchers.html"),
-        admin_accounts: resolve(__dirname, "admin/accounts.html")
+        // Chỉ build shell của Admin SPA. Các trang cũ admin/<trang>.html (chỉ để chuyển hướng) KHÔNG đưa vào dist:
+        // trên Cloudflare Pages, file thật admin/appointments.html thắng luật _redirects và tự chuyển hướng về chính nó (vòng lặp).
+        admin: resolve(__dirname, "admin/index.html")
       }
     }
   }
