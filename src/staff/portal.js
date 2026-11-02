@@ -120,6 +120,7 @@ export class StaffPortal {
 
     this.renderShell(profile);
     this.refresh();
+    this.ensureProfile(); // nạp hồ sơ ngay để ảnh đại diện đầu trang hiện sau khi tải lại, không chờ mở tab Hồ sơ
     this.pollTimer = setInterval(() => {
       if (document.visibilityState === "visible") this.refresh();
     }, this.pollMs);

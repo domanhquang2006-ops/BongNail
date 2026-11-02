@@ -149,10 +149,20 @@ describe("giao diện /staff/ — tab Hồ sơ", () => {
     await flush();
   };
 
-  it("chỉ tải hồ sơ khi mở tab; hồ sơ ẩn thì hiện banner vàng; nhóm theo danh mục; chỉ tick dịch vụ còn hiển thị", async () => {
+  it("tải hồ sơ ngay khi vào cổng (một lần, mở tab không tải lại); ảnh đại diện đầu trang hiện sau khi tải lại", async () => {
+    fetchStaffSelfSetup.mockResolvedValue(setup(staffRow({ avatarUrl: "assets/images/a.jpg" })));
+    await start();
+    expect(fetchStaffSelfSetup).toHaveBeenCalledTimes(1);
+    expect(root.querySelector(".sp-avatar-big").style.backgroundImage).toContain("/assets/images/a.jpg");
+    expect(root.querySelector(".sp-avatar-big").textContent).toBe("");
+
+    await openProfile();
+    expect(fetchStaffSelfSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it("hồ sơ ẩn thì hiện banner vàng; nhóm theo danh mục; chỉ tick dịch vụ còn hiển thị", async () => {
     fetchStaffSelfSetup.mockResolvedValue(setup(staffRow({ assignedServiceIds: ["srv_2", "srv_da_tam_ngung"] })));
     await start();
-    expect(fetchStaffSelfSetup).not.toHaveBeenCalled();
 
     await openProfile();
     expect(fetchStaffSelfSetup).toHaveBeenCalledTimes(1);
