@@ -195,6 +195,7 @@ export class StaffPortal {
     };
 
     const initials = (profile.fullName || profile.email || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(-2).toUpperCase();
+    this.dom.avatarBig = el("div", { class: "sp-avatar-big", "aria-hidden": "true", text: initials });
     const out = el("button", { type: "button", class: "sp-btn sp-btn-small", id: "sp-logout", text: "Đăng xuất" });
     out.addEventListener("click", () => logout());
 
@@ -203,7 +204,7 @@ export class StaffPortal {
         el("header", { class: "sp-header" }, [
           el("div", { class: "sp-cover", "aria-hidden": "true" }),
           el("div", { class: "sp-id" }, [
-            el("div", { class: "sp-avatar-big", "aria-hidden": "true", text: initials }),
+            this.dom.avatarBig,
             el("div", { class: "sp-who" }, [
               this.dom.user,
               el("div", { class: "sp-brand", text: "BongBeauty · Nhân viên" })
@@ -218,6 +219,14 @@ export class StaffPortal {
       ])
     );
     this.renderAll();
+  }
+
+  /** Đổi ảnh tròn ở đầu trang từ chữ cái viết tắt sang ảnh đại diện thật (không có ảnh thì giữ chữ cái) */
+  setHeaderAvatar(url) {
+    const a = this.dom.avatarBig;
+    if (!a || !url) return;
+    a.style.backgroundImage = `url(${JSON.stringify(url)})`;
+    a.textContent = "";
   }
 
   async refresh() {
@@ -253,6 +262,7 @@ export class StaffPortal {
       return;
     }
     this.profileState = "ready";
+    this.setHeaderAvatar(resolveImageUrl(res.staff.avatarUrl));
     this.renderProfileForm(res.staff, res.groups);
   }
 
@@ -395,6 +405,7 @@ export class StaffPortal {
           return;
         }
         staff.avatarUrl = avatarPath;
+        this.setHeaderAvatar(resolveImageUrl(avatarPath));
         staff.bio = bioInput.value.trim();
         pendingAvatar = null;
       }

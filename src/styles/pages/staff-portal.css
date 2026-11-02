@@ -182,3 +182,15 @@
 .sp-who { flex: 1; min-width: 0; padding-bottom: 4px; }
 .sp-who .sp-user { font-size: var(--font-size-lg, 18px); font-weight: 600; color: #1f1b1b; word-break: normal; overflow-wrap: anywhere; }
 .sp-who .sp-brand { font-size: var(--font-size-sm, 13px); font-weight: 400; color: var(--color-gray-500, #6b7280); }
+
+/* ---- Pha 7A-G: tên không đè ảnh bìa, ảnh đại diện đầu trang, nút chọn tệp ---- */
+.sp-id { align-items: flex-start; }
+.sp-who { padding-top: 38px; padding-bottom: 0; }
+.sp-id > .sp-btn { align-self: flex-start; margin-top: 40px; }
+.sp-avatar-big { background-size: cover; background-position: center; }
+.sp-file::file-selector-button {
+  font: inherit; font-size: var(--font-size-sm); font-weight: 600; cursor: pointer;
+  padding: 8px 14px; margin-right: var(--space-3); border: 0; border-radius: 999px;
+  background: var(--color-gold); color: #1f2220;
+}
+.sp-file::file-selector-button:hover { background: var(--color-gold-light); }
