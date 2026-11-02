@@ -12,7 +12,8 @@ import { startAccount, getAccount, refreshAccount, onAccountChange, loginWithPas
 import { ROLES, homePathForRole } from "../lib/auth.js";
 import { staffPortalService, groupAppointments, nextActionFor } from "../services/staff-portal.service.js";
 import { staffProfileService, NAME_MAX } from "../services/staff-profile.service.js";
-import { validateImageFile, resolveImageUrl } from "../services/media.service.js";
+import { resolveImageUrl } from "../services/media.service.js";
+import { createMediaPicker } from "../components/media-picker.js";
 import { socialService, postImageUrl, CAPTION_MAX } from "../services/social.service.js";
 import { toggleTheme } from "../components/app-header.js";
 import { formatDate, formatCurrency } from "../utils/formatters.js";
@@ -320,8 +321,22 @@ export class StaffPortal {
 
     // Ảnh mới: xem trước ngay, nén và tải lên khi bấm Đăng bài
     let pending = null;
-    const file = el("input", { id: "sp-post-file", type: "file", class: "sp-file", accept: "image/jpeg,image/png,image/webp" });
-    const preview = el("img", { class: "sp-post-preview sp-hidden", id: "sp-post-preview", alt: "Xem trước ảnh bài đăng" });
+    const error = el("p", { class: "sp-error sp-hidden", role: "alert", id: "sp-post-error" });
+    const picker = createMediaPicker({
+      inputId: "sp-post-file",
+      previewId: "sp-post-preview",
+      hiddenClass: "sp-hidden",
+      onSelect: (chosen) => {
+        pending = chosen;
+      },
+      onRemove: () => {
+        pending = null;
+      },
+      onError: (message) => {
+        error.textContent = message;
+        error.classList.toggle("sp-hidden", !message);
+      }
+    });
     const caption = el("textarea", {
       id: "sp-post-caption",
       class: "sp-input sp-textarea",
@@ -330,36 +345,15 @@ export class StaffPortal {
       placeholder: "Vài dòng về tác phẩm: kiểu nail, dịch vụ, cảm hứng..."
     });
     const count = el("p", { class: "sp-hint sp-muted", id: "sp-post-count", text: `0/${CAPTION_MAX} ký tự` });
-    const error = el("p", { class: "sp-error sp-hidden", role: "alert", id: "sp-post-error" });
     const submit = el("button", { type: "submit", class: "sp-btn sp-btn-primary sp-btn-block", id: "sp-post-submit", text: "Đăng bài" });
 
-    file.addEventListener("change", () => {
-      const chosen = file.files[0];
-      const message = chosen ? validateImageFile(chosen) : "";
-      if (message) {
-        error.textContent = message;
-        error.classList.remove("sp-hidden");
-        file.value = "";
-        pending = null;
-        preview.classList.add("sp-hidden");
-        return;
-      }
-      error.classList.add("sp-hidden");
-      pending = chosen || null;
-      if (chosen) {
-        preview.src = URL.createObjectURL(chosen);
-        preview.classList.remove("sp-hidden");
-      } else {
-        preview.classList.add("sp-hidden");
-      }
-    });
     caption.addEventListener("input", () => {
       count.textContent = `${caption.value.length}/${CAPTION_MAX} ký tự`;
     });
 
     const form = el("form", { id: "sp-post-form", class: "sp-post-form", novalidate: "novalidate" }, [
       el("h2", { class: "sp-section-title", text: "Đăng thành quả mới" }),
-      el("div", { class: "sp-field" }, [el("label", { for: "sp-post-file", text: "Ảnh" }), file, preview]),
+      picker.root,
       el("div", { class: "sp-field" }, [el("label", { for: "sp-post-caption", text: "Chú thích" }), caption, count]),
       error,
       submit
@@ -374,7 +368,9 @@ export class StaffPortal {
       }
       submit.disabled = true;
       submit.textContent = "Đang đăng...";
+      picker.setBusy(true);
       const res = await socialService.createPost(getAccount()?.staffId, pending, caption.value);
+      picker.setBusy(false);
       submit.disabled = false;
       submit.textContent = "Đăng bài";
       if (!res.success) {
@@ -384,10 +380,9 @@ export class StaffPortal {
       }
       this.posts = [res.post, ...this.posts];
       pending = null;
-      file.value = "";
+      picker.clear();
       caption.value = "";
       count.textContent = `0/${CAPTION_MAX} ký tự`;
-      preview.classList.add("sp-hidden");
       toast.success("Đã đăng bài. Khách thấy ngay trên hồ sơ công khai của bạn.");
       this.renderPostGrid();
     });
@@ -506,26 +501,23 @@ export class StaffPortal {
     // Ảnh đại diện: xem trước ngay, tải lên khi bấm Lưu
     let pendingAvatar = null;
     const currentAvatar = resolveImageUrl(staff.avatarUrl);
-    const avatarPreview = el("img", { class: "sp-avatar", id: "sp-avatar-preview", alt: "Ảnh đại diện hiện tại", ...(currentAvatar ? { src: currentAvatar } : {}) });
-    if (!currentAvatar) avatarPreview.classList.add("sp-hidden");
-    const avatarInput = el("input", { id: "sp-avatar", type: "file", class: "sp-file", accept: "image/jpeg,image/png,image/webp" });
-    avatarInput.addEventListener("change", () => {
-      const file = avatarInput.files[0];
-      const message = file ? validateImageFile(file) : "";
-      if (message) {
+    const avatarPicker = createMediaPicker({
+      inputId: "sp-avatar",
+      previewId: "sp-avatar-preview",
+      shape: "circle",
+      hiddenClass: "sp-hidden",
+      title: "Đổi ảnh",
+      hint: "",
+      allowRemove: false,
+      onSelect: (chosen) => {
+        pendingAvatar = chosen;
+      },
+      onError: (message) => {
         error.textContent = message;
-        error.classList.remove("sp-hidden");
-        avatarInput.value = "";
-        pendingAvatar = null;
-        return;
-      }
-      error.classList.add("sp-hidden");
-      pendingAvatar = file || null;
-      if (file) {
-        avatarPreview.src = URL.createObjectURL(file);
-        avatarPreview.classList.remove("sp-hidden");
+        error.classList.toggle("sp-hidden", !message);
       }
     });
+    avatarPicker.setPreview(currentAvatar);
 
     // Giới thiệu: tối đa 300 ký tự, đếm ký tự ngay khi gõ
     const bioInput = el("textarea", { id: "sp-bio", class: "sp-input sp-textarea", rows: "4", maxlength: "300", placeholder: "Vài dòng giới thiệu về bạn: kinh nghiệm, thế mạnh..." });
@@ -566,8 +558,10 @@ export class StaffPortal {
       banner,
       el("div", { class: "sp-field" }, [
         el("label", { for: "sp-avatar", text: "Ảnh đại diện" }),
-        el("div", { class: "sp-avatar-row" }, [avatarPreview, avatarInput]),
-        el("p", { class: "sp-hint sp-muted", text: "Ảnh JPG, PNG hoặc WebP, sẽ được thu nhỏ trước khi tải lên." })
+        el("div", { class: "sp-avatar-row" }, [
+          avatarPicker.root,
+          el("p", { class: "sp-hint sp-muted", text: "Ảnh JPG, PNG hoặc WebP, sẽ được thu nhỏ trước khi tải lên." })
+        ])
       ]),
       el("div", { class: "sp-field" }, [el("label", { for: "sp-name", text: "Tên hiển thị" }), nameInput]),
       el("div", { class: "sp-field" }, [

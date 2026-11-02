@@ -166,8 +166,8 @@
 
 /* ---- Ảnh đại diện và giới thiệu (Pha 7A) ---- */
 .sp-avatar-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.sp-avatar-row .sp-hint { flex: 1; min-width: 160px; margin: 0; }
 .sp-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--color-gray-100, #f3f4f6); flex: none; }
-.sp-file { font: inherit; font-size: var(--font-size-sm); max-width: 100%; }
 .sp-textarea { resize: vertical; min-height: 96px; line-height: 1.5; }
 
 /* ---- Pha 7A-C: đầu trang thợ theo mẫu hồ sơ (ảnh bìa, vòng tròn tên, tên đậm) ---- */
@@ -188,12 +188,6 @@
 .sp-who { padding-top: 38px; padding-bottom: 0; }
 .sp-id > .sp-btn { align-self: flex-start; margin-top: 40px; }
 .sp-avatar-big { background-size: cover; background-position: center; }
-.sp-file::file-selector-button {
-  font: inherit; font-size: var(--font-size-sm); font-weight: 600; cursor: pointer;
-  padding: 8px 14px; margin-right: var(--space-3); border: 0; border-radius: 999px;
-  background: var(--color-gold); color: #1f2220;
-}
-.sp-file::file-selector-button:hover { background: var(--color-gold-light); }
 
 /* ===== U3: cổng nhân viên cùng khung và màu với app khách (token --sh-*), tab dưới hoặc thanh bên trái ===== */
 .sp-body { color: var(--sh-text); font-family: var(--sh-font); }
@@ -255,15 +249,11 @@
 .sp-check-meta { color: var(--sh-muted); }
 .sp-check input { accent-color: var(--sh-accent); }
 .sp-avatar { background: var(--sh-surface-2); }
-.sp-file { color: var(--sh-text-2); }
-.sp-file::file-selector-button { background: var(--sh-accent); color: var(--sh-accent-ink); }
-.sp-file::file-selector-button:hover { background: var(--sh-accent-hover); }
 
 /* Tab Bài đăng */
 .sp-posts { display: flex; flex-direction: column; gap: 22px; }
-.sp-post-form { display: flex; flex-direction: column; gap: 12px; }
+.sp-post-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--sh-surface); border: 1px solid var(--sh-border); border-radius: var(--sh-radius); }
 .sp-section-title { margin: 0 0 4px; font: 600 13px/1.3 var(--sh-font); color: var(--sh-muted); letter-spacing: 0.02em; }
-.sp-post-preview { max-width: 100%; max-height: 280px; border-radius: 12px; margin-top: 10px; display: block; object-fit: contain; background: var(--sh-surface-2); }
 .sp-post-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 768px) { .sp-post-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
 .sp-post { position: relative; margin: 0; border-radius: 12px; overflow: hidden; background: var(--sh-surface); border: 1px solid var(--sh-border); }
