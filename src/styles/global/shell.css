@@ -224,5 +224,11 @@ body.sh-body {
   min-height: 32px; padding: 0 12px; border-radius: 999px; background: transparent; color: var(--sh-text-2);
   border: 1px solid var(--sh-border-strong); font: 600 12px/1 var(--sh-font); cursor: pointer;
 }
-.ah-tools .btn:hover, .ah-drawer-tools .btn:hover { border-color: var(--sh-text); color: var(--sh-text); }
+.ah-tools .btn:hover:not(:disabled), .ah-drawer-tools .btn:hover:not(:disabled) { background-color: transparent; border-color: var(--sh-text); color: var(--sh-text); }
 .ah-tools .btn.btn-primary, .ah-drawer-tools .btn.btn-primary { background: var(--sh-accent); border-color: var(--sh-accent); color: var(--sh-accent-ink); }
+.ah-tools .btn.btn-primary:hover:not(:disabled), .ah-drawer-tools .btn.btn-primary:hover:not(:disabled) { background-color: var(--sh-accent); border-color: var(--sh-accent); color: var(--sh-accent-ink); }
+
+/* Nút đổi sáng/tối: một nút tròn, icon đổi theo giao diện (tối hiện mặt trời, sáng hiện trăng) */
+.ah-tools .ah-theme, .ah-drawer-tools .ah-theme { width: 32px; padding: 0; }
+.ah-theme svg { width: 16px; height: 16px; display: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="light"]) .ah-theme .ah-theme-sun, :root[data-theme="light"] .ah-theme .ah-theme-moon { display: block; }

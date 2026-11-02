@@ -568,7 +568,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
   position: sticky;
   top: 130px;
+  /* Cao hơn màn hình thì cuộn bên trong thẻ; nút xác nhận dính đáy thẻ nên luôn bấm được */
+  max-height: calc(100dvh - 130px - var(--space-4));
+  overflow-y: auto;
 }
+
+/* Cột cao bằng cả hàng của lưới (mặc định chỉ cao bằng thẻ) để sticky có chỗ chạy khi cuộn trang */
+.booking-summary-column { align-self: stretch; }
+
+.booking-summary-card .btn-block { position: sticky; bottom: 0; }
 
 .summary-card-title {
   font-family: 'Noto Serif', serif;

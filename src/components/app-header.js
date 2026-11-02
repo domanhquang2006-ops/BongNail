@@ -26,6 +26,11 @@ export function getLandingUrl(win = window) {
   }
 }
 
+/** Icon nút đổi sáng/tối: tối hiện mặt trời, sáng hiện trăng (CSS chọn icon theo data-theme) */
+const THEME_ICONS =
+  '<svg class="ah-theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>' +
+  '<svg class="ah-theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
 /** HTML của thanh đầu. active: "team" | "booking" | "me" | "". */
 export function appHeaderHtml({ active = "" } = {}) {
   const cur = (name) => (active === name ? ' aria-current="page"' : "");
@@ -44,7 +49,7 @@ export function appHeaderHtml({ active = "" } = {}) {
         <div class="ah-tools">
           <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="vi" type="button">VI</button>
           <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="en" type="button">EN</button>
-          <button class="btn btn-sm btn-lang-toggle" data-action="toggle-theme" type="button" aria-label="${t("shell.nav.theme")}" data-i18n="shell.nav.themeShort">Sáng/Tối</button>
+          <button class="btn btn-sm btn-lang-toggle ah-theme" data-action="toggle-theme" type="button" aria-label="${t("shell.nav.theme")}" data-i18n="shell.nav.theme" data-i18n-attr="aria-label">${THEME_ICONS}</button>
         </div>
         <button class="ah-burger" type="button" aria-expanded="false" aria-controls="ah-drawer" aria-label="${t("shell.nav.menu")}"><span></span><span></span></button>
       </div>
@@ -57,7 +62,7 @@ export function appHeaderHtml({ active = "" } = {}) {
       <div class="ah-drawer-tools">
         <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="vi" type="button">VI</button>
         <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="en" type="button">EN</button>
-        <button class="btn btn-sm btn-lang-toggle" data-action="toggle-theme" type="button" data-i18n="shell.nav.themeShort">Sáng/Tối</button>
+        <button class="btn btn-sm btn-lang-toggle ah-theme" data-action="toggle-theme" type="button" aria-label="${t("shell.nav.theme")}" data-i18n="shell.nav.theme" data-i18n-attr="aria-label">${THEME_ICONS}</button>
       </div>
     </div>
   </header>`;

@@ -46,6 +46,22 @@ describe("appHeaderHtml", () => {
   });
 });
 
+describe("nút đổi sáng/tối dạng icon", () => {
+  it("cả thanh công cụ và ngăn kéo có một nút tròn chứa icon mặt trời và trăng, không còn chữ, có nhãn đọc màn hình", () => {
+    document.body.innerHTML = appHeaderHtml();
+    const buttons = document.querySelectorAll('[data-action="toggle-theme"]');
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((btn) => {
+      expect(btn.classList.contains("ah-theme")).toBe(true);
+      expect(btn.querySelector(".ah-theme-sun")).toBeTruthy();
+      expect(btn.querySelector(".ah-theme-moon")).toBeTruthy();
+      expect(btn.textContent.trim()).toBe("");
+      expect(btn.getAttribute("aria-label")).toBeTruthy();
+      expect(btn.getAttribute("data-i18n-attr")).toBe("aria-label");
+    });
+  });
+});
+
 describe("initAppHeader", () => {
   beforeEach(() => {
     document.body.innerHTML = appHeaderHtml({ active: "me" });
