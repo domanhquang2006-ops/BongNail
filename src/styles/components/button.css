@@ -12,7 +12,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   border-radius: var(--radius-sm);
-  transition: all var(--transition-fast);
+  transition: background-color 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo), color 300ms var(--ease-out-expo), opacity 300ms var(--ease-out-expo);
   white-space: nowrap;
   user-select: none;
   border: 1px solid transparent;
@@ -32,7 +32,6 @@
 }
 .btn-primary:hover:not(:disabled) {
   background-color: var(--color-charcoal-dark);
-  box-shadow: var(--shadow-md);
 }
 
 /* Accent Button (Gold / Bronze) */
@@ -42,7 +41,6 @@
 }
 .btn-accent:hover:not(:disabled) {
   background-color: var(--color-gold-dark);
-  box-shadow: var(--shadow-md);
 }
 
 /* Secondary Button (Soft Rose / Neutral) */

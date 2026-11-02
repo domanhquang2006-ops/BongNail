@@ -15,6 +15,7 @@
   --lux-gold-light: #ffb3bc;
   --lux-gold-glow: rgba(255, 152, 162, 0.25);
   --lux-gold-bg: rgba(255, 152, 162, 0.12);
+  --lux-wipe: #efefef; /* lớp quét khi hover nút vàng/hồng (giống landing) */
   --lux-text-primary: #efefef;
   --lux-text-secondary: #d4d4d8;
   --lux-text-muted: #a1a1aa;
@@ -117,12 +118,12 @@ body {
   font-weight: 600;
   font-family: monospace;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo), background-color 300ms var(--ease-out-expo);
 }
 
 .btn-lang-toggle:hover {
-  color: var(--lux-gold);
-  border-color: var(--lux-gold);
+  color: var(--lux-text-primary);
+  border-color: var(--lux-text-primary);
 }
 
 .btn-lang-toggle.is-active {
@@ -285,11 +286,11 @@ body {
   background: rgba(255, 255, 255, 0.03);
   color: var(--lux-text-muted);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo), background-color 300ms var(--ease-out-expo);
 }
 
 .category-tab-btn:hover {
-  border-color: var(--lux-gold);
+  border-color: var(--lux-text-primary);
   color: var(--lux-text-primary);
   background: rgba(255, 152, 162, 0.08);
 }
@@ -314,7 +315,7 @@ body {
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 300ms var(--ease-out-expo), background-color 300ms var(--ease-out-expo);
   background-color: var(--lux-surface-card);
   display: flex;
   flex-direction: column;
@@ -324,9 +325,7 @@ body {
 
 .service-card:hover {
   border-color: var(--lux-gold);
-  transform: translateY(-2px);
   background-color: var(--lux-surface-hover);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 12px rgba(255, 152, 162, 0.1);
 }
 
 .service-card.is-selected {
@@ -409,7 +408,7 @@ body {
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: border-color 300ms var(--ease-out-expo), background-color 300ms var(--ease-out-expo);
   background: var(--lux-surface-card);
   text-align: center;
 }
@@ -475,7 +474,7 @@ body {
   font-family: monospace;
   text-align: center;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo), background-color 300ms var(--ease-out-expo);
 }
 
 .time-slot-btn:hover:not(:disabled) {
@@ -649,15 +648,34 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: var(--radius-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.25s ease;
-  box-shadow: 0 4px 16px rgba(255, 152, 162, 0.2);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
 }
 
-.btn-luxury-gold:hover:not(:disabled) {
-  background-color: var(--lux-gold-light);
-  border-color: var(--lux-gold-light);
-  box-shadow: 0 6px 20px rgba(255, 152, 162, 0.35);
-  transform: translateY(-1px);
+/* Hover: lớp sáng quét từ dưới lên (giống nút CTA của landing); không nhấc, không đổ bóng */
+.btn-luxury-gold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--lux-wipe);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 600ms var(--ease-out-expo);
+}
+
+@media (hover: hover) {
+  .btn-luxury-gold:hover:not(:disabled)::before {
+    transform: scaleY(1);
+    transform-origin: bottom;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-luxury-gold::before {
+    transition: none;
+  }
 }
 
 .btn-luxury-gold:disabled {
@@ -1020,6 +1038,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   --lux-gold-light: #d9566a;
   --lux-gold-glow: rgba(194, 65, 90, 0.2);
   --lux-gold-bg: rgba(194, 65, 90, 0.08);
+  --lux-wipe: #f3eeed;
   --lux-text-primary: #1f1b1b;
   --lux-text-secondary: #4a4343;
   --lux-text-muted: #6b6361;
@@ -1102,7 +1121,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .cal-day.is-selected:hover:not(:disabled) { background: var(--lux-gold); box-shadow: none; color: #09090b; cursor: default; }
 .time-slot-btn.is-selected:hover:not(:disabled) {
   background: var(--lux-gold); color: #09090b; border-color: var(--lux-gold);
-  box-shadow: 0 4px 12px rgba(255, 152, 162, 0.3); cursor: default;
+  cursor: default;
 }
 .service-card.is-selected:hover {
   background: rgba(255, 152, 162, 0.08); transform: none;

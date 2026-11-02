@@ -199,9 +199,21 @@
 .sp-input { background: var(--sh-surface-2); border-color: var(--sh-border-strong); color: var(--sh-text); border-radius: 12px; }
 .sp-input:focus { outline-color: var(--sh-accent); }
 .sp-btn { background: transparent; border-color: var(--sh-border-strong); color: var(--sh-text); border-radius: 999px; }
-.sp-btn:hover:not(:disabled) { border-color: var(--sh-accent); }
-.sp-btn-primary { background: var(--sh-accent); border-color: var(--sh-accent); color: var(--sh-accent-ink); }
-.sp-btn-primary:hover:not(:disabled) { background: var(--sh-accent-hover); }
+.sp-btn { transition: border-color 300ms var(--ease-out-expo), background-color 300ms var(--ease-out-expo), color 300ms var(--ease-out-expo); }
+.sp-btn:hover:not(:disabled) { border-color: var(--sh-text); }
+.sp-btn-primary { background: var(--sh-accent); border-color: var(--sh-accent); color: var(--sh-accent-ink); position: relative; isolation: isolate; overflow: hidden; }
+.sp-btn-primary:hover:not(:disabled) { border-color: var(--sh-accent); }
+/* Nút chính: lớp sáng quét từ dưới lên khi hover (giống nút CTA của landing); không nhấc, không đổ bóng */
+.sp-btn-primary::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--sh-wipe);
+  transform: scaleY(0); transform-origin: top; transition: transform 600ms var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .sp-btn-primary:not(.is-confirming):hover:not(:disabled)::before { transform: scaleY(1); transform-origin: bottom; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-btn, .sp-btn-primary::before { transition: none; }
+}
 .sp-btn-primary.is-confirming, .sp-post-del.is-confirming { background: var(--sh-text); border-color: var(--sh-text); color: var(--sh-bg); }
 
 /* Bố cục: điện thoại một cột + thanh tab dưới; desktop có thanh bên trái */
