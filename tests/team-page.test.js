@@ -143,6 +143,27 @@ describe("hồ sơ công khai", () => {
     expect(document.body.textContent).toContain("Không tải được dữ liệu");
   });
 
+  it("mỗi bài hiện chú thích và ngày đăng dưới ảnh; bài không chú thích không có đoạn trống; ảnh bìa hồ sơ không dùng ảnh bài", () => {
+    const page = mount("?s=stf_001");
+    page.profile = {
+      loaded: true,
+      posts: [
+        { id: "p1", imagePath: "assets/images/a.jpg", caption: "Nail hồng", createdAt: "2026-11-03T05:00:00Z" },
+        { id: "p2", imagePath: "assets/images/b.jpg", caption: "", createdAt: "" }
+      ],
+      stats: { postCount: 2, followerCount: 0 },
+      error: false
+    };
+    page.render();
+    const cards = document.querySelectorAll(".tm-post-card");
+    expect(cards).toHaveLength(2);
+    expect(cards[0].querySelector(".tm-post-cap").textContent).toBe("Nail hồng");
+    expect(cards[0].querySelector(".tm-post-date").textContent).toBe("3/11/2026");
+    expect(cards[1].querySelector(".tm-post-cap")).toBeNull();
+    expect(cards[1].querySelector(".tm-post-date")).toBeNull();
+    expect(document.querySelector(".tm-hero .tm-cover").getAttribute("style")).toBeNull();
+  });
+
   it("thợ không tồn tại, đang ẩn hoặc đã xóa: báo không tìm thấy", () => {
     ["stf_nope", "stf_off", "stf_del"].forEach((id) => {
       const page = mount(`?s=${id}`);

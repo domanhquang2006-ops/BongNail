@@ -78,6 +78,7 @@ body.sh-body {
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--sh-border);
 }
+#app-header-root { display: contents; } /* bỏ khung bọc để thanh sticky tính theo <body>, không trôi khi cuộn */
 .ah-bar {
   display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px;
   min-height: var(--sh-header-h); max-width: 1180px; margin: 0 auto; padding: 0 16px; box-sizing: border-box;

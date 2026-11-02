@@ -8,7 +8,7 @@
 
 import { store } from "../core/store.js";
 import { isRemote } from "../core/config.js";
-import { t, translatePage } from "../locales/i18n.js";
+import { t, translatePage, getLocale } from "../locales/i18n.js";
 import { SALON_EVENTS } from "../core/events.js";
 import { escapeHtml, getSalonNow, dayOfWeekOf } from "../utils/helpers.js";
 import { formatCurrency } from "../utils/formatters.js";
@@ -24,6 +24,13 @@ const WEEK_DAYS = 7;
 const addDays = (dateStr, n) => {
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+
+/** Ngày đăng bài dạng ngắn theo ngôn ngữ đang chọn; chuỗi rỗng nếu thiếu hoặc sai định dạng. */
+const postDate = (iso) => {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat(getLocale() === "en" ? "en-US" : "vi-VN", { day: "numeric", month: "numeric", year: "numeric" }).format(d);
 };
 
 export class TeamPage {
@@ -184,7 +191,6 @@ export class TeamPage {
     const following = this.follows.has(staff.id);
     const firstName = String(staff.fullName).trim().split(/\s+/).slice(-1)[0] || staff.fullName;
     const stats = this.profile.stats;
-    const cover = this.profile.posts[0] ? ` style="background-image:url(${escapeHtml(JSON.stringify(postImageUrl(this.profile.posts[0])))})"` : "";
 
     const followBtn =
       !isRemote() || isMe
@@ -220,7 +226,11 @@ export class TeamPage {
       postsHtml = `<div class="tm-posts">${this.profile.posts
         .map(
           (p, i) =>
-            `<button type="button" class="tm-post" data-post="${i}" aria-label="${escapeHtml(p.caption || staff.fullName)}"><img src="${escapeHtml(postImageUrl(p))}" alt="${escapeHtml(p.caption)}" loading="lazy"></button>`
+            `<article class="tm-post-card">
+              <button type="button" class="tm-post" data-post="${i}" aria-label="${escapeHtml(p.caption || staff.fullName)}"><img src="${escapeHtml(postImageUrl(p))}" alt="${escapeHtml(p.caption)}" loading="lazy"></button>
+              ${p.caption ? `<p class="tm-post-cap">${escapeHtml(p.caption)}</p>` : ""}
+              ${postDate(p.createdAt) ? `<time class="tm-post-date" datetime="${escapeHtml(p.createdAt)}">${escapeHtml(postDate(p.createdAt))}</time>` : ""}
+            </article>`
         )
         .join("")}</div>`;
     }
@@ -229,7 +239,7 @@ export class TeamPage {
       ${back}
       <div class="tm-profile">
         <aside class="sh-card tm-hero">
-          <div class="tm-cover"${cover}></div>
+          <div class="tm-cover"></div>
           <div class="tm-hero-body">
             <div class="tm-avatar"${this.avatarStyle(staff)}>${resolveImageUrl(staff.avatarUrl) ? "" : escapeHtml(initialsOf(staff.fullName))}</div>
             <div class="tm-hero-info">

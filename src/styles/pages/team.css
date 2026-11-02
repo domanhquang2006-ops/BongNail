@@ -42,7 +42,7 @@
 
 .tm-hero { overflow: hidden; }
 @media (min-width: 1024px) { .tm-hero { position: sticky; top: calc(var(--sh-header-h) + 16px); } }
-.tm-hero .tm-cover { height: 140px; }
+.tm-hero .tm-cover { height: 140px; background: linear-gradient(135deg, var(--sh-accent-soft), var(--sh-surface-2)); }
 .tm-hero-body { padding: 0 18px 18px; }
 .tm-hero .tm-avatar { width: 84px; height: 84px; margin-top: -42px; font-size: 26px; border-color: var(--sh-surface); }
 
@@ -79,6 +79,12 @@
 @media (min-width: 768px) { .tm-posts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
 .tm-post { display: block; padding: 0; border: 0; background: var(--sh-surface-2); border-radius: 12px; overflow: hidden; aspect-ratio: 1 / 1; cursor: zoom-in; position: relative; }
 .tm-post img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tm-post-card { min-width: 0; display: grid; gap: 6px; align-content: start; }
+.tm-post-cap {
+  margin: 0; font-size: 13px; line-height: 1.45; color: var(--sh-text-2); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tm-post-date { font-size: 11px; color: var(--sh-muted); }
 .tm-post:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
 
 .tm-lightbox {
