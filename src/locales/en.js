@@ -194,6 +194,17 @@ export const en = {
     saveSuccess: "Information saved successfully.",
     errorOccurred: "An error occurred. Please try again."
   },
+  notify: {
+    bell: "Notifications",
+    title: "Notifications",
+    markAll: "Mark all as read",
+    empty: "No notifications yet.",
+    loading: "Loading...",
+    loadFailed: "Could not load notifications.",
+    retry: "Try again",
+    unread: "unread"
+  },
+
   shell: {
     nav: {
       main: "Main navigation",

@@ -14,6 +14,7 @@ import { staffPortalService, groupAppointments, nextActionFor } from "../service
 import { staffProfileService, NAME_MAX } from "../services/staff-profile.service.js";
 import { resolveImageUrl } from "../services/media.service.js";
 import { createMediaPicker } from "../components/media-picker.js";
+import { createNotificationBell } from "../components/notification-bell.js";
 import { socialService, postImageUrl, CAPTION_MAX } from "../services/social.service.js";
 import { toggleTheme } from "../components/app-header.js";
 import { formatDate, formatCurrency } from "../utils/formatters.js";
@@ -113,6 +114,8 @@ export class StaffPortal {
 
   route() {
     this.stopPolling();
+    this.bell?.destroy(); // chuông thông báo gắn theo tài khoản: bỏ khi đăng xuất hoặc đổi vai trò, renderShell dựng lại
+    this.bell = null;
     const profile = getAccount();
     if (!profile) return this.renderLogin();
     if (profile.role !== ROLES.STAFF) return this.redirectHome(profile); // admin -> /admin, khách -> /booking.html
@@ -224,10 +227,13 @@ export class StaffPortal {
     // Thanh đầu cùng khung với app khách: logo về trang khách, nhãn vai trò, hồ sơ công khai, đổi sáng/tối
     const theme = el("button", { type: "button", class: "sh-pill sh-pill--quiet", id: "sp-theme", text: "Sáng/Tối" });
     theme.addEventListener("click", () => toggleTheme());
+    this.bell?.destroy();
+    this.bell = createNotificationBell();
     const topbar = el("header", { class: "app-header" }, [
       el("div", { class: "ah-bar sp-bar" }, [
         el("a", { class: "ah-logo", href: "/booking.html", "aria-label": "BongBeauty, về trang khách", text: "B" }),
         el("div", { class: "ah-actions" }, [
+          this.bell.root,
           el("span", { class: "sh-pill", id: "sp-role-pill", text: "Nhân viên" }),
           el("a", { class: "sh-pill sh-pill--ghost", id: "sp-public-link", href: `/team?s=${encodeURIComponent(profile.staffId)}`, text: "Hồ sơ công khai" }),
           theme

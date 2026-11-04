@@ -7,6 +7,7 @@
 
 import { modal } from "../components/modal.js";
 import { toast } from "../components/toast.js";
+import { createNotificationBell } from "../components/notification-bell.js";
 import { getAccount, loginWithPassword, registerCustomer, saveProfile, logout } from "../services/account.service.js";
 import { ROLES, MIN_PASSWORD_LENGTH, homePathForRole } from "../lib/auth.js";
 import { t } from "../locales/i18n.js";
@@ -78,6 +79,8 @@ export class AccountUI {
   /** Vẽ nút ở header theo trạng thái đăng nhập */
   renderHeader(profile = getAccount()) {
     if (!this.mountEl) return;
+    this.bell?.destroy(); // dừng hỏi lại thông báo của tài khoản cũ trước khi vẽ lại
+    this.bell = null;
     this.mountEl.innerHTML = "";
     if (!profile) {
       const login = el("button", { type: "button", class: "sh-pill", id: "btn-account-login", text: t("shell.account.login") });
@@ -85,6 +88,8 @@ export class AccountUI {
       this.mountEl.appendChild(login);
       return;
     }
+    this.bell = createNotificationBell();
+    this.mountEl.appendChild(this.bell.root);
     if (profile.role !== ROLES.CUSTOMER) {
       const isAdmin = profile.role === ROLES.ADMIN;
       this.mountEl.appendChild(

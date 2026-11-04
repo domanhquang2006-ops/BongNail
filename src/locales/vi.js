@@ -194,6 +194,17 @@ export const vi = {
     saveSuccess: "Đã lưu thông tin thành công.",
     errorOccurred: "Đã có lỗi xảy ra. Vui lòng thử lại."
   },
+  notify: {
+    bell: "Thông báo",
+    title: "Thông báo",
+    markAll: "Đánh dấu đã đọc",
+    empty: "Chưa có thông báo nào.",
+    loading: "Đang tải...",
+    loadFailed: "Không tải được thông báo.",
+    retry: "Thử lại",
+    unread: "chưa đọc"
+  },
+
   shell: {
     nav: {
       main: "Điều hướng chính",

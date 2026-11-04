@@ -389,6 +389,23 @@ export async function fetchStaffSelfSetup(staffId) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Thông báo trong app (RLS: mỗi người chỉ đọc dòng của mình)          */
+/* ------------------------------------------------------------------ */
+
+export async function fetchNotifications(limit = 30) {
+  const rows = await run(
+    getSupabase().from("notifications").select("id,kind,title,body,link,read_at,created_at").order("id", { ascending: false }).limit(limit)
+  );
+  return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, link: r.link, read: r.read_at !== null, createdAt: r.created_at }));
+}
+
+export async function fetchUnreadCount() {
+  const { count, error } = await getSupabase().from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  if (error) throw toRemoteError(error);
+  return count || 0;
+}
+
+/* ------------------------------------------------------------------ */
 /* Voucher (admin quản lý bảng qua RLS; khách chỉ dùng get_my_vouchers) */
 /* ------------------------------------------------------------------ */
 
@@ -570,6 +587,8 @@ export const remoteApi = {
   // Bài đăng của thợ (ảnh nằm trong staff/<id>/posts/ của chính thợ) và theo dõi
   staffCreatePost: (imagePath, caption) => rpc("staff_create_post", { p_image_path: imagePath, p_caption: caption }),
   staffDeletePost: (postId) => rpc("staff_delete_post", { p_id: postId }),
+  // Đánh dấu đã đọc thông báo của chính mình (null = tất cả)
+  markNotificationsRead: (ids) => rpc("mark_notifications_read", { p_ids: ids }),
   followStaff: (staffId) => rpc("follow_staff", { p_staff_id: staffId }),
   unfollowStaff: (staffId) => rpc("unfollow_staff", { p_staff_id: staffId }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>

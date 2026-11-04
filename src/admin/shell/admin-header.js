@@ -11,6 +11,7 @@
 import { setLocale, getLocale, translatePage, t } from "../../locales/i18n.js";
 import { store } from "../../core/store.js";
 import { toast } from "../../components/toast.js";
+import { createNotificationBell } from "../../components/notification-bell.js";
 import { createModalA11y, escapeHtml } from "../../utils/helpers.js";
 import { scrollLockManager } from "../../utils/scroll-lock.js";
 import { isRemote } from "../../core/config.js";
@@ -57,6 +58,8 @@ export class AdminHeaderComponent {
           Đặt lại dữ liệu mẫu
         </button>`}
 
+        <span id="admin-bell-slot" class="d-flex align-center"></span>
+
         <div class="d-flex align-center" style="gap: var(--space-1); border-left: 1px solid var(--color-gray-200); padding-left: var(--space-3);">
           <button type="button" class="btn btn-sm ${currentLang === "vi" ? "btn-primary" : "btn-outline"}" data-action="change-lang" data-lang="vi">VI</button>
           <button type="button" class="btn btn-sm ${currentLang === "en" ? "btn-primary" : "btn-outline"}" data-action="change-lang" data-lang="en">EN</button>
@@ -69,6 +72,17 @@ export class AdminHeaderComponent {
     `;
 
     this.titleEl = this.container.querySelector("#admin-page-title");
+
+    // Chuông thông báo (chỉ khi kết nối Supabase); dựng lại header thì bỏ chuông cũ để dừng hỏi lại
+    this.bell?.destroy();
+    this.bell = null;
+    const bellSlot = this.container.querySelector("#admin-bell-slot");
+    if (isRemote() && bellSlot) {
+      this.bell = createNotificationBell();
+      bellSlot.appendChild(this.bell.root);
+    } else {
+      bellSlot?.remove();
+    }
 
     // Dịch các nhãn đa ngôn ngữ trong Header
     translatePage(this.container);
