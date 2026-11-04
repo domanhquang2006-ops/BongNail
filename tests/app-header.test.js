@@ -46,6 +46,15 @@ describe("appHeaderHtml", () => {
   });
 });
 
+describe("thanh đầu gọn", () => {
+  it("không còn nút 'Lịch của tôi' ở thanh đầu (đã nằm trong menu tài khoản và ngăn kéo)", () => {
+    document.body.innerHTML = appHeaderHtml({ active: "me" });
+    expect(document.querySelector(".ah-actions .ah-lookup")).toBeNull();
+    expect(document.querySelector('.ah-actions a[href="/me"]')).toBeNull();
+    expect(document.querySelector('.ah-drawer a[href="/me"]')).toBeTruthy(); // ngăn kéo điện thoại vẫn có lối vào
+  });
+});
+
 describe("nút đổi sáng/tối dạng icon", () => {
   it("cả thanh công cụ và ngăn kéo có một nút tròn chứa icon mặt trời và trăng, không còn chữ, có nhãn đọc màn hình", () => {
     document.body.innerHTML = appHeaderHtml();

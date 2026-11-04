@@ -225,6 +225,7 @@ export const en = {
       openAdmin: "Open admin",
       openStaff: "Open staff portal",
       logout: "Sign out",
+      theme: "Light/Dark mode",
       roleAdmin: "Administrator",
       roleStaff: "Staff",
       roleCustomer: "Customer"

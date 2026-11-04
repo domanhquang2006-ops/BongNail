@@ -139,7 +139,6 @@ body.sh-body {
   .ah-logo { order: 1; }
   .ah-actions { order: 2; }
   .ah-tools { display: inline-flex; }
-  .ah-lookup { display: inline-flex; }
   .ah-burger, .ah-drawer { display: none; }
 }
 @media (max-width: 1023px) {
@@ -162,6 +161,9 @@ body.sh-body {
 }
 .ah-avatar-name { display: none; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 8px; }
 @media (min-width: 768px) { .ah-avatar-name { display: inline; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .ah-avatar-name { max-width: 90px; } } /* cột phải của header hẹp: cắt tên dài để không đè logo */
+/* Đã đăng nhập: nút sáng/tối nằm trong menu tài khoản, header chỉ giữ chuông, vai trò, avatar và ngôn ngữ */
+.app-header.is-signed-in .ah-tools .ah-theme { display: none; }
 
 .ah-menu {
   position: absolute; right: 0; top: calc(100% + 10px); width: min(320px, calc(100vw - 32px)); z-index: 120;

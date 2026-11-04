@@ -27,7 +27,7 @@ export function getLandingUrl(win = window) {
 }
 
 /** Icon nút đổi sáng/tối: tối hiện mặt trời, sáng hiện trăng (CSS chọn icon theo data-theme) */
-const THEME_ICONS =
+export const THEME_ICONS =
   '<svg class="ah-theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>' +
   '<svg class="ah-theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
@@ -44,7 +44,6 @@ export function appHeaderHtml({ active = "" } = {}) {
       </nav>
       <a class="ah-logo" href="/booking.html" aria-label="BongBeauty">B</a>
       <div class="ah-actions">
-        <a class="sh-pill sh-pill--quiet ah-lookup" href="/me"${cur("me")} data-i18n="shell.nav.myBookings">Lịch của tôi</a>
         <span id="account-area" class="ah-account"></span>
         <div class="ah-tools">
           <button class="btn btn-sm btn-lang-toggle" data-action="change-lang" data-lang="vi" type="button">VI</button>

@@ -8,6 +8,7 @@
 import { modal } from "../components/modal.js";
 import { toast } from "../components/toast.js";
 import { createNotificationBell } from "../components/notification-bell.js";
+import { toggleTheme, THEME_ICONS } from "../components/app-header.js";
 import { getAccount, loginWithPassword, registerCustomer, saveProfile, logout } from "../services/account.service.js";
 import { ROLES, MIN_PASSWORD_LENGTH, homePathForRole } from "../lib/auth.js";
 import { t } from "../locales/i18n.js";
@@ -79,6 +80,7 @@ export class AccountUI {
   /** Vẽ nút ở header theo trạng thái đăng nhập */
   renderHeader(profile = getAccount()) {
     if (!this.mountEl) return;
+    this.mountEl.closest(".app-header")?.classList.toggle("is-signed-in", Boolean(profile)); // CSS ẩn nút sáng/tối ở header khi đã có menu tài khoản
     this.bell?.destroy(); // dừng hỏi lại thông báo của tài khoản cũ trước khi vẽ lại
     this.bell = null;
     this.mountEl.innerHTML = "";
@@ -155,6 +157,11 @@ export class AccountUI {
       action("menu-my-bookings", t("shell.nav.myBookings"), () => this.onOpenMyBookings(), "sh-pill--ghost");
     }
     menu.appendChild(el("hr"));
+    // Đổi sáng/tối nằm trong menu để thanh đầu gọn; icon mặt trời/trăng do CSS chọn theo data-theme
+    const themeItem = el("button", { type: "button", id: "menu-theme", class: "sh-pill sh-pill--quiet ah-theme", role: "menuitem" }, [el("span", { text: t("shell.account.theme") })]);
+    themeItem.insertAdjacentHTML("beforeend", THEME_ICONS);
+    themeItem.addEventListener("click", () => toggleTheme());
+    menu.appendChild(themeItem);
     action("menu-logout", t("shell.account.logout"), async () => {
       await logout();
       toast.info("Đã đăng xuất.");

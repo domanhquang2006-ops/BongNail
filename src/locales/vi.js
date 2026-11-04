@@ -225,6 +225,7 @@ export const vi = {
       openAdmin: "Vào trang quản trị",
       openStaff: "Vào cổng nhân viên",
       logout: "Đăng xuất",
+      theme: "Giao diện sáng/tối",
       roleAdmin: "Quản trị viên",
       roleStaff: "Nhân viên",
       roleCustomer: "Khách hàng"

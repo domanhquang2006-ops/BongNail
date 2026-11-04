@@ -92,6 +92,35 @@ describe("nút tài khoản ở header", () => {
     expect(document.querySelector('a[href="/admin"]')).toBeNull();
   });
 
+  it("mọi vai trò đều có mục Giao diện sáng/tối trong menu: bấm đổi data-theme, có icon mặt trời và trăng", () => {
+    ["customer", "admin", "staff"].forEach((role) => {
+      document.body.innerHTML = '<span id="account-area"></span>';
+      document.documentElement.dataset.theme = "dark";
+      account = profile(role, role === "staff" ? { staffId: "stf_001" } : {});
+      makeUI().renderHeader(account);
+      const item = document.getElementById("menu-theme");
+      expect(item.textContent).toContain("Giao diện sáng/tối");
+      expect(item.querySelector(".ah-theme-sun")).toBeTruthy();
+      expect(item.querySelector(".ah-theme-moon")).toBeTruthy();
+      item.click();
+      expect(document.documentElement.dataset.theme).toBe("light");
+      item.click();
+      expect(document.documentElement.dataset.theme).toBe("dark");
+    });
+  });
+
+  it("thanh đầu có lớp is-signed-in khi đã đăng nhập (ẩn nút sáng/tối ở header) và bỏ lớp khi đăng xuất", () => {
+    document.body.innerHTML = '<header class="app-header"><span id="account-area"></span></header>';
+    const ui = makeUI();
+    ui.renderHeader(null);
+    expect(document.querySelector(".app-header").classList.contains("is-signed-in")).toBe(false);
+    account = profile("customer");
+    ui.renderHeader(account);
+    expect(document.querySelector(".app-header").classList.contains("is-signed-in")).toBe(true);
+    ui.renderHeader(null);
+    expect(document.querySelector(".app-header").classList.contains("is-signed-in")).toBe(false);
+  });
+
   it("đăng xuất từ menu gọi logout và onLoggedOut", async () => {
     account = profile("customer");
     const onLoggedOut = vi.fn();
