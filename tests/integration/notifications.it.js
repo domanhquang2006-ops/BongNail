@@ -85,8 +85,9 @@ beforeAll(async () => {
 
   // Cấp quyền thợ cho tài khoản thử, gắn vào một thợ đang hoạt động có làm srv_001 (để đặt lịch trực tiếp cho thợ đó)
   const staffRows = (await rest("staff?select=id,assigned_service_ids&status=eq.active&is_deleted=eq.false")).json;
-  staffId = staffRows.find((s) => (s.assigned_service_ids || []).includes("srv_001"))?.id;
-  expect(staffId, "cần một thợ đang hoạt động làm dịch vụ srv_001").toBeTruthy();
+  const taken = new Set((await rest("user_profiles?select=staff_id&staff_id=not.is.null")).json.map((r) => r.staff_id));
+  staffId = staffRows.find((s) => (s.assigned_service_ids || []).includes("srv_001") && !taken.has(s.id))?.id;
+  expect(staffId, "cần một thợ đang hoạt động, làm dịch vụ srv_001 và chưa gắn tài khoản nào").toBeTruthy();
   const email = process.env.IT_STAFF_EMAIL;
   await rpc("admin_set_role", { p_email: email, p_role: "customer", p_staff_id: null }, ADMIN_KEY);
   const grant = await rpc("admin_set_role", { p_email: email, p_role: "staff", p_staff_id: staffId }, ADMIN_KEY);
