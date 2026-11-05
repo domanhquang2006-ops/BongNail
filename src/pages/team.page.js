@@ -15,6 +15,8 @@ import { formatCurrency } from "../utils/formatters.js";
 import { resolveImageUrl } from "../services/media.service.js";
 import { availabilityEngine } from "../services/availability.service.js";
 import { socialService, initialsOf, postImageUrl } from "../services/social.service.js";
+import { interactionService } from "../services/interaction.service.js";
+import { createCommentPanel } from "../components/comment-panel.js";
 import { getAccount, onAccountChange, startAccount } from "../services/account.service.js";
 import { AccountUI } from "./account.ui.js";
 import { mountAppHeader } from "../components/app-header.js";
@@ -25,6 +27,10 @@ const addDays = (dateStr, n) => {
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 };
+
+const HEART_SVG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+const BUBBLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
 /** Ngày đăng bài dạng ngắn theo ngôn ngữ đang chọn; chuỗi rỗng nếu thiếu hoặc sai định dạng. */
 const postDate = (iso) => {
@@ -42,6 +48,10 @@ export class TeamPage {
     this.follows = new Set();
     this.pendingFollow = false;
     this.renderQueued = false;
+    this.postStats = {}; // { [postId]: { likeCount, commentCount, likedByMe } }
+    this.likePending = new Set();
+    this.lightboxIndex = -1;
+    this.commentPanel = null;
   }
 
   activeStaff() {
@@ -85,16 +95,29 @@ export class TeamPage {
       this.profile = res.success
         ? { loaded: true, posts: res.posts, stats: res.stats, error: false }
         : { loaded: true, posts: [], stats: this.profile.stats, error: true };
-    } else {
-      this.directory = await socialService.loadDirectory(this.activeStaff().map((s) => s.id));
+      this.queueRender();
+      await this.loadPostStats();
+      return;
     }
+    this.directory = await socialService.loadDirectory(this.activeStaff().map((s) => s.id));
     this.queueRender();
   }
 
-  /** Gọi lại khi đăng nhập/đăng xuất: nạp lại danh sách theo dõi của tài khoản hiện tại */
+  /** Số tim, số bình luận và "mình đã thích chưa" của các bài đang hiển thị */
+  async loadPostStats() {
+    if (!isRemote() || !this.staffId || !this.profile.loaded || this.profile.posts.length === 0) return;
+    const res = await interactionService.loadStats(this.profile.posts.map((p) => p.id));
+    if (!res.success) return;
+    this.postStats = res.stats;
+    this.queueRender();
+    this.syncLightboxLike();
+  }
+
+  /** Gọi lại khi đăng nhập/đăng xuất: nạp lại danh sách theo dõi và trạng thái tim của tài khoản hiện tại */
   async refreshFollows() {
     this.follows = isRemote() ? new Set(await socialService.myFollows()) : new Set();
     this.queueRender();
+    await this.loadPostStats();
   }
 
   /* ---------------------------------------------------------------- vẽ giao diện */
@@ -230,6 +253,7 @@ export class TeamPage {
               <button type="button" class="tm-post" data-post="${i}" aria-label="${escapeHtml(p.caption || staff.fullName)}"><img src="${escapeHtml(postImageUrl(p))}" alt="${escapeHtml(p.caption)}" loading="lazy"></button>
               ${p.caption ? `<p class="tm-post-cap">${escapeHtml(p.caption)}</p>` : ""}
               ${postDate(p.createdAt) ? `<time class="tm-post-date" datetime="${escapeHtml(p.createdAt)}">${escapeHtml(postDate(p.createdAt))}</time>` : ""}
+              ${this.postActionsHtml(p, i)}
             </article>`
         )
         .join("")}</div>`;
@@ -261,12 +285,17 @@ export class TeamPage {
           <section class="tm-section"><h2 class="sh-h2">${escapeHtml(t("team.availability"))}</h2><div class="tm-week">${this.weekHtml(staff)}</div></section>
           ${isRemote() ? `<section class="tm-section"><h2 class="sh-h2">${escapeHtml(t("team.portfolio"))}</h2>${postsHtml}</section>` : ""}
         </div>
-      </div>
-      <div class="tm-lightbox" id="tm-lightbox" hidden role="dialog" aria-modal="true" aria-label="${escapeHtml(t("team.portfolio"))}">
-        <img id="tm-lightbox-img" alt="">
-        <p id="tm-lightbox-caption"></p>
-        <button type="button" class="sh-pill sh-pill--quiet" data-close-lightbox>${escapeHtml(t("team.closePhoto"))}</button>
       </div>`;
+  }
+
+  /** Nút tim và số bình luận dưới mỗi bài (chỉ khi kết nối Supabase) */
+  postActionsHtml(post, index) {
+    if (!isRemote()) return "";
+    const st = this.postStats[post.id] || { likeCount: 0, commentCount: 0, likedByMe: false };
+    return `<div class="tm-post-actions">
+      <button type="button" class="tm-act tm-like${st.likedByMe ? " is-on" : ""}" data-like="${escapeHtml(post.id)}" aria-pressed="${st.likedByMe}" aria-label="${escapeHtml(t(st.likedByMe ? "social.unlike" : "social.like"))}">${HEART_SVG}<span>${st.likeCount}</span></button>
+      <button type="button" class="tm-act" data-comments="${index}" aria-label="${escapeHtml(t("social.openComments"))}">${BUBBLE_SVG}<span>${st.commentCount}</span></button>
+    </div>`;
   }
 
   /* ---------------------------------------------------------------- tương tác */
@@ -274,9 +303,48 @@ export class TeamPage {
   onClick(e) {
     const followBtn = e.target.closest("[data-follow]");
     if (followBtn) return this.toggleFollow(followBtn.getAttribute("data-follow"));
+    const likeBtn = e.target.closest("[data-like]");
+    if (likeBtn) return this.toggleLike(likeBtn.getAttribute("data-like"));
+    const commentsBtn = e.target.closest("[data-comments]");
+    if (commentsBtn) return this.openLightbox(Number(commentsBtn.getAttribute("data-comments")));
     const post = e.target.closest("[data-post]");
     if (post) return this.openLightbox(Number(post.getAttribute("data-post")));
-    if (e.target.closest("[data-close-lightbox]") || e.target.id === "tm-lightbox") this.closeLightbox();
+  }
+
+  /** Tên thợ đang xem (dùng trong lời mời đăng nhập) */
+  currentStaffName() {
+    return this.activeStaff().find((s) => s.id === this.staffId)?.fullName || "";
+  }
+
+  /** Mở hộp thoại đăng nhập; trả về true nếu đã đăng nhập xong (và nạp lại trạng thái tim) */
+  async requireLogin(noticeKey) {
+    if (getAccount()) return true;
+    const result = await this.accountUI?.openAuthModal({ notice: t(noticeKey, { name: this.currentStaffName() }) });
+    if (!result) return false;
+    await this.loadPostStats();
+    return true;
+  }
+
+  /** Thả tim / bỏ tim: hiện ngay, server từ chối thì hoàn lại */
+  async toggleLike(postId) {
+    if (this.likePending.has(postId)) return;
+    if (!(await this.requireLogin("social.loginToLike"))) return;
+    const before = this.postStats[postId] || { likeCount: 0, commentCount: 0, likedByMe: false };
+    const flipped = { ...before, likedByMe: !before.likedByMe, likeCount: Math.max(0, before.likeCount + (before.likedByMe ? -1 : 1)) };
+    this.likePending.add(postId);
+    this.postStats = { ...this.postStats, [postId]: flipped };
+    this.render();
+    this.syncLightboxLike();
+    const res = await interactionService.toggleLike(postId);
+    this.likePending.delete(postId);
+    if (res.success) {
+      this.postStats = { ...this.postStats, [postId]: { ...flipped, likedByMe: res.liked, likeCount: res.likeCount } };
+    } else {
+      this.postStats = { ...this.postStats, [postId]: before };
+      if (res.authRequired) await this.requireLogin("social.loginToLike");
+    }
+    this.render();
+    this.syncLightboxLike();
   }
 
   note(text) {
@@ -311,18 +379,89 @@ export class TeamPage {
     }
   }
 
+  /** Khung xem ảnh lớn nằm ngoài vùng vẽ lại của trang (document.body) nên bình luận đang gõ không mất khi số tim đổi */
+  ensureLightbox() {
+    let box = document.getElementById("tm-lightbox");
+    if (box) return box;
+    box = document.createElement("div");
+    box.className = "tm-lightbox";
+    box.id = "tm-lightbox";
+    box.hidden = true;
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", t("team.portfolio"));
+    box.innerHTML = `<div class="tm-lightbox-card">
+      <img id="tm-lightbox-img" alt="">
+      <p id="tm-lightbox-caption"></p>
+      <div class="tm-lightbox-bar">
+        <button type="button" class="tm-act" id="tm-lightbox-like" data-lb-like></button>
+        <button type="button" class="sh-pill sh-pill--quiet" data-close-lightbox>${escapeHtml(t("team.closePhoto"))}</button>
+      </div>
+      <div id="tm-lightbox-comments"></div>
+    </div>`;
+    box.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close-lightbox]") || e.target === box) return this.closeLightbox();
+      if (e.target.closest("[data-lb-like]")) {
+        const post = this.profile.posts[this.lightboxIndex];
+        if (post) this.toggleLike(post.id);
+      }
+    });
+    document.body.appendChild(box);
+    return box;
+  }
+
+  /** Nút tim trong khung xem ảnh theo đúng trạng thái của bài đang mở */
+  syncLightboxLike() {
+    const btn = document.getElementById("tm-lightbox-like");
+    const post = this.profile.posts[this.lightboxIndex];
+    if (!btn || !post) return;
+    const st = this.postStats[post.id] || { likeCount: 0, likedByMe: false };
+    btn.classList.toggle("is-on", st.likedByMe);
+    btn.setAttribute("aria-pressed", String(st.likedByMe));
+    btn.setAttribute("aria-label", t(st.likedByMe ? "social.unlike" : "social.like"));
+    btn.innerHTML = `${HEART_SVG}<span>${st.likeCount}</span>`;
+  }
+
   openLightbox(index) {
     const post = this.profile.posts[index];
-    const box = document.getElementById("tm-lightbox");
-    if (!post || !box) return;
+    if (!post) return;
+    const box = this.ensureLightbox();
+    this.lightboxIndex = index;
     document.getElementById("tm-lightbox-img").src = postImageUrl(post);
     document.getElementById("tm-lightbox-caption").textContent = post.caption || "";
+    this.syncLightboxLike();
+
+    // Bình luận chỉ có khi kết nối Supabase; mỗi lần mở dựng lại bảng cho đúng bài
+    this.commentPanel?.destroy();
+    this.commentPanel = null;
+    const mount = document.getElementById("tm-lightbox-comments");
+    mount.innerHTML = "";
+    if (isRemote()) {
+      this.commentPanel = createCommentPanel({
+        postId: post.id,
+        isSignedIn: () => Boolean(getAccount()),
+        onRequireLogin: async () => {
+          const ok = await this.requireLogin("social.loginToComment");
+          if (ok) this.commentPanel?.load();
+        },
+        onCountChange: (delta) => {
+          const st = this.postStats[post.id] || { likeCount: 0, commentCount: 0, likedByMe: false };
+          this.postStats = { ...this.postStats, [post.id]: { ...st, commentCount: Math.max(0, st.commentCount + delta) } };
+          this.queueRender();
+        }
+      });
+      mount.appendChild(this.commentPanel.root);
+      this.commentPanel.load();
+    }
     box.hidden = false;
   }
 
   closeLightbox() {
     const box = document.getElementById("tm-lightbox");
     if (box) box.hidden = true;
+    this.commentPanel?.destroy();
+    this.commentPanel = null;
+    this.lightboxIndex = -1;
   }
 }
 

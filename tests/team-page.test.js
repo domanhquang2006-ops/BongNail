@@ -22,6 +22,9 @@ const myFollows = vi.fn();
 const follow = vi.fn();
 const unfollow = vi.fn();
 const generateSlots = vi.fn();
+const loadStats = vi.fn();
+const toggleLike = vi.fn();
+const loadComments = vi.fn();
 
 vi.mock("../src/core/config.js", async (importOriginal) => ({ ...(await importOriginal()), isRemote: () => remote }));
 vi.mock("../src/core/store.js", () => ({
@@ -50,6 +53,18 @@ vi.mock("../src/services/social.service.js", async (importOriginal) => ({
   }
 }));
 
+vi.mock("../src/services/interaction.service.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  interactionService: {
+    loadStats: (...a) => loadStats(...a),
+    toggleLike: (...a) => toggleLike(...a),
+    loadComments: (...a) => loadComments(...a),
+    addComment: vi.fn(),
+    deleteComment: vi.fn(),
+    reportComment: vi.fn()
+  }
+}));
+
 const { TeamPage } = await import("../src/pages/team.page.js");
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -67,7 +82,9 @@ function mount(search) {
 beforeEach(() => {
   account = null;
   remote = true;
-  [loadProfile, loadDirectory, myFollows, follow, unfollow, generateSlots].forEach((fn) => fn.mockReset());
+  [loadProfile, loadDirectory, myFollows, follow, unfollow, generateSlots, loadStats, toggleLike, loadComments].forEach((fn) => fn.mockReset());
+  loadStats.mockResolvedValue({ success: true, stats: {} });
+  loadComments.mockResolvedValue({ success: true, comments: [], hasMore: false });
   myFollows.mockResolvedValue([]);
   generateSlots.mockReturnValue([{ available: true }, { available: true }, { available: false }]);
   loadDirectory.mockResolvedValue({ stats: {}, previews: new Map() });
@@ -245,5 +262,96 @@ describe("tải dữ liệu xã hội", () => {
     page.start();
     await flush();
     expect(loadDirectory.mock.calls[0][0].sort()).toEqual(["stf_001", "stf_002"]);
+  });
+});
+
+describe("tim và bình luận bài đăng", () => {
+  const POSTS = [
+    { id: "p1", imagePath: "assets/images/a.jpg", caption: "Nail hồng", createdAt: "2026-11-03T05:00:00Z" },
+    { id: "p2", imagePath: "assets/images/b.jpg", caption: "", createdAt: "2026-11-02T05:00:00Z" }
+  ];
+  const STATS = { p1: { likeCount: 3, commentCount: 2, likedByMe: true }, p2: { likeCount: 0, commentCount: 0, likedByMe: false } };
+
+  async function profileWithPosts() {
+    loadProfile.mockResolvedValue({ success: true, posts: POSTS, stats: { postCount: 2, followerCount: 0 } });
+    loadStats.mockResolvedValue({ success: true, stats: STATS });
+    const page = mount("?s=stf_001");
+    page.start();
+    await flush();
+    return page;
+  }
+
+  it("mỗi bài hiện số tim và số bình luận lấy từ máy chủ; bài đã thích có trạng thái bật", async () => {
+    await profileWithPosts();
+    expect(loadStats).toHaveBeenCalledWith(["p1", "p2"]);
+    const [first, second] = document.querySelectorAll(".tm-post-card");
+    expect(first.querySelector("[data-like] span").textContent).toBe("3");
+    expect(first.querySelector("[data-comments] span").textContent).toBe("2");
+    expect(first.querySelector("[data-like]").classList.contains("is-on")).toBe(true);
+    expect(first.querySelector("[data-like]").getAttribute("aria-pressed")).toBe("true");
+    expect(second.querySelector("[data-like]").classList.contains("is-on")).toBe(false);
+  });
+
+  it("chế độ demo không có nút tim và bình luận", () => {
+    remote = false;
+    const page = mount("?s=stf_001");
+    page.profile = { loaded: true, posts: POSTS, stats: { postCount: 2, followerCount: 0 }, error: false };
+    page.render();
+    expect(document.querySelector(".tm-post-actions")).toBeNull();
+  });
+
+  it("đã đăng nhập: bấm tim đổi ngay rồi lấy số từ máy chủ; máy chủ từ chối thì hoàn lại", async () => {
+    account = { role: "customer", userId: "u1" };
+    const page = await profileWithPosts();
+    toggleLike.mockResolvedValueOnce({ success: true, liked: true, likeCount: 1 });
+    await page.toggleLike("p2");
+    expect(toggleLike).toHaveBeenCalledWith("p2");
+    const like2 = () => document.querySelectorAll(".tm-post-card")[1].querySelector("[data-like]");
+    expect(like2().classList.contains("is-on")).toBe(true);
+    expect(like2().querySelector("span").textContent).toBe("1");
+
+    toggleLike.mockResolvedValueOnce({ success: false, message: "lỗi" });
+    await page.toggleLike("p1");
+    const like1 = document.querySelector("[data-like]");
+    expect(like1.classList.contains("is-on")).toBe(true); // vẫn đang thích như trước
+    expect(like1.querySelector("span").textContent).toBe("3");
+  });
+
+  it("chưa đăng nhập: bấm tim mở hộp thoại đăng nhập có tên thợ, chưa gọi máy chủ; hủy hộp thoại thì dừng", async () => {
+    const page = await profileWithPosts();
+    page.accountUI.openAuthModal.mockResolvedValue(null);
+    await page.toggleLike("p1");
+    expect(page.accountUI.openAuthModal).toHaveBeenCalledWith({ notice: expect.stringContaining("Nguyễn Thị Ánh") });
+    expect(toggleLike).not.toHaveBeenCalled();
+  });
+
+  it("bấm nút bình luận mở khung xem ảnh có ảnh, chú thích, nút tim và bảng bình luận đã tải; đóng thì gỡ bảng", async () => {
+    await profileWithPosts();
+    loadComments.mockResolvedValue({ success: true, comments: [{ id: "c1", postId: "p1", authorName: "Mai", body: "Đẹp quá", createdAt: new Date().toISOString(), isMine: false, canDelete: false }], hasMore: false });
+    document.querySelector("[data-comments]").click();
+    await flush();
+    const box = document.getElementById("tm-lightbox");
+    expect(box.hidden).toBe(false);
+    expect(document.getElementById("tm-lightbox-img").getAttribute("src")).toBe("/assets/images/a.jpg");
+    expect(document.getElementById("tm-lightbox-caption").textContent).toBe("Nail hồng");
+    expect(document.getElementById("tm-lightbox-like").textContent).toBe("3");
+    expect(loadComments).toHaveBeenCalledWith("p1");
+    expect(box.querySelector(".cm-body").textContent).toBe("Đẹp quá");
+
+    box.querySelector("[data-close-lightbox]").click();
+    expect(box.hidden).toBe(true);
+    expect(box.querySelector(".cm")).toBeNull();
+  });
+
+  it("khung xem ảnh không bị đóng khi số tim đổi (trang vẽ lại)", async () => {
+    account = { role: "customer", userId: "u1" };
+    const page = await profileWithPosts();
+    document.querySelector("[data-post]").click();
+    toggleLike.mockResolvedValue({ success: true, liked: false, likeCount: 2 });
+    document.getElementById("tm-lightbox-like").click();
+    await flush();
+    expect(document.getElementById("tm-lightbox").hidden).toBe(false);
+    expect(document.getElementById("tm-lightbox-like").textContent).toBe("2");
+    expect(page.lightboxIndex).toBe(0);
   });
 });

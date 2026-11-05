@@ -194,6 +194,30 @@ export const vi = {
     saveSuccess: "Đã lưu thông tin thành công.",
     errorOccurred: "Đã có lỗi xảy ra. Vui lòng thử lại."
   },
+  social: {
+    like: "Thích",
+    unlike: "Bỏ thích",
+    likeCount: "{n} lượt thích",
+    comments: "Bình luận",
+    commentCount: "{n} bình luận",
+    openComments: "Xem bình luận",
+    loginToLike: "Đăng nhập để thả tim bài của {name}.",
+    loginToComment: "Đăng nhập để bình luận bài của {name}.",
+    commentPlaceholder: "Viết bình luận...",
+    send: "Gửi",
+    sending: "Đang gửi...",
+    loadMore: "Xem thêm bình luận",
+    empty: "Chưa có bình luận nào. Hãy là người đầu tiên.",
+    loading: "Đang tải bình luận...",
+    loadFailed: "Không tải được bình luận.",
+    retry: "Thử lại",
+    delete: "Xóa",
+    confirmDelete: "Bấm lại để xóa",
+    report: "Báo cáo",
+    confirmReport: "Bấm lại để báo cáo",
+    reported: "Đã gửi báo cáo."
+  },
+
   notify: {
     bell: "Thông báo",
     title: "Thông báo",

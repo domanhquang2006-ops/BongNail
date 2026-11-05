@@ -1,0 +1,62 @@
+/**
+ * BONG BEAUTY SALON — TIM VÀ BÌNH LUẬN BÀI ĐĂNG
+ * Màu lấy từ token --sh-* của khung ứng dụng. Hover theo landing: chỉ đổi viền/màu chữ phẳng, không nhấc, không đổ bóng.
+ */
+
+/* ---------------------------------------------------------------- Nút tim và số bình luận trên thẻ bài */
+.tm-post-actions { display: flex; align-items: center; gap: 8px; }
+.tm-act {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
+  border: 1px solid var(--sh-border-strong); border-radius: 999px; background: transparent; color: var(--sh-text-2);
+  font: 600 12px/1 var(--sh-font); cursor: pointer;
+  transition: border-color 300ms var(--ease-out-expo, ease), color 300ms var(--ease-out-expo, ease);
+}
+.tm-act:hover { border-color: var(--sh-text); color: var(--sh-text); }
+.tm-act:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+.tm-act svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tm-act.is-on { border-color: var(--sh-accent); color: var(--sh-accent); }
+.tm-act.is-on svg { fill: var(--sh-accent); }
+.tm-act[disabled] { opacity: 0.6; cursor: not-allowed; }
+
+/* ---------------------------------------------------------------- Khung xem ảnh lớn: tim và bình luận */
+.tm-lightbox { overflow-y: auto; justify-content: flex-start; }
+.tm-lightbox-card { width: min(92vw, 900px); display: grid; gap: 12px; margin: auto 0; }
+.tm-lightbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- Bình luận */
+.cm { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--sh-border); border-radius: var(--sh-radius); background: var(--sh-surface); color: var(--sh-text); text-align: left; }
+.cm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-height: 34vh; overflow-y: auto; }
+.cm-item { display: grid; gap: 4px; }
+.cm-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cm-author { font: 600 13px/1.3 var(--sh-font); color: var(--sh-text); }
+.cm-time { font-size: 11px; color: var(--sh-muted); }
+.cm-body { margin: 0; font-size: 14px; line-height: 1.5; color: var(--sh-text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.cm-actions { display: flex; align-items: center; gap: 10px; }
+.cm-act {
+  padding: 0; border: 0; background: transparent; color: var(--sh-muted); font: 600 12px/1.2 var(--sh-font); cursor: pointer;
+  transition: color 300ms var(--ease-out-expo, ease);
+}
+.cm-act:hover { color: var(--sh-text); }
+.cm-act:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+.cm-act[disabled] { opacity: 0.6; cursor: not-allowed; }
+.cm-reported { font-size: 12px; color: var(--sh-muted); }
+.cm-empty { padding: 10px 0; color: var(--sh-muted); font-size: 13px; text-align: center; list-style: none; }
+.cm-more { justify-self: center; padding: 6px 14px; border: 1px solid var(--sh-border-strong); border-radius: 999px; background: transparent; color: var(--sh-text-2); font: 600 12px/1.2 var(--sh-font); cursor: pointer; transition: border-color 300ms var(--ease-out-expo, ease); }
+.cm-more:hover { border-color: var(--sh-text); }
+.cm-more[hidden] { display: none; }
+
+.cm-form { display: grid; gap: 8px; }
+.cm-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; resize: vertical; min-height: 56px;
+  border: 1px solid var(--sh-border-strong); border-radius: 12px; background: var(--sh-surface-2); color: var(--sh-text); font: 14px/1.5 var(--sh-font);
+}
+.cm-input:focus { outline: 2px solid var(--sh-accent); outline-offset: 0; }
+.cm-form-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cm-count { font-size: 11px; color: var(--sh-muted); }
+.cm-send { min-height: 36px; }
+.cm-error { margin: 0; color: var(--sh-danger); font-size: 13px; }
+.cm-error[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-act, .cm-act, .cm-more { transition: none; }
+}

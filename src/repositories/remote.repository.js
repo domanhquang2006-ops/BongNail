@@ -589,6 +589,13 @@ export const remoteApi = {
   staffDeletePost: (postId) => rpc("staff_delete_post", { p_id: postId }),
   // Đánh dấu đã đọc thông báo của chính mình (null = tất cả)
   markNotificationsRead: (ids) => rpc("mark_notifications_read", { p_ids: ids }),
+  // Tim và bình luận bài đăng (đọc công khai; ghi cần đăng nhập, quyền do server kiểm tra)
+  postStats: (postIds) => rpc("post_stats", { p_post_ids: postIds }),
+  togglePostLike: (postId) => rpc("toggle_post_like", { p_post_id: postId }),
+  listPostComments: (postId, before = null, limit = 20) => rpc("list_post_comments", { p_post_id: postId, p_before: before, p_limit: limit }),
+  addPostComment: (postId, body) => rpc("add_post_comment", { p_post_id: postId, p_body: body }),
+  deletePostComment: (commentId) => rpc("delete_post_comment", { p_comment_id: commentId }),
+  reportComment: (commentId, reason) => rpc("report_comment", { p_comment_id: commentId, p_reason: reason }),
   followStaff: (staffId) => rpc("follow_staff", { p_staff_id: staffId }),
   unfollowStaff: (staffId) => rpc("unfollow_staff", { p_staff_id: staffId }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>

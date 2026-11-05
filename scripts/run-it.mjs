@@ -1,6 +1,6 @@
 /**
  * BONG BEAUTY — chạy test TÍCH HỢP trên Supabase LOCAL.
- * Chạy: pnpm test:it            (tất cả bộ, theo thứ tự admin → customer → staff → voucher → social → notifications)
+ * Chạy: pnpm test:it            (tất cả bộ, theo thứ tự admin → customer → staff → voucher → social → notifications → interactions)
  *       pnpm test:it notifications voucher   (chỉ các bộ nêu tên)
  * Mỗi lần chạy: tạo (nếu chưa có) tài khoản test riêng, lấy token mới, dọn dữ liệu thử cũ rồi chạy từng bộ.
  * Không đụng Supabase thật. Tài khoản test tách khỏi tài khoản đăng nhập tay (admin@/staff@/customer@).
@@ -8,7 +8,7 @@
 import { spawn } from "node:child_process";
 import { MANUAL_ACCOUNTS, localStatus, ensureUser, login, service, setRole, ensureBankSettings } from "./local-env.mjs";
 
-const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications"];
+const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions"];
 const wanted = process.argv.slice(2);
 const suites = wanted.length ? wanted : ALL;
 for (const name of suites) if (!ALL.includes(name)) throw new Error(`Không có bộ test "${name}". Có: ${ALL.join(", ")}`);
@@ -70,7 +70,8 @@ for (const name of suites) {
   const tokens = {
     admin: await login(ctx, EMAIL.admin),
     customer: await login(ctx, EMAIL.customer),
-    staff: await login(ctx, EMAIL.staff)
+    staff: await login(ctx, EMAIL.staff),
+    staff2: await login(ctx, EMAIL.staff2)
   };
   const env = {
     ...process.env,
@@ -79,6 +80,7 @@ for (const name of suites) {
     IT_SERVICE_KEY: ctx.serviceKey,
     IT_ADMIN_KEY: tokens.admin,
     IT_STAFF_KEY: tokens.staff,
+    IT_STAFF2_KEY: tokens.staff2,
     IT_KEY: name === "admin" ? tokens.admin : name === "staff" ? tokens.staff : tokens.customer,
     IT_ADMIN_EMAIL: EMAIL.admin,
     IT_STAFF_EMAIL: EMAIL.staff,

@@ -12,7 +12,7 @@ Bộ Supabase thật chạy trong Docker bằng Supabase CLI: Postgres, Auth, RE
 | `pnpm db:start` | Dựng bộ Supabase local và áp toàn bộ `supabase/migrations/*`. Lần đầu có thể lâu vì Docker tải image |
 | `pnpm db:seed` | Tạo 3 tài khoản thử và cấu hình ngân hàng thử (chạy lại không lỗi) |
 | `pnpm dev:local` | Chạy app tại `http://localhost:5110` trỏ vào DB local (biến môi trường ghi đè `.env`, không đụng DB thật) |
-| `pnpm test:it` | Chạy test tích hợp trên DB local. Chỉ một số bộ: `pnpm test:it notifications voucher` |
+| `pnpm test:it` | Chạy test tích hợp trên DB local. Chỉ một số bộ: `pnpm test:it notifications interactions` |
 | `pnpm db:reset` | Xóa sạch DB local, áp lại migration, seed lại tài khoản thử |
 | `pnpm db:stop` | Tắt bộ Supabase local (dữ liệu vẫn giữ trong volume Docker) |
 | `pnpm db:start:full` | Như `db:start` nhưng thêm Studio (xem bảng tại `http://127.0.0.1:55323`), tốn thêm khoảng 0,3 GB |

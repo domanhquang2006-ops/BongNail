@@ -194,6 +194,30 @@ export const en = {
     saveSuccess: "Information saved successfully.",
     errorOccurred: "An error occurred. Please try again."
   },
+  social: {
+    like: "Like",
+    unlike: "Unlike",
+    likeCount: "{n} likes",
+    comments: "Comments",
+    commentCount: "{n} comments",
+    openComments: "View comments",
+    loginToLike: "Sign in to like {name}'s post.",
+    loginToComment: "Sign in to comment on {name}'s post.",
+    commentPlaceholder: "Write a comment...",
+    send: "Send",
+    sending: "Sending...",
+    loadMore: "Show more comments",
+    empty: "No comments yet. Be the first.",
+    loading: "Loading comments...",
+    loadFailed: "Could not load comments.",
+    retry: "Try again",
+    delete: "Delete",
+    confirmDelete: "Tap again to delete",
+    report: "Report",
+    confirmReport: "Tap again to report",
+    reported: "Report sent."
+  },
+
   notify: {
     bell: "Notifications",
     title: "Notifications",
