@@ -204,6 +204,115 @@ describe("TƯƠNG TÁC — bình luận", () => {
   });
 });
 
+describe("TƯƠNG TÁC — trả lời bình luận", () => {
+  const STAFF1_UID = uidOf(STAFF1_KEY);
+  const STAFF2_UID = uidOf(STAFF2_KEY);
+  async function seedRoot(userId, name, body = "bình luận gốc") {
+    const res = await rest("post_comments", { method: "POST", body: { post_id: postId, user_id: userId, author_name: name, body, created_at: new Date(Date.now() - 600000).toISOString() } });
+    return res.json[0].id;
+  }
+  const reply = (apiKey, parentId, body) => rpc("add_post_comment", { p_post_id: postId, p_body: body, p_parent_id: parentId }, apiKey);
+  const clean = () => rest(`post_comments?post_id=eq.${postId}`, { method: "DELETE" });
+
+  it("trả lời bình luận gốc: lưu parentId và tên người được trả lời; danh sách trả 'replies' tách khỏi 'comments'; số đếm tính cả phản hồi", async () => {
+    await clean();
+    const root = await seedRoot(STAFF2_UID, "Thợ Hai");
+    await backdate(CUSTOMER_UID);
+    const res = await reply(CUSTOMER_KEY, root, "Cảm ơn bạn");
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    expect(res.json).toMatchObject({ parentId: root, replyToName: "Thợ Hai", body: "Cảm ơn bạn", isMine: true });
+
+    const list = (await rpc("list_post_comments", { p_post_id: postId }, ANON_KEY)).json;
+    expect(list.comments.map((c) => c.id)).toEqual([root]);
+    expect(list.comments[0].parentId).toBeNull();
+    expect(list.replies.map((c) => c.id)).toEqual([res.json.id]);
+    expect((await rpc("post_stats", { p_post_ids: [postId] }, ANON_KEY)).json[0].commentCount).toBe(2);
+    await clean();
+  });
+
+  it("trả lời một phản hồi: vẫn xếp dưới bình luận gốc (một cấp), nhưng ghi nhớ ai được trả lời; phản hồi cũ trước", async () => {
+    await clean();
+    const root = await seedRoot(STAFF2_UID, "Thợ Hai");
+    await backdate(CUSTOMER_UID);
+    const first = await reply(CUSTOMER_KEY, root, "phản hồi 1");
+    await backdate(STAFF2_UID);
+    const second = await reply(STAFF2_KEY, first.json.id, "trả lời lại khách");
+    expect(second.json).toMatchObject({ parentId: root, replyToName: first.json.authorName });
+    const list = (await rpc("list_post_comments", { p_post_id: postId }, ANON_KEY)).json;
+    expect(list.replies.map((c) => c.id)).toEqual([first.json.id, second.json.id]);
+    expect(list.replies.every((c) => c.parentId === root)).toBe(true);
+    await clean();
+  });
+
+  it("gốc không hợp lệ: không tồn tại, đã xóa hoặc thuộc bài khác đều bị từ chối INVALID_PARENT", async () => {
+    await clean();
+    const root = await seedRoot(STAFF2_UID, "Thợ Hai");
+    await backdate(CUSTOMER_UID);
+    expect((await reply(CUSTOMER_KEY, "cmt_khong_co", "x")).json.details).toBe("INVALID_PARENT");
+
+    const other = await rpc("staff_create_post", { p_image_path: `staff/${staff1}/posts/it-reply-${stamp}.webp`, p_caption: "Bài khác" }, STAFF1_KEY);
+    createdPosts.push(other.json.id);
+    const otherRoot = (await rest("post_comments", { method: "POST", body: { post_id: other.json.id, user_id: STAFF2_UID, author_name: "Thợ Hai", body: "gốc bài khác", created_at: new Date(Date.now() - 600000).toISOString() } })).json[0].id;
+    expect((await reply(CUSTOMER_KEY, otherRoot, "sai bài")).json.details).toBe("INVALID_PARENT");
+
+    await rpc("delete_post_comment", { p_comment_id: root }, STAFF2_KEY);
+    expect((await reply(CUSTOMER_KEY, root, "gốc đã xóa")).json.details).toBe("INVALID_PARENT");
+    await clean();
+    await rest(`post_comments?post_id=eq.${other.json.id}`, { method: "DELETE" });
+  });
+
+  it("xóa bình luận gốc xóa luôn phản hồi và báo 'removed'; xóa một phản hồi thì gốc và phản hồi khác còn nguyên", async () => {
+    await clean();
+    const root = await seedRoot(CUSTOMER_UID, "Khách IT");
+    await backdate(STAFF2_UID);
+    const r1 = await reply(STAFF2_KEY, root, "phản hồi A");
+    await backdate(STAFF2_UID);
+    const r2 = await reply(STAFF2_KEY, root, "phản hồi B");
+
+    const single = await rpc("delete_post_comment", { p_comment_id: r1.json.id }, STAFF2_KEY);
+    expect(single.json).toEqual({ id: r1.json.id, removed: 1 });
+    expect((await rpc("list_post_comments", { p_post_id: postId }, ANON_KEY)).json.replies.map((c) => c.id)).toEqual([r2.json.id]);
+
+    const group = await rpc("delete_post_comment", { p_comment_id: root }, CUSTOMER_KEY);
+    expect(group.json).toEqual({ id: root, removed: 2 });
+    const list = (await rpc("list_post_comments", { p_post_id: postId }, ANON_KEY)).json;
+    expect(list.comments).toEqual([]);
+    expect(list.replies).toEqual([]);
+    expect((await rpc("post_stats", { p_post_ids: [postId] }, ANON_KEY)).json[0].commentCount).toBe(0);
+    await clean();
+  });
+
+  it("thông báo: người được trả lời nhận 'comment_reply'; thợ chủ bài vẫn nhận 'post_comment'; chủ bài được trả lời chỉ nhận một thông báo; tự trả lời không báo ai", async () => {
+    await clean();
+    const root = await seedRoot(STAFF2_UID, "Thợ Hai");
+    await backdate(CUSTOMER_UID);
+    const since = await lastId();
+    expect((await reply(CUSTOMER_KEY, root, "Đẹp quá nhé")).status).toBe(200);
+    const toAuthor = (await notesFor(STAFF2_KEY, since)).filter((n) => n.kind === "comment_reply");
+    expect(toAuthor).toHaveLength(1);
+    expect(toAuthor[0].body).toContain("Đẹp quá nhé");
+    expect(toAuthor[0].link).toBe(`/team?s=${staff1}`);
+    expect(toAuthor[0].data).toMatchObject({ postId, parentId: root });
+    expect(kinds(await notesFor(STAFF1_KEY, since))).toEqual(["post_comment"]); // chủ bài vẫn biết có bình luận mới
+    expect(await notesFor(CUSTOMER_KEY, since)).toEqual([]);
+
+    // chủ bài là người được trả lời: chỉ một thông báo (comment_reply), không thêm post_comment
+    const ownerRoot = await seedRoot(STAFF1_UID, "Thợ Một", "gốc của chủ bài");
+    await backdate(CUSTOMER_UID);
+    const since2 = await lastId();
+    await reply(CUSTOMER_KEY, ownerRoot, "hỏi chủ bài");
+    expect(kinds(await notesFor(STAFF1_KEY, since2))).toEqual(["comment_reply"]);
+
+    // tự trả lời bình luận của mình: không báo chính mình
+    const mine = await seedRoot(CUSTOMER_UID, "Khách IT", "của tôi");
+    await backdate(CUSTOMER_UID);
+    const since3 = await lastId();
+    await reply(CUSTOMER_KEY, mine, "tự bổ sung");
+    expect(await notesFor(CUSTOMER_KEY, since3)).toEqual([]);
+    await clean();
+  });
+});
+
 describe("TƯƠNG TÁC — xóa và báo cáo", () => {
   async function seedComment(userId = CUSTOMER_UID, body = "bình luận thử") {
     const res = await rest("post_comments", { method: "POST", body: { post_id: postId, user_id: userId, author_name: "Khách IT", body, created_at: new Date(Date.now() - 600000).toISOString() } });

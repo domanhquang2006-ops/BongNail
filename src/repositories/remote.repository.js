@@ -593,7 +593,7 @@ export const remoteApi = {
   postStats: (postIds) => rpc("post_stats", { p_post_ids: postIds }),
   togglePostLike: (postId) => rpc("toggle_post_like", { p_post_id: postId }),
   listPostComments: (postId, before = null, limit = 20) => rpc("list_post_comments", { p_post_id: postId, p_before: before, p_limit: limit }),
-  addPostComment: (postId, body) => rpc("add_post_comment", { p_post_id: postId, p_body: body }),
+  addPostComment: (postId, body, parentId = null) => rpc("add_post_comment", { p_post_id: postId, p_body: body, p_parent_id: parentId }),
   deletePostComment: (commentId) => rpc("delete_post_comment", { p_comment_id: commentId }),
   reportComment: (commentId, reason) => rpc("report_comment", { p_comment_id: commentId, p_reason: reason }),
   // Khóa mã hóa đầu cuối: máy chủ chỉ giữ khóa công khai và khóa riêng ĐÃ BỌC bằng mật khẩu chat

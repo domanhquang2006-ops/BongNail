@@ -1,5 +1,5 @@
 /**
- * BONG BEAUTY SALON — COMMENT PANEL (bình luận một bài đăng: danh sách, gửi, xóa, báo cáo)
+ * BONG BEAUTY SALON — COMMENT PANEL (bình luận một bài đăng: danh sách, gửi, trả lời một cấp, xóa, báo cáo)
  * Phạm vi: Tầng Giao diện (UI Component), dùng trong khung xem ảnh của hồ sơ công khai (/team).
  * Dựng bằng DOM API (textContent) nên nội dung bình luận không bao giờ được hiểu là HTML (không có nguy cơ XSS).
  * Quyền xóa/báo cáo do server quyết định (canDelete, isMine); giao diện chỉ hiển thị theo đó.
@@ -31,11 +31,19 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
   const send = node("button", "cm-send sh-pill", { type: "submit", text: t("social.send") });
   const error = node("p", "cm-error", { role: "alert" });
   error.hidden = true;
-  form.append(input, node("div", "cm-form-row", {}), error);
+  // Thanh "Đang trả lời <tên>" hiện trên ô nhập khi bấm Trả lời một bình luận
+  const replyBar = node("div", "cm-replying");
+  const replyLabel = node("span", "cm-replying-label");
+  const replyCancel = node("button", "cm-act cm-replying-cancel", { type: "button", text: t("social.cancelReply") });
+  replyBar.append(replyLabel, replyCancel);
+  replyBar.hidden = true;
+  form.append(replyBar, input, node("div", "cm-form-row", {}), error);
   form.querySelector(".cm-form-row").append(counter, send);
   root.append(list, more, form);
 
-  let comments = [];
+  let comments = []; // bình luận gốc, mới nhất trước
+  let replies = []; // phản hồi của các bình luận gốc đã tải, cũ trước (gom theo parentId khi vẽ)
+  let replyTo = null; // { id, authorName } khi đang trả lời một bình luận
   let hasMore = false;
   let state = "loading"; // loading | ready | error
   let busy = false;
@@ -67,20 +75,43 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
     });
   }
 
+  /** Bắt đầu hoặc hủy trả lời; chưa đăng nhập thì mở hộp thoại đăng nhập thay vì cho trả lời */
+  function setReplyTo(target) {
+    replyTo = target;
+    replyBar.hidden = !target;
+    replyLabel.textContent = target ? t("social.replyingTo", { name: target.authorName }) : "";
+    input.placeholder = target ? t("social.replyPlaceholder") : t("social.commentPlaceholder");
+    if (target) input.focus();
+  }
+  replyCancel.addEventListener("click", () => setReplyTo(null));
+
   function itemFor(c) {
-    const li = node("li", "cm-item", { "data-comment-id": c.id });
+    const isReply = Boolean(c.parentId);
+    const li = node("li", isReply ? "cm-item cm-reply" : "cm-item", { "data-comment-id": c.id });
     const head = node("div", "cm-head");
     head.append(node("strong", "cm-author", { text: c.authorName }), node("time", "cm-time", { datetime: c.createdAt, text: timeAgo(c.createdAt) }));
-    li.append(head, node("p", "cm-body", { text: c.body }));
+    const body = node("p", "cm-body");
+    if (isReply && c.replyToName) body.append(node("span", "cm-mention", { text: `@${c.replyToName}` }), " ");
+    body.append(c.body);
+    li.append(head, body);
     const actions = node("div", "cm-actions");
+    const reply = node("button", "cm-act cm-reply-btn", { type: "button", text: t("social.reply") });
+    reply.addEventListener("click", async () => {
+      if (!isSignedIn()) return void (await onRequireLogin());
+      setReplyTo({ id: c.id, authorName: c.authorName });
+    });
+    actions.appendChild(reply);
     if (c.canDelete) {
       const del = node("button", "cm-act cm-del", { type: "button" });
       twoStep(del, t("social.delete"), t("social.confirmDelete"), async () => {
         const res = await interactionService.deleteComment(c.id);
         if (!res.success) return showError(res.message);
         showError("");
+        // Xóa bình luận gốc thì máy chủ xóa luôn phản hồi: bỏ cả nhóm khỏi danh sách và trừ đúng số lượng đã xóa
         comments = comments.filter((x) => x.id !== c.id);
-        onCountChange(-1);
+        replies = replies.filter((x) => x.id !== c.id && x.parentId !== c.id);
+        if (replyTo && (replyTo.id === c.id || !replies.concat(comments).some((x) => x.id === replyTo.id))) setReplyTo(null);
+        onCountChange(-(res.removed || 1));
         render();
       });
       actions.appendChild(del);
@@ -96,7 +127,14 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
       });
       actions.appendChild(rep);
     }
-    if (actions.children.length) li.appendChild(actions);
+    li.appendChild(actions);
+    // Phản hồi của bình luận gốc: thụt vào bên dưới (một cấp)
+    const children = isReply ? [] : replies.filter((r) => r.parentId === c.id);
+    if (children.length) {
+      const sub = node("ul", "cm-replies");
+      children.forEach((r) => sub.appendChild(itemFor(r)));
+      li.appendChild(sub);
+    }
     return li;
   }
 
@@ -132,6 +170,7 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
     } else {
       state = "ready";
       comments = res.comments;
+      replies = res.replies || [];
       hasMore = res.hasMore;
     }
     render();
@@ -144,6 +183,7 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
     if (destroyed) return;
     if (!res.success) return showError(res.message);
     comments = [...comments, ...res.comments];
+    replies = [...replies, ...(res.replies || [])];
     hasMore = res.hasMore;
     render();
   });
@@ -169,7 +209,7 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
     busy = true;
     send.disabled = true;
     send.textContent = t("social.sending");
-    const res = await interactionService.addComment(postId, input.value);
+    const res = await interactionService.addComment(postId, input.value, replyTo?.id || null);
     busy = false;
     send.disabled = false;
     send.textContent = t("social.send");
@@ -179,7 +219,10 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
       else showError(res.message);
       return;
     }
-    comments = [res.comment, ...comments];
+    // Phản hồi nối cuối nhóm của bình luận gốc (cũ trước); bình luận gốc mới lên đầu danh sách
+    if (res.comment.parentId) replies = [...replies, res.comment];
+    else comments = [res.comment, ...comments];
+    setReplyTo(null);
     input.value = "";
     counter.textContent = `0/${COMMENT_MAX}`;
     onCountChange(1);

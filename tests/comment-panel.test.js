@@ -32,8 +32,8 @@ let signedIn;
 const onRequireLogin = vi.fn();
 const onCountChange = vi.fn();
 
-async function mount(comments = [], hasMore = false) {
-  loadComments.mockResolvedValue({ success: true, comments, hasMore });
+async function mount(comments = [], hasMore = false, replies = []) {
+  loadComments.mockResolvedValue({ success: true, comments, replies, hasMore });
   panel = createCommentPanel({ postId: "p1", isSignedIn: () => signedIn, onRequireLogin, onCountChange });
   document.body.appendChild(panel.root);
   await panel.load();
@@ -104,7 +104,7 @@ describe("bảng bình luận", () => {
     addComment.mockResolvedValue({ success: true, comment: comment("c9", { body: "Đẹp quá", isMine: true, canDelete: true }) });
     document.querySelector(".cm-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
     await flush();
-    expect(addComment).toHaveBeenCalledWith("p1", "Đẹp quá");
+    expect(addComment).toHaveBeenCalledWith("p1", "Đẹp quá", null);
     expect(document.querySelector(".cm-item .cm-body").textContent).toBe("Đẹp quá");
     expect(input.value).toBe("");
     expect(document.querySelector(".cm-count").textContent).toBe("0/500");
@@ -174,6 +174,95 @@ describe("bảng bình luận", () => {
     expect(reportComment).toHaveBeenCalledWith("c1");
     expect(items[1].querySelector(".cm-reported").textContent).toBe("Đã gửi báo cáo.");
     expect(items[1].querySelector(".cm-report")).toBeNull();
+  });
+
+  describe("trả lời bình luận", () => {
+    const reply = (id, parentId, over = {}) => comment(id, { parentId, replyToName: "Người c1", ...over });
+    const submitWith = async (text) => {
+      const input = document.querySelector(".cm-input");
+      input.value = text;
+      document.querySelector(".cm-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      await flush();
+    };
+
+    it("phản hồi hiện thụt vào dưới bình luận gốc của nó, kèm @tên người được trả lời; bình luận gốc khác không bị lẫn", async () => {
+      await mount([comment("c2"), comment("c1")], false, [reply("r1", "c1"), reply("r2", "c1", { replyToName: "Người r1" })]);
+      const roots = document.querySelectorAll(".cm-list > .cm-item");
+      expect(roots).toHaveLength(2);
+      expect(roots[0].querySelector(".cm-replies")).toBeNull();
+      const children = roots[1].querySelectorAll(".cm-replies > .cm-reply");
+      expect(children).toHaveLength(2);
+      expect(children[0].querySelector(".cm-mention").textContent).toBe("@Người c1");
+      expect(children[1].querySelector(".cm-mention").textContent).toBe("@Người r1");
+      expect(children[0].querySelector(".cm-body").textContent).toBe("@Người c1 Nội dung r1");
+      expect(children[0].querySelector(".cm-replies")).toBeNull(); // không lồng sâu hơn một cấp
+    });
+
+    it("bấm Trả lời: hiện thanh 'Đang trả lời <tên>', gửi kèm id bình luận được trả lời, phản hồi nối vào nhóm, thanh tự ẩn, đếm tăng 1", async () => {
+      await mount([comment("c1")]);
+      document.querySelector(".cm-item .cm-reply-btn").click();
+      const bar = document.querySelector(".cm-replying");
+      expect(bar.hidden).toBe(false);
+      expect(bar.textContent).toContain("Đang trả lời Người c1");
+      expect(document.querySelector(".cm-input").placeholder).toBe("Viết phản hồi...");
+
+      addComment.mockResolvedValue({ success: true, comment: reply("r9", "c1", { body: "Cảm ơn", isMine: true, canDelete: true }) });
+      await submitWith("Cảm ơn");
+      expect(addComment).toHaveBeenCalledWith("p1", "Cảm ơn", "c1");
+      const sub = document.querySelectorAll(".cm-list > .cm-item")[0].querySelectorAll(".cm-replies > .cm-reply");
+      expect(sub).toHaveLength(1);
+      expect(sub[0].querySelector(".cm-body").textContent).toContain("Cảm ơn");
+      expect(bar.hidden).toBe(true);
+      expect(document.querySelector(".cm-input").placeholder).toBe("Viết bình luận...");
+      expect(onCountChange).toHaveBeenCalledWith(1);
+    });
+
+    it("trả lời một phản hồi: gửi id của phản hồi đó (máy chủ tự xếp về gốc); Hủy thì lần gửi sau là bình luận gốc", async () => {
+      await mount([comment("c1")], false, [reply("r1", "c1")]);
+      document.querySelector(".cm-reply .cm-reply-btn").click();
+      expect(document.querySelector(".cm-replying").textContent).toContain("Đang trả lời Người r1");
+      addComment.mockResolvedValue({ success: true, comment: reply("r2", "c1") });
+      await submitWith("lần 1");
+      expect(addComment).toHaveBeenLastCalledWith("p1", "lần 1", "r1");
+
+      document.querySelector(".cm-item .cm-reply-btn").click();
+      document.querySelector(".cm-replying-cancel").click();
+      expect(document.querySelector(".cm-replying").hidden).toBe(true);
+      addComment.mockResolvedValue({ success: true, comment: comment("c8") });
+      await submitWith("lần 2");
+      expect(addComment).toHaveBeenLastCalledWith("p1", "lần 2", null);
+      expect(document.querySelector(".cm-list > .cm-item").getAttribute("data-comment-id")).toBe("c8"); // bình luận gốc lên đầu
+    });
+
+    it("chưa đăng nhập: bấm Trả lời mở hộp thoại đăng nhập, không hiện thanh trả lời", async () => {
+      signedIn = false;
+      await mount([comment("c1")]);
+      document.querySelector(".cm-reply-btn").click();
+      await flush();
+      expect(onRequireLogin).toHaveBeenCalledTimes(1);
+      expect(document.querySelector(".cm-replying").hidden).toBe(true);
+    });
+
+    it("xóa bình luận gốc: cả nhóm phản hồi biến mất và số đếm giảm đúng số máy chủ đã xóa; xóa một phản hồi thì chỉ giảm 1", async () => {
+      await mount([comment("c1", { canDelete: true })], false, [reply("r1", "c1", { canDelete: true }), reply("r2", "c1")]);
+      deleteComment.mockResolvedValueOnce({ success: true, removed: 1 });
+      const delReply = document.querySelector(".cm-reply .cm-del");
+      delReply.click();
+      delReply.click();
+      await flush();
+      expect(deleteComment).toHaveBeenLastCalledWith("r1");
+      expect(onCountChange).toHaveBeenLastCalledWith(-1);
+      expect(document.querySelectorAll(".cm-reply")).toHaveLength(1);
+
+      deleteComment.mockResolvedValueOnce({ success: true, removed: 2 });
+      const delRoot = document.querySelector(".cm-list > .cm-item > .cm-actions .cm-del");
+      delRoot.click();
+      delRoot.click();
+      await flush();
+      expect(deleteComment).toHaveBeenLastCalledWith("c1");
+      expect(onCountChange).toHaveBeenLastCalledWith(-2);
+      expect(document.querySelectorAll(".cm-item")).toHaveLength(0);
+    });
   });
 
   it("destroy gỡ bảng khỏi trang", async () => {

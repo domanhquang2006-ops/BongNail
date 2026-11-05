@@ -59,20 +59,21 @@ export const interactionService = {
   },
 
   async loadComments(postId, before = null) {
-    if (!isRemote()) return { success: true, comments: [], hasMore: false };
+    if (!isRemote()) return { success: true, comments: [], replies: [], hasMore: false };
     try {
       const res = await remoteApi.listPostComments(postId, before, COMMENT_PAGE);
-      return { success: true, comments: res.comments || [], hasMore: Boolean(res.hasMore) };
+      return { success: true, comments: res.comments || [], replies: res.replies || [], hasMore: Boolean(res.hasMore) };
     } catch (err) {
       return failure(err);
     }
   },
 
-  async addComment(postId, body) {
+  /** parentId: bình luận được trả lời (null nếu là bình luận gốc); máy chủ tự xếp phản hồi dưới bình luận gốc */
+  async addComment(postId, body, parentId = null) {
     const message = validateComment(body);
     if (message) return { success: false, message, code: "INVALID_COMMENT" };
     try {
-      return { success: true, comment: await remoteApi.addPostComment(postId, String(body).trim()) };
+      return { success: true, comment: await remoteApi.addPostComment(postId, String(body).trim(), parentId) };
     } catch (err) {
       return failure(err);
     }
@@ -80,8 +81,8 @@ export const interactionService = {
 
   async deleteComment(commentId) {
     try {
-      await remoteApi.deletePostComment(commentId);
-      return { success: true };
+      const res = await remoteApi.deletePostComment(commentId);
+      return { success: true, removed: res?.removed || 1 }; // xóa bình luận gốc thì xóa luôn các phản hồi: removed là tổng số đã xóa
     } catch (err) {
       return failure(err);
     }

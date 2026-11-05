@@ -83,12 +83,17 @@ describe("toggleLike", () => {
 
 describe("bình luận", () => {
   it("loadComments: truyền mốc phân trang và số lượng mỗi trang; demo trả rỗng", async () => {
-    listPostComments.mockResolvedValue({ comments: [{ id: "c1" }], hasMore: true });
+    listPostComments.mockResolvedValue({ comments: [{ id: "c1" }], replies: [{ id: "r1", parentId: "c1" }], hasMore: true });
     const res = await interactionService.loadComments("p1", "2026-11-01T00:00:00Z");
     expect(listPostComments).toHaveBeenCalledWith("p1", "2026-11-01T00:00:00Z", COMMENT_PAGE);
-    expect(res).toEqual({ success: true, comments: [{ id: "c1" }], hasMore: true });
+    expect(res).toEqual({ success: true, comments: [{ id: "c1" }], replies: [{ id: "r1", parentId: "c1" }], hasMore: true });
     remote = false;
-    expect(await interactionService.loadComments("p1")).toEqual({ success: true, comments: [], hasMore: false });
+    expect(await interactionService.loadComments("p1")).toEqual({ success: true, comments: [], replies: [], hasMore: false });
+  });
+
+  it("loadComments: máy chủ cũ không trả replies thì coi như rỗng", async () => {
+    listPostComments.mockResolvedValue({ comments: [{ id: "c1" }], hasMore: false });
+    expect((await interactionService.loadComments("p1")).replies).toEqual([]);
   });
 
   it("addComment: không gọi máy chủ khi nội dung sai; gửi nội dung đã cắt khoảng trắng; dịch lỗi giới hạn tần suất", async () => {
@@ -97,7 +102,14 @@ describe("bình luận", () => {
 
     addPostComment.mockResolvedValueOnce({ id: "c9", body: "Đẹp quá" });
     expect(await interactionService.addComment("p1", "  Đẹp quá  ")).toEqual({ success: true, comment: { id: "c9", body: "Đẹp quá" } });
-    expect(addPostComment).toHaveBeenCalledWith("p1", "Đẹp quá");
+    expect(addPostComment).toHaveBeenCalledWith("p1", "Đẹp quá", null);
+
+    addPostComment.mockResolvedValueOnce({ id: "c10", parentId: "c1" });
+    await interactionService.addComment("p1", "Cảm ơn", "c1");
+    expect(addPostComment).toHaveBeenLastCalledWith("p1", "Cảm ơn", "c1");
+
+    addPostComment.mockRejectedValueOnce({ code: "P0001", message: "Bình luận cần trả lời không còn tồn tại.", details: "INVALID_PARENT" });
+    expect(await interactionService.addComment("p1", "x", "c_da_xoa")).toMatchObject({ success: false, code: "INVALID_PARENT" });
 
     addPostComment.mockRejectedValueOnce({ code: "P0001", message: "Bạn bình luận quá nhanh. Vui lòng đợi một chút rồi thử lại.", details: "RATE_LIMITED" });
     const limited = await interactionService.addComment("p1", "lần nữa");
@@ -106,8 +118,10 @@ describe("bình luận", () => {
   });
 
   it("xóa và báo cáo: thành công, lỗi quyền được trả lại; lý do báo cáo bị cắt còn 200 ký tự", async () => {
-    deletePostComment.mockResolvedValueOnce({ id: "c1" });
-    expect(await interactionService.deleteComment("c1")).toEqual({ success: true });
+    deletePostComment.mockResolvedValueOnce({ id: "c1", removed: 3 });
+    expect(await interactionService.deleteComment("c1")).toEqual({ success: true, removed: 3 }); // xóa gốc kèm 2 phản hồi
+    deletePostComment.mockResolvedValueOnce({ id: "c5" });
+    expect(await interactionService.deleteComment("c5")).toEqual({ success: true, removed: 1 }); // máy chủ cũ không trả removed
     deletePostComment.mockRejectedValueOnce({ code: "42501", message: "Bạn không có quyền xóa bình luận này.", details: null });
     expect((await interactionService.deleteComment("c2")).success).toBe(false);
 
