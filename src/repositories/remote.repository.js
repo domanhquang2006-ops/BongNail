@@ -596,6 +596,10 @@ export const remoteApi = {
   addPostComment: (postId, body) => rpc("add_post_comment", { p_post_id: postId, p_body: body }),
   deletePostComment: (commentId) => rpc("delete_post_comment", { p_comment_id: commentId }),
   reportComment: (commentId, reason) => rpc("report_comment", { p_comment_id: commentId, p_reason: reason }),
+  // Khóa mã hóa đầu cuối: máy chủ chỉ giữ khóa công khai và khóa riêng ĐÃ BỌC bằng mật khẩu chat
+  publishMyKeys: (publicKey, wrapped) => rpc("publish_my_keys", { p_public_key: publicKey, p_wrapped: wrapped }),
+  getMyKeys: () => rpc("get_my_keys", {}),
+  getPublicKey: (userId) => rpc("get_public_key", { p_user_id: userId }),
   followStaff: (staffId) => rpc("follow_staff", { p_staff_id: staffId }),
   unfollowStaff: (staffId) => rpc("unfollow_staff", { p_staff_id: staffId }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>

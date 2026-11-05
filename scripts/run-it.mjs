@@ -1,6 +1,6 @@
 /**
  * BONG BEAUTY — chạy test TÍCH HỢP trên Supabase LOCAL.
- * Chạy: pnpm test:it            (tất cả bộ, theo thứ tự admin → customer → staff → voucher → social → notifications → interactions)
+ * Chạy: pnpm test:it            (tất cả bộ, theo thứ tự admin → customer → staff → voucher → social → notifications → interactions → e2ee-keys)
  *       pnpm test:it notifications voucher   (chỉ các bộ nêu tên)
  * Mỗi lần chạy: tạo (nếu chưa có) tài khoản test riêng, lấy token mới, dọn dữ liệu thử cũ rồi chạy từng bộ.
  * Không đụng Supabase thật. Tài khoản test tách khỏi tài khoản đăng nhập tay (admin@/staff@/customer@).
@@ -8,7 +8,7 @@
 import { spawn } from "node:child_process";
 import { MANUAL_ACCOUNTS, localStatus, ensureUser, login, service, setRole, ensureBankSettings } from "./local-env.mjs";
 
-const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions"];
+const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions", "e2ee-keys"];
 const wanted = process.argv.slice(2);
 const suites = wanted.length ? wanted : ALL;
 for (const name of suites) if (!ALL.includes(name)) throw new Error(`Không có bộ test "${name}". Có: ${ALL.join(", ")}`);
