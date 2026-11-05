@@ -15,8 +15,9 @@ const forget = vi.fn();
 
 vi.mock("../src/core/config.js", async (importOriginal) => ({ ...(await importOriginal()), isRemote: () => true }));
 vi.mock("../src/lib/auth.js", () => ({
-  getSession: (...a) => getSession(...a),
-  getMyProfile: (...a) => getMyProfile(...a),
+  readSession: async () => ({ session: await getSession(), failed: false }),
+  readMyProfile: async (s) => ({ profile: await getMyProfile(s), failed: false }),
+  hasStoredSession: () => false,
   syncPendingProfile: async (p) => p,
   signIn: (...a) => signIn(...a),
   signUpCustomer: (...a) => signUpCustomer(...a),

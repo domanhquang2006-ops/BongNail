@@ -8,8 +8,9 @@
 
 import { isRemote } from "../core/config.js";
 import {
-  getSession,
-  getMyProfile,
+  readSession,
+  readMyProfile,
+  hasStoredSession,
   syncPendingProfile,
   signIn,
   signUpCustomer,
@@ -42,19 +43,56 @@ export function onAccountChange(fn) {
   return () => listeners.delete(fn);
 }
 
-/** Đọc lại phiên + hồ sơ từ Supabase. Có phiên nhưng tạm không đọc được hồ sơ (mất mạng) => giữ nguyên hồ sơ cũ. */
+let status = "idle"; // idle (chưa đọc xong lần nào) | ready | error (đọc phiên/hồ sơ lỗi sau khi đã thử lại)
+
+/** Chờ giữa các lần thử lại khi đọc phiên/hồ sơ lỗi (lỗi thoáng qua: mạng chậm, làm mới token lỗi) */
+export const RETRY_DELAYS_MS = [500, 1500];
+
+/**
+ * Trạng thái tài khoản cho giao diện: "loading" (máy còn phiên đã lưu, đang xác nhận: KHÔNG hiện nút Đăng nhập),
+ * "ready" (đã biết đăng nhập hay chưa), "error" (đọc lỗi: phiên có thể vẫn còn, chỉ chưa đọc được).
+ */
+export function getAccountStatus() {
+  if (!isRemote()) return "ready";
+  if (status !== "idle") return status;
+  return hasStoredSession() ? "loading" : "ready";
+}
+
+/** Gọi `read` (trả { failed, ... }), lỗi thì thử lại theo RETRY_DELAYS_MS */
+async function readWithRetry(read) {
+  let result = await read();
+  for (const wait of RETRY_DELAYS_MS) {
+    if (!result.failed) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    result = await read();
+  }
+  return result;
+}
+
+/**
+ * Đọc lại phiên + hồ sơ từ Supabase.
+ * Lỗi đọc (không phải "chưa đăng nhập") KHÔNG được coi là đã đăng xuất: giữ nguyên hồ sơ cũ, đặt trạng thái "error".
+ */
 export async function refreshAccount() {
   if (!isRemote()) return null;
-  const session = await getSession();
+  const before = getAccountStatus();
+  const sess = await readWithRetry(readSession);
   let next = null;
-  if (session) {
-    next = await getMyProfile(session);
-    if (!next) return profile;
-    next = await syncPendingProfile(next, session);
+  let failed = sess.failed;
+  if (!failed && sess.session) {
+    const read = await readWithRetry(() => readMyProfile(sess.session));
+    failed = read.failed || !read.profile; // có phiên mà không đọc được hồ sơ: giữ hồ sơ cũ như trước đây
+    if (!failed) next = await syncPendingProfile(read.profile, sess.session);
   }
+  if (failed) {
+    status = "error";
+    if (!profile && before !== "error") notify(); // chưa có gì để hiển thị: cho giao diện hiện nút Thử lại
+    return profile;
+  }
+  status = "ready";
   const changed = JSON.stringify(next) !== JSON.stringify(profile);
   profile = next;
-  if (changed) notify();
+  if (changed || (!next && before !== "ready")) notify(); // "loading"/"error" -> "ready" mà chưa đăng nhập: giao diện đổi khung chờ thành nút Đăng nhập
   return profile;
 }
 
@@ -126,5 +164,6 @@ export async function logout() {
   }
   await signOut();
   profile = null;
+  status = "ready"; // đã đăng xuất chủ động: biết chắc là chưa đăng nhập
   notify();
 }

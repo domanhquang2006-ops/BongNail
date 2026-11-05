@@ -9,7 +9,7 @@ import { modal } from "../components/modal.js";
 import { toast } from "../components/toast.js";
 import { createNotificationBell } from "../components/notification-bell.js";
 import { toggleTheme, THEME_ICONS } from "../components/app-header.js";
-import { getAccount, loginWithPassword, registerCustomer, saveProfile, logout } from "../services/account.service.js";
+import { getAccount, getAccountStatus, refreshAccount, loginWithPassword, registerCustomer, saveProfile, logout } from "../services/account.service.js";
 import { ROLES, MIN_PASSWORD_LENGTH, homePathForRole } from "../lib/auth.js";
 import { t } from "../locales/i18n.js";
 
@@ -85,6 +85,23 @@ export class AccountUI {
     this.bell = null;
     this.mountEl.innerHTML = "";
     if (!profile) {
+      const state = getAccountStatus();
+      if (state === "loading") {
+        // Máy còn phiên đã lưu, đang xác nhận: giữ chỗ, KHÔNG nháy nút Đăng nhập
+        this.mountEl.appendChild(el("span", { class: "sh-skeleton ah-account-wait", "aria-busy": "true", role: "status", "aria-label": t("shell.account.loading") }));
+        return;
+      }
+      if (state === "error") {
+        // Đọc tài khoản lỗi nhưng phiên có thể vẫn còn: cho thử lại thay vì bắt đăng nhập
+        const retry = el("button", { type: "button", class: "sh-pill", id: "btn-account-retry", text: t("shell.account.retry") });
+        retry.addEventListener("click", async () => {
+          retry.disabled = true;
+          await refreshAccount();
+          if (!getAccount() && getAccountStatus() === "error") retry.disabled = false;
+        });
+        this.mountEl.appendChild(retry);
+        return;
+      }
       const login = el("button", { type: "button", class: "sh-pill", id: "btn-account-login", text: t("shell.account.login") });
       login.addEventListener("click", () => this.openAuthModal());
       this.mountEl.appendChild(login);

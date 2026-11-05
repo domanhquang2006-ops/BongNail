@@ -9,6 +9,9 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../core/config.js";
 
 const REQUEST_TIMEOUT_MS = 15000;
 
+/** Khóa localStorage giữ phiên đăng nhập (dùng để biết máy còn phiên đã lưu hay không) */
+export const AUTH_STORAGE_KEY = "bb_auth_v1";
+
 /** fetch có timeout: quá hạn sẽ abort => supabase-js trả lỗi mạng để UI xử lý. */
 function fetchWithTimeout(input, init = {}) {
   const controller = new AbortController();
@@ -28,7 +31,7 @@ export function getSupabase() {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
-        storageKey: "bb_auth_v1"
+        storageKey: AUTH_STORAGE_KEY
       },
       global: { fetch: fetchWithTimeout, headers: { "x-client-info": "bongbeauty-web" } }
     });

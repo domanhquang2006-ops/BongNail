@@ -300,6 +300,8 @@ export const vi = {
     },
     account: {
       login: "Đăng nhập",
+      retry: "Thử lại",
+      loading: "Đang tải tài khoản",
       myPage: "Trang của tôi",
       chat: "Tin nhắn",
       editInfo: "Chỉnh sửa thông tin",

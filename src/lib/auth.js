@@ -7,7 +7,7 @@
  * Vai trò do DB gán (mặc định customer, admin cấp staff/admin); frontend KHÔNG bao giờ tự chọn vai trò.
  */
 
-import { getSupabase } from "./supabase.js";
+import { getSupabase, AUTH_STORAGE_KEY } from "./supabase.js";
 import { toRemoteError } from "../repositories/remote.repository.js";
 import { normalizePhone } from "../utils/helpers.js";
 
@@ -29,13 +29,36 @@ function friendlyAuthMessage(error) {
   return remote.isNetwork ? remote.message : "Không thể đăng nhập lúc này. Vui lòng thử lại.";
 }
 
-/** @returns {Promise<object|null>} session hiện tại hoặc null */
-export async function getSession() {
+/**
+ * Đọc phiên và PHÂN BIỆT "chưa đăng nhập" (session null, failed false) với "đọc bị lỗi" (failed true: mạng chậm, làm mới token lỗi...).
+ * Lỗi đọc không có nghĩa là đã đăng xuất, nên nơi gọi không được coi nó là chưa đăng nhập.
+ * @returns {Promise<{ session: object|null, failed: boolean }>}
+ */
+export async function readSession() {
   try {
-    const { data } = await getSupabase().auth.getSession();
-    return data?.session || null;
+    const { data, error } = await getSupabase().auth.getSession();
+    if (error) {
+      console.warn("[auth] getSession lỗi:", error.message);
+      return { session: null, failed: true };
+    }
+    return { session: data?.session || null, failed: false };
   } catch (err) {
-    return null;
+    console.warn("[auth] getSession lỗi:", err);
+    return { session: null, failed: true };
+  }
+}
+
+/** @returns {Promise<object|null>} session hiện tại hoặc null (lỗi đọc cũng thành null; cần phân biệt thì dùng readSession) */
+export async function getSession() {
+  return (await readSession()).session;
+}
+
+/** Máy này còn phiên đã lưu không (đọc đồng bộ): chỉ để quyết định hiện khung chờ thay vì nút Đăng nhập, không dùng để xác thực. */
+export function hasStoredSession() {
+  try {
+    return localStorage.getItem(AUTH_STORAGE_KEY) !== null;
+  } catch (err) {
+    return false;
   }
 }
 
@@ -175,18 +198,23 @@ function profileFromRow(row) {
  * @param {object} [session] truyền vào để khỏi gọi getSession lần nữa
  */
 export async function getMyProfile(session) {
+  return (await readMyProfile(session)).profile;
+}
+
+/** Như getMyProfile nhưng báo thêm `failed` khi truy vấn lỗi (khác với "không có dòng hồ sơ"). */
+export async function readMyProfile(session) {
   const current = session || (await getSession());
-  if (!current?.user?.id) return null;
+  if (!current?.user?.id) return { profile: null, failed: false };
   try {
     const { data, error } = await getSupabase()
       .from("user_profiles")
       .select("user_id,role,full_name,phone,email,staff_id,customer_id")
       .eq("user_id", current.user.id)
       .maybeSingle();
-    if (error || !data) return null;
-    return profileFromRow(data);
+    if (error) return { profile: null, failed: true };
+    return { profile: data ? profileFromRow(data) : null, failed: false };
   } catch (err) {
-    return null;
+    return { profile: null, failed: true };
   }
 }
 

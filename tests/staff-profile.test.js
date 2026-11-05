@@ -16,6 +16,7 @@ vi.mock("../src/core/config.js", async (importOriginal) => ({
 }));
 vi.mock("../src/services/account.service.js", () => ({
   getAccount: () => account,
+  getAccountStatus: () => "ready",
   startAccount: vi.fn().mockResolvedValue(null),
   onAccountChange: vi.fn(),
   loginWithPassword: vi.fn(),

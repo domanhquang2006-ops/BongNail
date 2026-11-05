@@ -8,7 +8,7 @@
  */
 
 import { isRemote } from "../core/config.js";
-import { startAccount, getAccount, refreshAccount, onAccountChange, loginWithPassword, logout } from "../services/account.service.js";
+import { startAccount, getAccount, getAccountStatus, refreshAccount, onAccountChange, loginWithPassword, logout } from "../services/account.service.js";
 import { ROLES, homePathForRole } from "../lib/auth.js";
 import { staffPortalService, groupAppointments, nextActionFor } from "../services/staff-portal.service.js";
 import { staffProfileService, NAME_MAX } from "../services/staff-profile.service.js";
@@ -117,7 +117,7 @@ export class StaffPortal {
     this.bell?.destroy(); // chuông thông báo gắn theo tài khoản: bỏ khi đăng xuất hoặc đổi vai trò, renderShell dựng lại
     this.bell = null;
     const profile = getAccount();
-    if (!profile) return this.renderLogin();
+    if (!profile) return getAccountStatus() === "error" ? this.renderRetry() : this.renderLogin();
     if (profile.role !== ROLES.STAFF) return this.redirectHome(profile); // admin -> /admin, khách -> /booking.html
     if (!profile.staffId) return this.renderWrongRole(profile); // role staff nhưng thiếu hồ sơ thợ (dữ liệu lỗi): giữ thông báo
 
@@ -181,6 +181,22 @@ export class StaffPortal {
       form
     ]);
     setTimeout(() => email.focus(), 0);
+  }
+
+  /** Đọc tài khoản lỗi (mạng chậm...) nhưng phiên có thể vẫn còn: cho thử lại, KHÔNG bắt đăng nhập lại */
+  renderRetry() {
+    const retry = el("button", { type: "button", class: "sp-btn sp-btn-primary", id: "sp-account-retry", text: "Thử lại" });
+    retry.addEventListener("click", async () => {
+      retry.disabled = true;
+      retry.textContent = "Đang thử lại...";
+      await refreshAccount();
+      this.route();
+    });
+    this.mountCard([
+      el("h1", { class: "sp-title", text: "BongBeauty · Nhân viên" }),
+      el("p", { class: "sp-muted", text: "Chưa tải được tài khoản của bạn. Kiểm tra kết nối mạng rồi bấm Thử lại." }),
+      el("div", { class: "sp-actions" }, [retry])
+    ]);
   }
 
   /** Đã đăng nhập nhưng không phải thợ: tự đưa tới giao diện của vai trò đó, không bắt bấm nút */

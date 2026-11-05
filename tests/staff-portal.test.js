@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 let account = null;
+let accountStatus = "ready";
 const loginWithPassword = vi.fn();
 const logout = vi.fn();
 const refreshAccount = vi.fn();
@@ -18,6 +19,7 @@ vi.mock("../src/core/config.js", async (importOriginal) => ({
 }));
 vi.mock("../src/services/account.service.js", () => ({
   getAccount: () => account,
+  getAccountStatus: () => accountStatus,
   startAccount: vi.fn().mockResolvedValue(null),
   onAccountChange: (fn) => accountListeners.push(fn),
   loginWithPassword,
@@ -123,6 +125,7 @@ describe("giao diện /staff/", () => {
     document.body.innerHTML = '<div id="staff-app"></div>';
     root = document.getElementById("staff-app");
     account = null;
+    accountStatus = "ready";
     accountListeners.length = 0;
     [loginWithPassword, logout, refreshAccount, loadAssignments, setStatus].forEach((fn) => fn.mockReset());
     loadAssignments.mockResolvedValue({ success: true, appointments: [] });
@@ -135,6 +138,24 @@ describe("giao diện /staff/", () => {
     await flush();
     return portal;
   };
+
+  it("đọc tài khoản lỗi (phiên có thể còn): hiện nút Thử lại, KHÔNG hiện form đăng nhập; thử lại thành công thì vào cổng", async () => {
+    accountStatus = "error";
+    await start();
+    expect(document.getElementById("sp-login-form")).toBeNull();
+    expect(document.getElementById("sp-account-retry")).toBeTruthy();
+
+    refreshAccount.mockImplementation(async () => {
+      account = staffProfile;
+      accountStatus = "ready";
+      return account;
+    });
+    document.getElementById("sp-account-retry").click();
+    await flush();
+    expect(refreshAccount).toHaveBeenCalledTimes(1);
+    expect(document.getElementById("sp-login-form")).toBeNull();
+    expect(document.getElementById("sp-role-pill")).toBeTruthy();
+  });
 
   it("chưa đăng nhập: hiện form đăng nhập; sai mật khẩu hiện lỗi", async () => {
     await start();

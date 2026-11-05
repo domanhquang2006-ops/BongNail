@@ -20,6 +20,8 @@ vi.mock("../src/core/store.js", () => ({
 }));
 vi.mock("../src/services/account.service.js", () => ({
   getAccount: () => account,
+  getAccountStatus: () => "ready",
+  refreshAccount: vi.fn(),
   onAccountChange: vi.fn(),
   startAccount: vi.fn().mockResolvedValue(null)
 }));

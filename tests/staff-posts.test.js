@@ -16,6 +16,7 @@ const uploadMedia = vi.fn();
 vi.mock("../src/core/config.js", async (importOriginal) => ({ ...(await importOriginal()), isRemote: () => true }));
 vi.mock("../src/services/account.service.js", () => ({
   getAccount: () => account,
+  getAccountStatus: () => "ready",
   startAccount: vi.fn().mockResolvedValue(null),
   onAccountChange: vi.fn(),
   loginWithPassword: vi.fn(),

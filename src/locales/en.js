@@ -300,6 +300,8 @@ export const en = {
     },
     account: {
       login: "Sign in",
+      retry: "Retry",
+      loading: "Loading account",
       myPage: "My page",
       chat: "Messages",
       editInfo: "Edit details",

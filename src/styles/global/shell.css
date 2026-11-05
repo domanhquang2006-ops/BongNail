@@ -197,6 +197,7 @@ body.sh-body {
 .sh-empty { padding: 28px 16px; text-align: center; color: var(--sh-muted); border: 1px dashed var(--sh-border-strong); border-radius: var(--sh-radius); }
 .sh-skeleton { background: var(--sh-surface-2); border-radius: 10px; animation: sh-pulse 1.4s ease-in-out infinite; }
 @keyframes sh-pulse { 50% { opacity: 0.55; } }
+.ah-account-wait { display: inline-block; width: 88px; height: 32px; border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .sh-skeleton { animation: none; } .ah-burger span { transition: none; } }
 
 /* Thanh tab: dưới màn hình trên điện thoại, thanh bên trái từ 1024px (cổng nhân viên) */

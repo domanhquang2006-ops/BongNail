@@ -5,6 +5,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 let account = null;
+let accountStatus = "ready";
+const refreshAccount = vi.fn();
 const loginWithPassword = vi.fn();
 const registerCustomer = vi.fn();
 const saveProfile = vi.fn();
@@ -12,6 +14,8 @@ const logout = vi.fn();
 
 vi.mock("../src/services/account.service.js", () => ({
   getAccount: () => account,
+  getAccountStatus: () => accountStatus,
+  refreshAccount,
   loginWithPassword,
   registerCustomer,
   saveProfile,
@@ -36,7 +40,8 @@ async function settled(promise) {
 beforeEach(() => {
   document.body.innerHTML = '<span id="account-area"></span>';
   account = null;
-  [loginWithPassword, registerCustomer, saveProfile, logout].forEach((fn) => fn.mockReset());
+  accountStatus = "ready";
+  [loginWithPassword, registerCustomer, saveProfile, logout, refreshAccount].forEach((fn) => fn.mockReset());
 });
 
 const makeUI = (opts = {}) => new AccountUI({ mountEl: document.getElementById("account-area"), ...opts });
@@ -51,6 +56,26 @@ describe("nút tài khoản ở header", () => {
     expect(document.getElementById("auth-login-form").classList.contains("d-none")).toBe(false);
     expect(document.getElementById("auth-register-form").classList.contains("d-none")).toBe(true);
     expect(document.getElementById("auth-tab-login").classList.contains("is-active")).toBe(true);
+  });
+
+  it("máy còn phiên đã lưu và đang xác nhận (loading): hiện khung chờ, KHÔNG hiện nút Đăng nhập", () => {
+    accountStatus = "loading";
+    makeUI().renderHeader(null);
+    expect(document.getElementById("btn-account-login")).toBeNull();
+    expect(document.querySelector(".ah-account-wait").getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("đọc tài khoản lỗi (error): hiện nút Thử lại; bấm thì đọc lại tài khoản; không hiện Đăng nhập", async () => {
+    accountStatus = "error";
+    makeUI().renderHeader(null);
+    expect(document.getElementById("btn-account-login")).toBeNull();
+    const retry = document.getElementById("btn-account-retry");
+    expect(retry.textContent).toBe("Thử lại");
+    refreshAccount.mockResolvedValue(null);
+    retry.click();
+    await tick();
+    expect(refreshAccount).toHaveBeenCalledTimes(1);
+    expect(retry.disabled).toBe(false); // vẫn lỗi: cho bấm lại
   });
 
   it("đã đăng nhập: hiện tên ngắn gọn và mở hộp thoại hồ sơ", () => {
