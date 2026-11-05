@@ -10,6 +10,7 @@ import { isRemote } from "../core/config.js";
 import {
   fetchStaffPosts,
   fetchRecentPosts,
+  fetchFeedPosts,
   fetchStaffStats,
   fetchMyFollows,
   remoteApi,
@@ -19,6 +20,7 @@ import { validateImageFile, compressToWebp, staffPostPath, uploadMedia, resolveI
 
 export const CAPTION_MAX = 300;
 export const MAX_POSTS = 60;
+export const FEED_PAGE = 12;
 
 function failure(err) {
   const error = toRemoteError(err);
@@ -57,6 +59,16 @@ export const socialService = {
       return { stats, previews: latestPostByStaff(recent) };
     } catch (err) {
       return { stats: {}, previews: new Map() };
+    }
+  },
+
+  /** Một trang bản tin Khám phá (bài của mọi thợ, mới nhất trước). before = createdAt của bài cuối trang trước. */
+  async loadFeed(before = null) {
+    if (!isRemote()) return { success: true, posts: [], hasMore: false };
+    try {
+      return { success: true, ...(await fetchFeedPosts(before, FEED_PAGE)) };
+    } catch (err) {
+      return failure(err);
     }
   },
 

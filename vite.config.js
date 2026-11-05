@@ -15,8 +15,8 @@ function adminSpaFallbackPlugin() {
     if (url === "/staff" || url === "/staff/") {
       req.url = "/staff/index.html";
     }
-    // Đội ngũ, Trang của tôi và Tin nhắn: địa chỉ đẹp /team, /me, /chat (Cloudflare Pages tự bỏ .html; ở dev/preview thì viết lại ở đây)
-    if (url === "/team" || url === "/me" || url === "/chat") {
+    // Đội ngũ, Khám phá, Trang của tôi và Tin nhắn: địa chỉ đẹp /team, /explore, /me, /chat (Cloudflare Pages tự bỏ .html; ở dev/preview thì viết lại ở đây)
+    if (url === "/team" || url === "/explore" || url === "/me" || url === "/chat") {
       const query = req.url.includes("?") ? `?${req.url.split("?")[1]}` : "";
       req.url = `${url}.html${query}`;
     }
@@ -50,6 +50,7 @@ export default defineConfig({
         main: resolve(__dirname, "index.html"),
         booking: resolve(__dirname, "booking.html"),
         team: resolve(__dirname, "team.html"),
+        explore: resolve(__dirname, "explore.html"),
         me: resolve(__dirname, "me.html"),
         chat: resolve(__dirname, "chat.html"),
         staff: resolve(__dirname, "staff/index.html"),

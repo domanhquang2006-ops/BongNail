@@ -290,9 +290,23 @@ export const vi = {
     },
     start: { failed: "Không mở được cuộc trò chuyện." }
   },
+  explore: {
+    title: "Khám phá",
+    subtitle: "Tác phẩm mới nhất từ đội ngũ BongBeauty.",
+    empty: "Chưa có bài đăng nào.",
+    demo: "Bảng tin cần kết nối máy chủ.",
+    loadFailed: "Không tải được bảng tin.",
+    retry: "Thử lại",
+    more: "Xem thêm",
+    loading: "Đang tải...",
+    loginToLike: "Đăng nhập để thả tim bài đăng.",
+    openPost: "Xem bài đăng của {name}"
+  },
   shell: {
     nav: {
       main: "Điều hướng chính",
+      home: "Trang chủ",
+      explore: "Khám phá",
       discover: "Khám phá",
       services: "Dịch vụ",
       team: "Đội ngũ",

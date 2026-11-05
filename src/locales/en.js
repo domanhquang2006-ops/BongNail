@@ -290,9 +290,23 @@ export const en = {
     },
     start: { failed: "Could not open the conversation." }
   },
+  explore: {
+    title: "Explore",
+    subtitle: "The latest work from the BongBeauty team.",
+    empty: "No posts yet.",
+    demo: "The feed needs a server connection.",
+    loadFailed: "Could not load the feed.",
+    retry: "Try again",
+    more: "Show more",
+    loading: "Loading...",
+    loginToLike: "Sign in to like this post.",
+    openPost: "View {name}'s post"
+  },
   shell: {
     nav: {
       main: "Main navigation",
+      home: "Home",
+      explore: "Explore",
       discover: "Discover",
       services: "Services",
       team: "Team",

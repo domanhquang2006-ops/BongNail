@@ -1,0 +1,50 @@
+/**
+ * BONG BEAUTY — TRANG KHÁM PHÁ (BẢNG TIN BÀI ĐĂNG CỦA THỢ)
+ * Điện thoại một cột; từ 640px hai cột; từ 1024px ba cột. Token màu lấy từ shell.css (--sh-*).
+ * Hover phẳng theo landing: chỉ đổi viền/màu chữ, không nhấc, không đổ bóng. Nút tim và số bình luận dùng lại .tm-act (comments.css).
+ */
+
+.ex-main { padding-top: 28px; padding-bottom: 8px; min-height: 60vh; }
+.ex-head { margin-bottom: 22px; }
+.ex-sub { margin: 10px 0 0; color: var(--sh-muted); font-size: 15px; max-width: 52ch; }
+
+.ex-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 640px) { .ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .ex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+
+.ex-card {
+  display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px;
+  background: var(--sh-surface); border: 1px solid var(--sh-border); border-radius: var(--sh-radius);
+  transition: border-color 300ms var(--ease-out-expo, ease);
+}
+.ex-card:hover { border-color: var(--sh-border-strong); }
+
+.ex-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ex-author { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.ex-author:focus-visible, .ex-media:focus-visible, a.tm-act:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+.ex-avatar {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--sh-accent) center / cover no-repeat; color: var(--sh-accent-ink);
+  display: flex; align-items: center; justify-content: center; font: 700 14px/1 var(--sh-font);
+}
+.ex-author-text { display: grid; min-width: 0; }
+.ex-name { font: 600 14px/1.3 var(--sh-font); color: var(--sh-text); transition: color 300ms var(--ease-out-expo, ease); }
+.ex-author:hover .ex-name { color: var(--sh-accent); }
+.ex-pos, .ex-date { font-size: 12px; color: var(--sh-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-date { flex: none; font-size: 11px; }
+
+.ex-media { display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 12px; background: var(--sh-surface-2); }
+.ex-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ex-cap {
+  margin: 0; font-size: 14px; line-height: 1.5; color: var(--sh-text-2); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ex-actions { display: flex; align-items: center; gap: 8px; }
+a.tm-act { text-decoration: none; }
+
+.ex-more { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 6px; }
+.ex-more:empty { display: none; }
+.ex-note { margin: 0; font-size: 13px; color: var(--sh-danger); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-card, .ex-name { transition: none; }
+}

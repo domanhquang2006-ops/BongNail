@@ -31,14 +31,15 @@ export const THEME_ICONS =
   '<svg class="ah-theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>' +
   '<svg class="ah-theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
-/** HTML của thanh đầu. active: "team" | "booking" | "me" | "". */
+/** HTML của thanh đầu. active: "team" | "explore" | "booking" | "me" | "". */
 export function appHeaderHtml({ active = "" } = {}) {
   const cur = (name) => (active === name ? ' aria-current="page"' : "");
   return `
   <header class="app-header" id="app-header">
     <div class="ah-bar">
       <nav class="ah-nav" aria-label="${t("shell.nav.main")}">
-        <a class="ah-link" id="back-to-landing" href="/" data-i18n="shell.nav.discover">Khám phá</a>
+        <a class="ah-link" id="back-to-landing" href="/" data-i18n="shell.nav.home">Trang chủ</a>
+        <a class="ah-link" href="/explore"${cur("explore")} data-i18n="shell.nav.explore">Khám phá</a>
         <a class="ah-link" href="/booking.html"${cur("booking")} data-i18n="shell.nav.services">Dịch vụ</a>
         <a class="ah-link" href="/team"${cur("team")} data-i18n="shell.nav.team">Đội ngũ</a>
       </nav>
@@ -54,7 +55,8 @@ export function appHeaderHtml({ active = "" } = {}) {
       </div>
     </div>
     <div class="ah-drawer" id="ah-drawer" hidden>
-      <a class="ah-link" data-drawer-landing href="/" data-i18n="shell.nav.discover">Khám phá</a>
+      <a class="ah-link" data-drawer-landing href="/" data-i18n="shell.nav.home">Trang chủ</a>
+      <a class="ah-link" href="/explore"${cur("explore")} data-i18n="shell.nav.explore">Khám phá</a>
       <a class="ah-link" href="/booking.html"${cur("booking")} data-i18n="shell.nav.services">Dịch vụ</a>
       <a class="ah-link" href="/team"${cur("team")} data-i18n="shell.nav.team">Đội ngũ</a>
       <a class="ah-link" href="/me"${cur("me")} data-i18n="shell.nav.myBookings">Lịch của tôi</a>
@@ -124,7 +126,7 @@ export function initAppHeader(root = document) {
     btn.addEventListener("click", () => document.getElementById("btn-open-lookup")?.click())
   );
 
-  // Liên kết "Khám phá" trỏ landing riêng; chưa cấu hình landing thì ẩn (tránh tự trỏ về chính site)
+  // Liên kết "Trang chủ" trỏ landing riêng; chưa cấu hình landing thì ẩn (tránh tự trỏ về chính site)
   const landing = getLandingUrl();
   [header.querySelector("#back-to-landing"), header.querySelector("[data-drawer-landing]")].forEach((a) => {
     if (!a) return;

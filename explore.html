@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="landing-url" content="/" />
+  <meta name="landing-url-dev" content="http://localhost:5174/" />
+  <title>Khám phá — BongBeauty</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        var saved = localStorage.getItem("salon_app_theme_v1");
+        if (saved === "light" || saved === "dark") theme = saved;
+        else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Anton&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/styles/global/tokens.css">
+  <link rel="stylesheet" href="/src/styles/global/reset.css">
+  <link rel="stylesheet" href="/src/styles/global/base.css">
+  <link rel="stylesheet" href="/src/styles/components/button.css">
+  <link rel="stylesheet" href="/src/styles/components/badge.css">
+  <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/components/notification-bell.css">
+  <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <link rel="stylesheet" href="/src/styles/global/shell.css">
+  <link rel="stylesheet" href="/src/styles/components/comments.css">
+  <link rel="stylesheet" href="/src/styles/pages/explore.css">
+</head>
+<body class="sh-body">
+  <div id="app-header-root"></div>
+
+  <main class="sh-container ex-main" id="explore-root" aria-live="polite"></main>
+
+  <footer class="sh-footer">
+    <div class="sh-container sh-footer-inner">
+      <span>BongBeauty</span>
+      <nav aria-label="Lối vào nội bộ">
+        <a href="/staff/" data-i18n="shell.footer.staff">Dành cho nhân viên</a>
+        <a href="/admin" data-i18n="shell.footer.admin">Quản trị</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/pages/explore.page.js"></script>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

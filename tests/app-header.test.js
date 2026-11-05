@@ -33,10 +33,13 @@ describe("getLandingUrl", () => {
 });
 
 describe("appHeaderHtml", () => {
-  it("có liên kết Khám phá/Dịch vụ/Đội ngũ, logo, vùng tài khoản và hamburger", () => {
+  it("có liên kết Trang chủ/Khám phá/Dịch vụ/Đội ngũ, logo, vùng tài khoản và hamburger", () => {
     document.body.innerHTML = appHeaderHtml({ active: "team" });
     const nav = [...document.querySelectorAll(".ah-nav a")].map((a) => a.getAttribute("href"));
-    expect(nav).toEqual(["/", "/booking.html", "/team"]);
+    expect(nav).toEqual(["/", "/explore", "/booking.html", "/team"]);
+    expect(document.querySelector('.ah-nav a[href="/explore"]').textContent).toBe("Khám phá");
+    expect(document.querySelector("#back-to-landing").textContent).toBe("Trang chủ");
+    expect(document.querySelector('.ah-drawer a[href="/explore"]')).toBeTruthy();
     expect(document.querySelector('.ah-nav a[href="/team"]').getAttribute("aria-current")).toBe("page");
     expect(document.querySelector('.ah-nav a[href="/booking.html"]').getAttribute("aria-current")).toBeNull();
     expect(document.querySelector(".ah-logo").textContent).toBe("B");
@@ -112,7 +115,7 @@ describe("initAppHeader", () => {
     expect(toggleTheme()).toBe("dark");
   });
 
-  it("liên kết Khám phá bị ẩn khi chưa có landing riêng (jsdom: cùng origin)", () => {
+  it("liên kết Trang chủ (landing) bị ẩn khi chưa có landing riêng (jsdom: cùng origin)", () => {
     initAppHeader(document);
     // jsdom chạy ở localhost -> mặc định landing dev http://localhost:5174/ khác origin nên liên kết hiện
     const link = document.getElementById("back-to-landing");

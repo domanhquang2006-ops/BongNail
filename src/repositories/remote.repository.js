@@ -346,6 +346,22 @@ export async function fetchRecentPosts(limit = 200) {
   return (rows || []).map(postFromRow);
 }
 
+/**
+ * Một trang bản tin Khám phá: bài mới nhất của mọi thợ, cũ hơn mốc `before` (null = trang đầu).
+ * Lấy dư một dòng để biết còn trang sau hay không. RLS chỉ cho thấy bài của thợ đang hoạt động.
+ */
+export async function fetchFeedPosts(before = null, limit = 12) {
+  let query = getSupabase()
+    .from("staff_posts")
+    .select("id,staff_id,image_path,caption,created_at")
+    .eq("is_deleted", false)
+    .order("created_at", { ascending: false })
+    .limit(limit + 1);
+  if (before) query = query.lt("created_at", before);
+  const rows = (await run(query)) || [];
+  return { posts: rows.slice(0, limit).map(postFromRow), hasMore: rows.length > limit };
+}
+
 /** Số bài và số người theo dõi (công khai) của nhiều thợ: { [staffId]: { postCount, followerCount } } */
 export async function fetchStaffStats(staffIds) {
   const rows = await run(getSupabase().rpc("staff_public_stats", { p_staff_ids: staffIds }));

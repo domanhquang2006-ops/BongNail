@@ -10,6 +10,7 @@ const followStaff = vi.fn();
 const unfollowStaff = vi.fn();
 const fetchStaffPosts = vi.fn();
 const fetchRecentPosts = vi.fn();
+const fetchFeedPosts = vi.fn();
 const fetchStaffStats = vi.fn();
 const fetchMyFollows = vi.fn();
 const compressToWebp = vi.fn();
@@ -24,6 +25,7 @@ vi.mock("../src/repositories/remote.repository.js", async (importOriginal) => ({
   ...(await importOriginal()),
   fetchStaffPosts: (...a) => fetchStaffPosts(...a),
   fetchRecentPosts: (...a) => fetchRecentPosts(...a),
+  fetchFeedPosts: (...a) => fetchFeedPosts(...a),
   fetchStaffStats: (...a) => fetchStaffStats(...a),
   fetchMyFollows: (...a) => fetchMyFollows(...a),
   remoteApi: {
@@ -39,14 +41,14 @@ vi.mock("../src/services/media.service.js", async (importOriginal) => ({
   uploadMedia: (...a) => uploadMedia(...a)
 }));
 
-const { socialService, validateCaption, initialsOf, latestPostByStaff, postImageUrl, CAPTION_MAX } = await import("../src/services/social.service.js");
+const { socialService, validateCaption, initialsOf, latestPostByStaff, postImageUrl, CAPTION_MAX, FEED_PAGE } = await import("../src/services/social.service.js");
 const { staffPostPath } = await import("../src/services/media.service.js");
 
 const img = (over = {}) => ({ type: "image/jpeg", size: 2000, ...over });
 
 beforeEach(() => {
   remote = true;
-  [staffCreatePost, staffDeletePost, followStaff, unfollowStaff, fetchStaffPosts, fetchRecentPosts, fetchStaffStats, fetchMyFollows, compressToWebp, uploadMedia].forEach((fn) => fn.mockReset());
+  [staffCreatePost, staffDeletePost, followStaff, unfollowStaff, fetchStaffPosts, fetchRecentPosts, fetchFeedPosts, fetchStaffStats, fetchMyFollows, compressToWebp, uploadMedia].forEach((fn) => fn.mockReset());
   compressToWebp.mockResolvedValue({ size: 10 });
   uploadMedia.mockResolvedValue({ success: true });
 });
@@ -152,6 +154,23 @@ describe("tải dữ liệu công khai", () => {
     const dir = await socialService.loadDirectory(["stf_001"]);
     expect(dir.stats).toEqual({});
     expect(dir.previews.size).toBe(0);
+  });
+
+  it("loadFeed: truyền mốc phân trang và cỡ trang; trả bài và hasMore; lỗi mạng trả success=false; demo trả rỗng", async () => {
+    fetchFeedPosts.mockResolvedValue({ posts: [{ id: "p1" }], hasMore: true });
+    const res = await socialService.loadFeed("2026-11-02T05:00:00Z");
+    expect(fetchFeedPosts).toHaveBeenCalledWith("2026-11-02T05:00:00Z", FEED_PAGE);
+    expect(res).toEqual({ success: true, posts: [{ id: "p1" }], hasMore: true });
+    await socialService.loadFeed();
+    expect(fetchFeedPosts).toHaveBeenLastCalledWith(null, FEED_PAGE);
+
+    fetchFeedPosts.mockRejectedValue(new TypeError("Failed to fetch"));
+    expect((await socialService.loadFeed()).success).toBe(false);
+
+    remote = false;
+    fetchFeedPosts.mockClear();
+    expect(await socialService.loadFeed()).toEqual({ success: true, posts: [], hasMore: false });
+    expect(fetchFeedPosts).not.toHaveBeenCalled();
   });
 
   it("myFollows: chưa đăng nhập hoặc lỗi thì trả rỗng", async () => {
