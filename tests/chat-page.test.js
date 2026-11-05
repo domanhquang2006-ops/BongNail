@@ -189,7 +189,7 @@ describe("danh sách và khung chat", () => {
     expect(q(".ch-empty").textContent).toContain("Chưa có cuộc trò chuyện nào");
     expect(q(".ch-empty").textContent).toContain("Nhắn tin");
     await start({ acc: staffAcc, convs: [] });
-    expect(q(".ch-empty").textContent).toContain("Khách đã đặt lịch với bạn");
+    expect(q(".ch-empty").textContent).toContain("Khách nhắn cho bạn");
     await start({ convs: [conv("c1", { canSend: false, peerPublicKey: null, preview: null, hasMessages: false })] });
     expect(q(".ch-item-preview").textContent).toBe("Đang chờ bật chat mã hóa");
   });
@@ -268,10 +268,16 @@ describe("liên kết từ thông báo / hồ sơ thợ", () => {
     expect(chat.start).toHaveBeenCalledWith("stf_1");
     expect(q('.ch-item[data-id="c2"]').getAttribute("aria-current")).toBe("true");
 
-    chat.start.mockResolvedValue({ success: false, message: "Bạn cần có lịch hẹn với thợ này để nhắn tin.", code: "NOT_ELIGIBLE" });
+    chat.start.mockResolvedValue({ success: false, message: "Thợ này chưa nhận tin nhắn.", code: "NOT_AVAILABLE" });
     await start({ search: "?staff=stf_9" });
     expect(q(".ch-notice").hidden).toBe(false);
-    expect(q(".ch-notice").textContent).toContain("cần có lịch hẹn");
+    expect(q(".ch-notice").textContent).toContain("chưa nhận tin nhắn");
+  });
+
+  it("tài khoản thợ mở ?staff=: bỏ qua tham số, không gọi start và không hiện lỗi", async () => {
+    await start({ acc: staffAcc, search: "?staff=stf_1" });
+    expect(chat.start).not.toHaveBeenCalled();
+    expect(q(".ch-notice").hidden).toBe(true);
   });
 
   it("?staff= được giữ qua bước hỏi mật khẩu đăng nhập (dự phòng), rồi mới mở cuộc trò chuyện", async () => {

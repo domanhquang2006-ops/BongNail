@@ -235,6 +235,7 @@ export class StaffPortal {
         el("div", { class: "ah-actions" }, [
           this.bell.root,
           el("span", { class: "sh-pill", id: "sp-role-pill", text: "Nhân viên" }),
+          el("a", { class: "sh-pill sh-pill--ghost", id: "sp-chat-link", href: "/chat", text: "Tin nhắn" }),
           el("a", { class: "sh-pill sh-pill--ghost", id: "sp-public-link", href: `/team?s=${encodeURIComponent(profile.staffId)}`, text: "Hồ sơ công khai" }),
           theme
         ])

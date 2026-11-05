@@ -119,7 +119,7 @@ export class ChatPage {
     const { staffId, conversationId } = this.pending;
     this.pending = { conversationId: "", staffId: "" };
     let target = conversationId;
-    if (staffId) {
+    if (staffId && getAccount()?.role === ROLES.CUSTOMER) {
       const res = await chatService.start(staffId);
       if (res.success) {
         target = res.conversationId;

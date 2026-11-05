@@ -258,8 +258,8 @@ export const en = {
     list: {
       title: "Conversations",
       empty: "No conversations yet.",
-      emptyCustomer: "Open the profile of a stylist you booked with and press \"Message\" to start.",
-      emptyStaff: "Customers who booked with you will message you here.",
+      emptyCustomer: "Open a stylist's profile and press \"Message\" to start.",
+      emptyStaff: "Customers who message you will appear here.",
       unread: "{n} unread messages",
       noMessages: "No messages yet",
       waiting: "Waiting for encrypted chat to be turned on",

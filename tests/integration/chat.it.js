@@ -6,7 +6,6 @@
  * IT_ADMIN_KEY, IT_STAFF_EMAIL, IT_ANON_KEY, IT_SERVICE_KEY. Test tự cấp/thu hồi quyền thợ, đặt và hủy lịch, dọn cuộc trò chuyện và khóa.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { getSalonNow, dayOfWeekOf } from "../../src/utils/helpers.js";
 import { exportPublicKey, generateIdentityKeyPair } from "../../src/core/crypto/keys.js";
 import { wrapPrivateKey } from "../../src/core/crypto/wrap.js";
 import { decryptMessage, deriveConversationKey, encryptMessage } from "../../src/core/crypto/message.js";
@@ -34,23 +33,6 @@ async function rest(path, { method = "GET", apiKey = SERVICE_KEY, body } = {}) {
 }
 const rpc = (name, args, apiKey = SERVICE_KEY) => rest(`rpc/${name}`, { method: "POST", apiKey, body: args });
 
-function addDays(dateStr, days) {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-function nextDate(dow, minDaysAhead = 3) {
-  const today = getSalonNow().date;
-  for (let i = minDaysAhead; i < minDaysAhead + 21; i++) {
-    if (dayOfWeekOf(addDays(today, i)) === dow) return addDays(today, i);
-  }
-  throw new Error("không tìm được ngày");
-}
-const DATE = nextDate(5); // thứ Sáu (khác bộ thông báo dùng thứ Năm)
-const TIMES = ["09:00", "09:30", "10:00", "10:30", "11:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30"];
-const unique = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
-let seq = 0;
-const key = () => `it-chat-${unique()}-${seq++}`;
-
 /** Bản mã giả đúng hình dạng (máy chủ chỉ kiểm hình dạng, không đọc được nội dung) */
 const fake = (ctLength = 40) => ({ v: 1, iv: "A".repeat(16), ct: "B".repeat(ctLength) });
 const lastId = async () => (await rest("notifications?select=id&order=id.desc&limit=1")).json[0]?.id ?? 0;
@@ -62,18 +44,6 @@ let staffId;
 let convId;
 const FAST = { iterations: 300000 };
 
-async function book() {
-  for (const startTime of TIMES) {
-    const res = await rpc(
-      "create_booking",
-      { p: { serviceIds: ["srv_001"], staffId, date: DATE, startTime, customerName: "Khách IT", phone: PHONE, idempotencyKey: key() } },
-      CUSTOMER_KEY
-    );
-    const slotProblem = res.status !== 200 && ["SLOT_TAKEN", "STAFF_UNAVAILABLE", "NO_STAFF", "TOO_MANY_HOLDS"].includes(res.json?.details);
-    if (!slotProblem) return res;
-  }
-  throw new Error("không đặt được lịch thử (hết khung giờ trống)");
-}
 const cancelBookings = () =>
   rest(`appointments?customer_id=eq.${customerId}&status=in.(pending,confirmed)`, { method: "PATCH", body: { status: "cancelled", cancellation_reason: "dọn test" } });
 const cleanConversations = () => rest(`chat_conversations?customer_user_id=in.(${CUSTOMER_UID},${OUTSIDER_UID})`, { method: "DELETE" });
@@ -140,13 +110,12 @@ describe("quyền truy cập", () => {
 });
 
 describe("start_conversation — điều kiện", () => {
-  it("chưa có lịch hẹn với thợ: NOT_ELIGIBLE; người ngoài cuộc cũng vậy", async () => {
-    for (const apiKey of [CUSTOMER_KEY, OUTSIDER_KEY]) {
-      const res = await rpc("start_conversation", { p_staff_id: staffId }, apiKey);
-      expect(res.status).toBe(400);
-      expect(res.json.details).toBe("NOT_ELIGIBLE");
-    }
-    expect((await rest("chat_conversations?select=id")).json).toEqual([]);
+  it("không cần lịch hẹn: khách bất kỳ mở được cuộc trò chuyện với thợ có tài khoản", async () => {
+    const res = await rpc("start_conversation", { p_staff_id: staffId }, OUTSIDER_KEY);
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    expect(res.json).toMatchObject({ peerUserId: STAFF_UID, peerRole: "staff", peerStaffId: staffId });
+    await cleanConversations();
+    await cleanNotifications();
   });
 
   it("thợ không tự mở cuộc trò chuyện (NOT_ALLOWED); thợ không tồn tại hoặc chưa có tài khoản: NOT_AVAILABLE", async () => {
@@ -158,8 +127,7 @@ describe("start_conversation — điều kiện", () => {
     if (noAccount) expect((await rpc("start_conversation", { p_staff_id: noAccount }, CUSTOMER_KEY)).json.details).toBe("NOT_AVAILABLE");
   });
 
-  it("đã có lịch hẹn: mở được; thợ chưa có khóa nên peerPublicKey = null; thợ nhận thông báo; mở lại trả đúng cuộc cũ, không thêm thông báo", async () => {
-    expect((await book()).status).toBe(200);
+  it("mở được; thợ chưa có khóa nên peerPublicKey = null; thợ nhận thông báo; mở lại trả đúng cuộc cũ, không thêm thông báo", async () => {
     const since = await lastId();
     const res = await rpc("start_conversation", { p_staff_id: staffId }, CUSTOMER_KEY);
     expect(res.status, JSON.stringify(res.json)).toBe(200);

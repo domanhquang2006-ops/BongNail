@@ -258,8 +258,8 @@ export const vi = {
     list: {
       title: "Cuộc trò chuyện",
       empty: "Chưa có cuộc trò chuyện nào.",
-      emptyCustomer: "Vào hồ sơ thợ đã đặt lịch và bấm \"Nhắn tin\" để bắt đầu.",
-      emptyStaff: "Khách đã đặt lịch với bạn sẽ nhắn ở đây.",
+      emptyCustomer: "Vào hồ sơ thợ và bấm \"Nhắn tin\" để bắt đầu.",
+      emptyStaff: "Khách nhắn cho bạn sẽ hiện ở đây.",
       unread: "{n} tin chưa đọc",
       noMessages: "Chưa có tin nhắn",
       waiting: "Đang chờ bật chat mã hóa",

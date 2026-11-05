@@ -81,6 +81,7 @@ describe("khung cổng nhân viên", () => {
     expect(root.querySelector(".app-header .ah-logo").getAttribute("href")).toBe("/booking.html");
     expect(root.querySelector("#sp-role-pill").textContent).toBe("Nhân viên");
     expect(root.querySelector("#sp-public-link").getAttribute("href")).toBe("/team?s=stf_001");
+    expect(root.querySelector("#sp-chat-link").getAttribute("href")).toBe("/chat");
   });
 
   it("thanh tab có 4 mục; Lịch chọn tab phụ gần nhất; tab phụ Sắp tới/Lịch sử vẫn bấm được", async () => {
