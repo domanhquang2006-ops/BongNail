@@ -345,7 +345,8 @@ export const en = {
     portfolio: "Portfolio",
     noPosts: "No posts yet.",
     minutes: "{n} min",
-    closePhoto: "Close photo"
+    closePhoto: "Close photo",
+    zoomPhoto: "Click to enlarge"
   },
   me: {
     title: "My page",

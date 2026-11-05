@@ -19,9 +19,35 @@
 .tm-act[disabled] { opacity: 0.6; cursor: not-allowed; }
 
 /* ---------------------------------------------------------------- Khung xem ảnh lớn: tim và bình luận */
-.tm-lightbox { overflow-y: auto; justify-content: flex-start; }
-.tm-lightbox-card { width: min(92vw, 900px); display: grid; gap: 12px; margin: auto 0; }
+.tm-lightbox { overflow-y: auto; }
+.tm-lightbox-card {
+  width: min(96vw, 1120px); margin: auto; display: grid; grid-template-columns: minmax(0, 1fr);
+  background: var(--sh-surface); border: 1px solid var(--sh-border); border-radius: var(--sh-radius);
+  overflow-y: auto; max-height: calc(100dvh - 32px);
+}
+.tm-lb-media { display: flex; align-items: center; justify-content: center; background: #000; }
+.tm-lb-media img { display: block; width: auto; height: auto; max-width: 100%; max-height: 46vh; object-fit: contain; cursor: zoom-in; }
+.tm-lb-side { display: grid; gap: 12px; padding: 14px; min-width: 0; align-content: start; }
+.tm-lb-head { display: grid; gap: 10px; }
+.tm-lb-caption { margin: 0; font-size: 14px; line-height: 1.5; color: var(--sh-text); text-align: left; overflow-wrap: anywhere; white-space: pre-line; }
+.tm-lb-caption:empty { display: none; }
 .tm-lightbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* Máy tính: ảnh bên trái, bình luận cuộn trong cột phải, ô nhập luôn ở đáy (giống Facebook) */
+@media (min-width: 900px) {
+  .tm-lightbox-card { grid-template-columns: minmax(0, 1fr) 380px; height: min(88dvh, 760px); overflow: hidden; }
+  .tm-lb-media { min-height: 0; }
+  .tm-lb-media img { max-height: 100%; }
+  .tm-lb-side { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; border-left: 1px solid var(--sh-border); overflow: hidden; }
+  .tm-lb-comments { min-height: 0; display: grid; }
+  .tm-lb-comments .cm { border: 0; padding: 0; background: transparent; grid-template-rows: minmax(0, 1fr) auto auto; min-height: 0; }
+  .tm-lb-comments .cm-list { max-height: none; }
+}
+
+/* Xem ảnh lớn toàn màn hình (bấm vào ảnh trong khung) */
+.tm-zoom { position: fixed; inset: 0; z-index: 210; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.96); cursor: zoom-out; }
+.tm-zoom[hidden] { display: none; }
+.tm-zoom img { max-width: 96vw; max-height: 96dvh; object-fit: contain; }
 
 /* ---------------------------------------------------------------- Bình luận */
 .cm { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--sh-border); border-radius: var(--sh-radius); background: var(--sh-surface); color: var(--sh-text); text-align: left; }

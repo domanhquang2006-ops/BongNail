@@ -74,7 +74,7 @@ export class TeamPage {
     window.addEventListener(SALON_EVENTS.STORAGE_UPDATED, () => this.queueRender());
     window.addEventListener(SALON_EVENTS.LANGUAGE_CHANGED, () => this.queueRender());
     this.root.addEventListener("click", (e) => this.onClick(e));
-    document.addEventListener("keydown", (e) => e.key === "Escape" && this.closeLightbox());
+    document.addEventListener("keydown", (e) => e.key === "Escape" && this.onEscape());
     this.loadSocial();
   }
 
@@ -397,17 +397,23 @@ export class TeamPage {
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-label", t("team.portfolio"));
+    // Hai cột (máy tính): ảnh bên trái, chú thích + tim + bình luận bên phải; điện thoại xếp dọc (xem comments.css)
     box.innerHTML = `<div class="tm-lightbox-card">
-      <img id="tm-lightbox-img" alt="">
-      <p id="tm-lightbox-caption"></p>
-      <div class="tm-lightbox-bar">
-        <button type="button" class="tm-act" id="tm-lightbox-like" data-lb-like></button>
-        <button type="button" class="sh-pill sh-pill--quiet" data-close-lightbox>${escapeHtml(t("team.closePhoto"))}</button>
+      <div class="tm-lb-media"><img id="tm-lightbox-img" alt="" title="${escapeHtml(t("team.zoomPhoto"))}"></div>
+      <div class="tm-lb-side">
+        <div class="tm-lb-head">
+          <p id="tm-lightbox-caption" class="tm-lb-caption"></p>
+          <div class="tm-lightbox-bar">
+            <button type="button" class="tm-act" id="tm-lightbox-like" data-lb-like></button>
+            <button type="button" class="sh-pill sh-pill--quiet" data-close-lightbox>${escapeHtml(t("team.closePhoto"))}</button>
+          </div>
+        </div>
+        <div id="tm-lightbox-comments" class="tm-lb-comments"></div>
       </div>
-      <div id="tm-lightbox-comments"></div>
     </div>`;
     box.addEventListener("click", (e) => {
       if (e.target.closest("[data-close-lightbox]") || e.target === box) return this.closeLightbox();
+      if (e.target.closest("#tm-lightbox-img")) return this.openZoom();
       if (e.target.closest("[data-lb-like]")) {
         const post = this.profile.posts[this.lightboxIndex];
         if (post) this.toggleLike(post.id);
@@ -463,7 +469,43 @@ export class TeamPage {
     box.hidden = false;
   }
 
+  /** Xem ảnh lớn toàn màn hình (bấm vào ảnh trong khung); bấm bất kỳ đâu hoặc Esc để đóng, khung bình luận phía sau giữ nguyên */
+  openZoom() {
+    const post = this.profile.posts[this.lightboxIndex];
+    if (!post) return;
+    let zoom = document.getElementById("tm-zoom");
+    if (!zoom) {
+      zoom = document.createElement("div");
+      zoom.className = "tm-zoom";
+      zoom.id = "tm-zoom";
+      zoom.hidden = true;
+      zoom.setAttribute("role", "dialog");
+      zoom.setAttribute("aria-modal", "true");
+      zoom.setAttribute("aria-label", t("team.portfolio"));
+      zoom.innerHTML = '<img id="tm-zoom-img" alt="">';
+      zoom.addEventListener("click", () => this.closeZoom());
+      document.body.appendChild(zoom);
+    }
+    const img = document.getElementById("tm-zoom-img");
+    img.src = postImageUrl(post);
+    img.alt = post.caption || "";
+    zoom.hidden = false;
+  }
+
+  closeZoom() {
+    const zoom = document.getElementById("tm-zoom");
+    if (zoom) zoom.hidden = true;
+  }
+
+  /** Esc: đang phóng to thì chỉ đóng phần phóng to; lần sau mới đóng khung ảnh */
+  onEscape() {
+    const zoom = document.getElementById("tm-zoom");
+    if (zoom && !zoom.hidden) return this.closeZoom();
+    this.closeLightbox();
+  }
+
   closeLightbox() {
+    this.closeZoom();
     const box = document.getElementById("tm-lightbox");
     if (box) box.hidden = true;
     this.commentPanel?.destroy();

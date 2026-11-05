@@ -106,5 +106,4 @@
   align-items: center; justify-content: center; gap: 14px; padding: 20px;
 }
 .tm-lightbox[hidden] { display: none; }
-.tm-lightbox img { max-width: min(92vw, 900px); max-height: 74vh; border-radius: 12px; object-fit: contain; }
-.tm-lightbox p { margin: 0; max-width: 60ch; color: #efefef; text-align: center; font-size: 14px; line-height: 1.5; }
+/* Bố cục bên trong khung (hai cột, ảnh, chú thích) nằm ở styles/components/comments.css */

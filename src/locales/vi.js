@@ -345,7 +345,8 @@ export const vi = {
     portfolio: "Tác phẩm",
     noPosts: "Chưa có tác phẩm nào.",
     minutes: "{n} phút",
-    closePhoto: "Đóng ảnh"
+    closePhoto: "Đóng ảnh",
+    zoomPhoto: "Bấm để xem ảnh lớn"
   },
   me: {
     title: "Trang của tôi",

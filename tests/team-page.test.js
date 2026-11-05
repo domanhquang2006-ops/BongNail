@@ -365,6 +365,50 @@ describe("tim và bình luận bài đăng", () => {
     expect(box.querySelector(".cm")).toBeNull();
   });
 
+  it("khung xem ảnh có hai vùng: ảnh ở .tm-lb-media, chú thích + tim + bình luận ở .tm-lb-side", async () => {
+    await profileWithPosts();
+    document.querySelector("[data-post]").click();
+    await flush();
+    const box = document.getElementById("tm-lightbox");
+    expect(box.querySelector(".tm-lb-media #tm-lightbox-img")).toBeTruthy();
+    const side = box.querySelector(".tm-lb-side");
+    expect(side.querySelector("#tm-lightbox-caption")).toBeTruthy();
+    expect(side.querySelector("#tm-lightbox-like")).toBeTruthy();
+    expect(side.querySelector("#tm-lightbox-comments")).toBeTruthy();
+  });
+
+  it("bấm ảnh mở lớp xem ảnh lớn; Esc đóng lớp đó trước, Esc lần hai mới đóng khung ảnh", async () => {
+    const page = await profileWithPosts(); // gọi onEscape của đúng trang này (phím Esc thật gắn vào document, các test trước để lại nhiều trang)
+    document.querySelector("[data-post]").click();
+    await flush();
+    document.getElementById("tm-lightbox-img").click();
+    const zoom = document.getElementById("tm-zoom");
+    expect(zoom.hidden).toBe(false);
+    expect(document.getElementById("tm-zoom-img").getAttribute("src")).toBe("/assets/images/a.jpg");
+
+    page.onEscape();
+    expect(zoom.hidden).toBe(true);
+    expect(document.getElementById("tm-lightbox").hidden).toBe(false);
+
+    page.onEscape();
+    expect(document.getElementById("tm-lightbox").hidden).toBe(true);
+  });
+
+  it("bấm vào lớp xem ảnh lớn thì đóng nó, khung ảnh vẫn mở; đóng khung ảnh cũng đóng luôn lớp phóng to", async () => {
+    await profileWithPosts();
+    document.querySelector("[data-post]").click();
+    await flush();
+    document.getElementById("tm-lightbox-img").click();
+    document.getElementById("tm-zoom").click();
+    expect(document.getElementById("tm-zoom").hidden).toBe(true);
+    expect(document.getElementById("tm-lightbox").hidden).toBe(false);
+
+    document.getElementById("tm-lightbox-img").click();
+    document.querySelector("[data-close-lightbox]").click();
+    expect(document.getElementById("tm-zoom").hidden).toBe(true);
+    expect(document.getElementById("tm-lightbox").hidden).toBe(true);
+  });
+
   it("khung xem ảnh không bị đóng khi số tim đổi (trang vẽ lại)", async () => {
     account = { role: "customer", userId: "u1" };
     const page = await profileWithPosts();
