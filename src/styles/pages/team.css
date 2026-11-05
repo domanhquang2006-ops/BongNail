@@ -106,4 +106,5 @@
   align-items: center; justify-content: center; gap: 14px; padding: 20px;
 }
 .tm-lightbox[hidden] { display: none; }
+.tm-stats:empty { display: none; }
 /* Bố cục bên trong khung (hai cột, ảnh, chú thích) nằm ở styles/components/comments.css */

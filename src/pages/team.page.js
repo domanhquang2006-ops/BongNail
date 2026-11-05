@@ -49,6 +49,8 @@ export class TeamPage {
     this.pendingFollow = false;
     this.renderQueued = false;
     this.postStats = {}; // { [postId]: { likeCount, commentCount, likedByMe } }
+    this.statsUser = undefined; // người dùng (userId hoặc null) mà postStats đã được tải cho; undefined = chưa tải lần nào
+    this.statsInflight = null; // lần tải số tim đang chạy (dùng chung, khỏi gọi trùng)
     this.likePending = new Set();
     this.lightboxIndex = -1;
     this.commentPanel = null;
@@ -89,34 +91,50 @@ export class TeamPage {
 
   async loadSocial() {
     if (!isRemote()) return;
-    this.follows = new Set(await socialService.myFollows());
     if (this.staffId) {
-      const res = await socialService.loadProfile(this.staffId);
+      // Danh sách theo dõi và hồ sơ công khai không phụ thuộc nhau: tải song song, rồi chỉ thay các khối liên quan (không vẽ lại cả trang)
+      const [follows, res] = await Promise.all([socialService.myFollows(), socialService.loadProfile(this.staffId)]);
+      this.follows = new Set(follows);
       this.profile = res.success
         ? { loaded: true, posts: res.posts, stats: res.stats, error: false }
         : { loaded: true, posts: [], stats: this.profile.stats, error: true };
-      this.queueRender();
+      this.patchStats();
+      this.patchHeroActions();
+      this.patchPosts();
       await this.loadPostStats();
       return;
     }
+    this.follows = new Set(await socialService.myFollows());
     this.directory = await socialService.loadDirectory(this.activeStaff().map((s) => s.id));
     this.queueRender();
   }
 
-  /** Số tim, số bình luận và "mình đã thích chưa" của các bài đang hiển thị */
+  /**
+   * Số tim, số bình luận và "mình đã thích chưa" của các bài đang hiển thị.
+   * Mỗi người dùng chỉ tải một lần (đăng nhập/đăng xuất làm người dùng đổi nên tải lại); đang tải thì dùng chung lần đó.
+   */
   async loadPostStats() {
     if (!isRemote() || !this.staffId || !this.profile.loaded || this.profile.posts.length === 0) return;
-    const res = await interactionService.loadStats(this.profile.posts.map((p) => p.id));
-    if (!res.success) return;
-    this.postStats = res.stats;
-    this.queueRender();
-    this.syncLightboxLike();
+    const user = getAccount()?.userId || null;
+    if (this.statsUser === user) return;
+    if (this.statsInflight) return this.statsInflight;
+    this.statsInflight = (async () => {
+      const res = await interactionService.loadStats(this.profile.posts.map((p) => p.id));
+      this.statsInflight = null;
+      if (!res.success) return;
+      this.postStats = res.stats;
+      this.statsUser = user;
+      this.patchPostActions();
+      this.syncLightboxLike();
+      if ((getAccount()?.userId || null) !== user) await this.loadPostStats(); // đổi tài khoản trong lúc chờ
+    })();
+    return this.statsInflight;
   }
 
   /** Gọi lại khi đăng nhập/đăng xuất: nạp lại danh sách theo dõi và trạng thái tim của tài khoản hiện tại */
   async refreshFollows() {
     this.follows = isRemote() ? new Set(await socialService.myFollows()) : new Set();
-    this.queueRender();
+    this.patchHeroActions();
     await this.loadPostStats();
   }
 
@@ -124,8 +142,12 @@ export class TeamPage {
 
   render() {
     const prevScroll = window.scrollY;
-    this.root.innerHTML = this.staffId ? this.profileHtml() : this.directoryHtml();
-    translatePage(this.root);
+    // Dựng vào <template> (không tải ảnh, không chạm trang) rồi so sánh: giống hệt trang đang hiển thị thì bỏ qua, ảnh và khối khác không bị tạo lại
+    const next = document.createElement("template");
+    next.innerHTML = this.staffId ? this.profileHtml() : this.directoryHtml();
+    translatePage(next.content);
+    if (next.innerHTML === this.root.innerHTML) return;
+    this.root.replaceChildren(next.content);
     if (prevScroll > 0) window.scrollTo(0, prevScroll); // giữ vị trí cuộn khi vẽ lại (đổi theo dõi, dữ liệu về)
   }
 
@@ -199,8 +221,63 @@ export class TeamPage {
     return cells.join("");
   }
 
+  /** Thợ đang xem trong danh sách thợ đang hoạt động (undefined nếu chưa có dữ liệu hoặc không tồn tại) */
+  currentStaff() {
+    return this.activeStaff().find((s) => s.id === this.staffId);
+  }
+
+  /** Số bài + số người theo dõi (chỉ khi đã tải xong hồ sơ công khai) */
+  statsHtml() {
+    if (!(isRemote() && this.profile.loaded && !this.profile.error)) return "";
+    const stats = this.profile.stats;
+    return `<span>${escapeHtml(t("team.posts", { n: stats.postCount }))}</span><span>${escapeHtml(t("team.followers", { n: stats.followerCount }))}</span>`;
+  }
+
+  /** Nút Đặt lịch / Theo dõi / Nhắn tin + dòng ghi chú. Đổi theo tài khoản và theo dõi nên được vẽ riêng (patchHeroActions). */
+  heroActionsHtml(staff) {
+    const account = getAccount();
+    const isMe = account?.staffId === staff.id;
+    const following = this.follows.has(staff.id);
+    const firstName = String(staff.fullName).trim().split(/\s+/).slice(-1)[0] || staff.fullName;
+
+    const followBtn =
+      !isRemote() || isMe
+        ? ""
+        : `<button type="button" class="sh-pill sh-pill--ghost" data-follow="${escapeHtml(staff.id)}" aria-pressed="${following}"${this.pendingFollow ? " disabled" : ""}>${escapeHtml(t(following ? "team.following" : "team.follow"))}</button>`;
+
+    // "Nhắn tin": chỉ khách (hoặc người chưa đăng nhập) thấy; máy chủ kiểm tra thêm các điều kiện khác
+    const messageBtn =
+      !isRemote() || isMe || (account && account.role !== "customer")
+        ? ""
+        : `<a class="sh-pill sh-pill--ghost" href="/chat?staff=${encodeURIComponent(staff.id)}" data-message>${escapeHtml(t("team.message"))}</a>`;
+
+    return `<a class="sh-pill" href="/booking.html?staff=${encodeURIComponent(staff.id)}">${escapeHtml(t("team.bookWith", { name: firstName }))}</a>
+              ${followBtn}
+              ${messageBtn}
+              <p class="tm-follow-note" id="tm-follow-note" role="status"></p>`;
+  }
+
+  /** Lưới bài đăng (hoặc khung chờ / báo lỗi / trống). Được vẽ riêng khi hồ sơ công khai tải xong (patchPosts). */
+  postsHtml(staff) {
+    if (!isRemote()) return "";
+    if (!this.profile.loaded) return `<div class="tm-posts">${'<div class="sh-skeleton" style="aspect-ratio:1/1"></div>'.repeat(3)}</div>`;
+    if (this.profile.error) return `<div class="sh-empty">${escapeHtml(t("me.loadFailed"))}</div>`;
+    if (this.profile.posts.length === 0) return `<div class="sh-empty">${escapeHtml(t("team.noPosts"))}</div>`;
+    return `<div class="tm-posts">${this.profile.posts
+      .map(
+        (p, i) =>
+          `<article class="tm-post-card">
+              <button type="button" class="tm-post" data-post="${i}" aria-label="${escapeHtml(p.caption || staff.fullName)}"><img src="${escapeHtml(postImageUrl(p))}" alt="${escapeHtml(p.caption)}" loading="lazy"></button>
+              ${p.caption ? `<p class="tm-post-cap">${escapeHtml(p.caption)}</p>` : ""}
+              ${postDate(p.createdAt) ? `<time class="tm-post-date" datetime="${escapeHtml(p.createdAt)}">${escapeHtml(postDate(p.createdAt))}</time>` : ""}
+              ${this.postActionsHtml(p, i)}
+            </article>`
+      )
+      .join("")}</div>`;
+  }
+
   profileHtml() {
-    const staff = this.activeStaff().find((s) => s.id === this.staffId);
+    const staff = this.currentStaff();
     const back = `<a class="tm-back" href="/team">← ${escapeHtml(t("team.back"))}</a>`;
     if (!staff) {
       if (!this.dataReady()) return `${back}<div class="sh-skeleton" style="height:320px"></div>`;
@@ -208,28 +285,6 @@ export class TeamPage {
       return `${back}<div class="sh-empty">${escapeHtml(t("team.notFound"))}</div>`;
     }
     document.title = `${staff.fullName} — BongBeauty`;
-
-    const account = getAccount();
-    const isMe = account?.staffId === staff.id;
-    const following = this.follows.has(staff.id);
-    const firstName = String(staff.fullName).trim().split(/\s+/).slice(-1)[0] || staff.fullName;
-    const stats = this.profile.stats;
-
-    const followBtn =
-      !isRemote() || isMe
-        ? ""
-        : `<button type="button" class="sh-pill sh-pill--ghost" data-follow="${escapeHtml(staff.id)}" aria-pressed="${following}"${this.pendingFollow ? " disabled" : ""}>${escapeHtml(t(following ? "team.following" : "team.follow"))}</button>`;
-
-    // "Nhắn tin": chỉ khách (hoặc người chưa đăng nhập) thấy; máy chủ kiểm tra thêm điều kiện đã có lịch hẹn với thợ này
-    const messageBtn =
-      !isRemote() || isMe || (account && account.role !== "customer")
-        ? ""
-        : `<a class="sh-pill sh-pill--ghost" href="/chat?staff=${encodeURIComponent(staff.id)}" data-message>${escapeHtml(t("team.message"))}</a>`;
-
-    const counts =
-      isRemote() && this.profile.loaded && !this.profile.error
-        ? `<div class="tm-stats"><span>${escapeHtml(t("team.posts", { n: stats.postCount }))}</span><span>${escapeHtml(t("team.followers", { n: stats.followerCount }))}</span></div>`
-        : "";
 
     const hours = staff.workingHours
       ? `<div class="tm-hours"><span>${escapeHtml(t("team.hours"))}: ${escapeHtml(staff.workingHours.start)} - ${escapeHtml(staff.workingHours.end)}</span>${
@@ -246,25 +301,7 @@ export class TeamPage {
           .join("")}</div>`
       : `<div class="sh-empty">${escapeHtml(t("team.noServices"))}</div>`;
 
-    let postsHtml;
-    if (!isRemote()) postsHtml = "";
-    else if (!this.profile.loaded) postsHtml = `<div class="tm-posts">${'<div class="sh-skeleton" style="aspect-ratio:1/1"></div>'.repeat(3)}</div>`;
-    else if (this.profile.error) postsHtml = `<div class="sh-empty">${escapeHtml(t("me.loadFailed"))}</div>`;
-    else if (this.profile.posts.length === 0) postsHtml = `<div class="sh-empty">${escapeHtml(t("team.noPosts"))}</div>`;
-    else {
-      postsHtml = `<div class="tm-posts">${this.profile.posts
-        .map(
-          (p, i) =>
-            `<article class="tm-post-card">
-              <button type="button" class="tm-post" data-post="${i}" aria-label="${escapeHtml(p.caption || staff.fullName)}"><img src="${escapeHtml(postImageUrl(p))}" alt="${escapeHtml(p.caption)}" loading="lazy"></button>
-              ${p.caption ? `<p class="tm-post-cap">${escapeHtml(p.caption)}</p>` : ""}
-              ${postDate(p.createdAt) ? `<time class="tm-post-date" datetime="${escapeHtml(p.createdAt)}">${escapeHtml(postDate(p.createdAt))}</time>` : ""}
-              ${this.postActionsHtml(p, i)}
-            </article>`
-        )
-        .join("")}</div>`;
-    }
-
+    // Ba chỗ cắm có id (tm-stats, tm-hero-actions, tm-posts-slot): dữ liệu về sau thì chỉ thay đúng khối đó, không vẽ lại cả trang
     return `
       ${back}
       <div class="tm-profile">
@@ -275,14 +312,9 @@ export class TeamPage {
             <div class="tm-hero-info">
               <h1 class="tm-name">${escapeHtml(staff.fullName)}</h1>
               <p class="tm-pos">${escapeHtml(staff.position || "")}</p>
-              ${counts}
+              <div class="tm-stats" id="tm-stats">${this.statsHtml()}</div>
             </div>
-            <div class="tm-hero-actions">
-              <a class="sh-pill" href="/booking.html?staff=${encodeURIComponent(staff.id)}">${escapeHtml(t("team.bookWith", { name: firstName }))}</a>
-              ${followBtn}
-              ${messageBtn}
-              <p class="tm-follow-note" id="tm-follow-note" role="status"></p>
-            </div>
+            <div class="tm-hero-actions" id="tm-hero-actions">${this.heroActionsHtml(staff)}</div>
             ${hours}
           </div>
         </aside>
@@ -290,19 +322,70 @@ export class TeamPage {
           <section class="tm-section"><h2 class="sh-h2">${escapeHtml(t("team.about"))}</h2><p class="tm-bio">${escapeHtml(staff.bio || t("team.noBio"))}</p></section>
           <section class="tm-section"><h2 class="sh-h2">${escapeHtml(t("team.services"))}</h2>${servicesHtml}</section>
           <section class="tm-section"><h2 class="sh-h2">${escapeHtml(t("team.availability"))}</h2><div class="tm-week">${this.weekHtml(staff)}</div></section>
-          ${isRemote() ? `<section class="tm-section"><h2 class="sh-h2">${escapeHtml(t("team.portfolio"))}</h2>${postsHtml}</section>` : ""}
+          ${isRemote() ? `<section class="tm-section"><h2 class="sh-h2">${escapeHtml(t("team.portfolio"))}</h2><div id="tm-posts-slot">${this.postsHtml(staff)}</div></section>` : ""}
         </div>
       </div>`;
+  }
+
+  /** Số liệu một bài; chưa tải xong thì pending = true (giao diện hiện "–" thay vì số 0 giả) */
+  statsOf(postId) {
+    return this.postStats[postId] || { likeCount: 0, commentCount: 0, likedByMe: false, pending: true };
+  }
+
+  countText(st, n) {
+    return st.pending ? "–" : String(n);
   }
 
   /** Nút tim và số bình luận dưới mỗi bài (chỉ khi kết nối Supabase) */
   postActionsHtml(post, index) {
     if (!isRemote()) return "";
-    const st = this.postStats[post.id] || { likeCount: 0, commentCount: 0, likedByMe: false };
+    const st = this.statsOf(post.id);
     return `<div class="tm-post-actions">
-      <button type="button" class="tm-act tm-like${st.likedByMe ? " is-on" : ""}" data-like="${escapeHtml(post.id)}" aria-pressed="${st.likedByMe}" aria-label="${escapeHtml(t(st.likedByMe ? "social.unlike" : "social.like"))}">${HEART_SVG}<span>${st.likeCount}</span></button>
-      <button type="button" class="tm-act" data-comments="${index}" aria-label="${escapeHtml(t("social.openComments"))}">${BUBBLE_SVG}<span>${st.commentCount}</span></button>
+      <button type="button" class="tm-act tm-like${st.likedByMe ? " is-on" : ""}" data-like="${escapeHtml(post.id)}" aria-pressed="${st.likedByMe}" aria-label="${escapeHtml(t(st.likedByMe ? "social.unlike" : "social.like"))}">${HEART_SVG}<span>${this.countText(st, st.likeCount)}</span></button>
+      <button type="button" class="tm-act" data-comments="${index}" aria-label="${escapeHtml(t("social.openComments"))}">${BUBBLE_SVG}<span>${this.countText(st, st.commentCount)}</span></button>
     </div>`;
+  }
+
+  /* ---------------------------------------------------------------- cập nhật từng khối (không vẽ lại cả trang) */
+
+  /** Thay nội dung MỘT khối của trang. Chưa có khối đó (trang chưa vẽ xong) thì vẽ lại cả trang như trước. */
+  patchSlot(id, html) {
+    const el = document.getElementById(id);
+    if (!el) return this.queueRender();
+    el.innerHTML = html;
+    translatePage(el);
+  }
+
+  patchStats() {
+    if (this.staffId) this.patchSlot("tm-stats", this.statsHtml());
+  }
+
+  patchHeroActions() {
+    const staff = this.staffId && this.currentStaff();
+    if (staff) this.patchSlot("tm-hero-actions", this.heroActionsHtml(staff));
+  }
+
+  patchPosts() {
+    const staff = this.staffId && this.currentStaff();
+    if (staff) this.patchSlot("tm-posts-slot", this.postsHtml(staff));
+  }
+
+  /** Đổi số tim, số bình luận và màu nút tim ngay tại chỗ: ảnh và phần còn lại của trang giữ nguyên */
+  patchPostActions() {
+    this.root.querySelectorAll("[data-like]").forEach((btn) => {
+      const st = this.statsOf(btn.getAttribute("data-like"));
+      btn.classList.toggle("is-on", st.likedByMe);
+      btn.setAttribute("aria-pressed", String(st.likedByMe));
+      btn.setAttribute("aria-label", t(st.likedByMe ? "social.unlike" : "social.like"));
+      const num = btn.querySelector("span");
+      if (num) num.textContent = this.countText(st, st.likeCount);
+    });
+    this.root.querySelectorAll("[data-comments]").forEach((btn) => {
+      const post = this.profile.posts[Number(btn.getAttribute("data-comments"))];
+      const st = this.statsOf(post?.id);
+      const num = btn.querySelector("span");
+      if (num) num.textContent = this.countText(st, st.commentCount);
+    });
   }
 
   /* ---------------------------------------------------------------- tương tác */
@@ -340,7 +423,7 @@ export class TeamPage {
     const flipped = { ...before, likedByMe: !before.likedByMe, likeCount: Math.max(0, before.likeCount + (before.likedByMe ? -1 : 1)) };
     this.likePending.add(postId);
     this.postStats = { ...this.postStats, [postId]: flipped };
-    this.render();
+    this.patchPostActions();
     this.syncLightboxLike();
     const res = await interactionService.toggleLike(postId);
     this.likePending.delete(postId);
@@ -350,7 +433,7 @@ export class TeamPage {
       this.postStats = { ...this.postStats, [postId]: before };
       if (res.authRequired) await this.requireLogin("social.loginToLike");
     }
-    this.render();
+    this.patchPostActions();
     this.syncLightboxLike();
   }
 
@@ -371,7 +454,7 @@ export class TeamPage {
     }
     const wasFollowing = this.follows.has(staffId);
     this.pendingFollow = true;
-    this.render();
+    this.patchHeroActions();
     const res = wasFollowing ? await socialService.unfollow(staffId) : await socialService.follow(staffId);
     this.pendingFollow = false;
     if (res.success) {
@@ -379,9 +462,10 @@ export class TeamPage {
       else this.follows.add(staffId);
       const delta = wasFollowing ? -1 : 1;
       this.profile.stats = { ...this.profile.stats, followerCount: Math.max(0, (this.profile.stats.followerCount || 0) + delta) };
-      this.render();
+      this.patchHeroActions();
+      this.patchStats();
     } else {
-      this.render();
+      this.patchHeroActions();
       this.note(res.message || t("team.followFailed"));
     }
   }
@@ -460,7 +544,7 @@ export class TeamPage {
         onCountChange: (delta) => {
           const st = this.postStats[post.id] || { likeCount: 0, commentCount: 0, likedByMe: false };
           this.postStats = { ...this.postStats, [post.id]: { ...st, commentCount: Math.max(0, st.commentCount + delta) } };
-          this.queueRender();
+          this.patchPostActions();
         }
       });
       mount.appendChild(this.commentPanel.root);

@@ -365,6 +365,97 @@ describe("tim và bình luận bài đăng", () => {
     expect(box.querySelector(".cm")).toBeNull();
   });
 
+  it("thả tim chỉ đổi nút tim: ảnh và các khối khác của trang giữ nguyên (không vẽ lại cả trang)", async () => {
+    account = { role: "customer", userId: "u1" };
+    const page = await profileWithPosts();
+    const img = document.querySelector(".tm-post img");
+    const hero = document.querySelector(".tm-hero");
+    const week = document.querySelector(".tm-week");
+    toggleLike.mockResolvedValueOnce({ success: true, liked: true, likeCount: 1 });
+    await page.toggleLike("p2");
+    expect(document.querySelectorAll(".tm-post-card")[1].querySelector("[data-like] span").textContent).toBe("1");
+    expect(document.querySelector(".tm-post img")).toBe(img);
+    expect(document.querySelector(".tm-hero")).toBe(hero);
+    expect(document.querySelector(".tm-week")).toBe(week);
+  });
+
+  it("số tim về sau: trước đó hiện – thay vì số 0 giả, khi về chỉ đổi con số, ảnh không bị thay", async () => {
+    let resolveStats;
+    loadStats.mockReturnValue(new Promise((r) => (resolveStats = r)));
+    loadProfile.mockResolvedValue({ success: true, posts: POSTS, stats: { postCount: 2, followerCount: 0 } });
+    const page = mount("?s=stf_001");
+    page.start();
+    await flush();
+    const img = document.querySelector(".tm-post img");
+    expect(img).toBeTruthy();
+    expect(document.querySelector("[data-like] span").textContent).toBe("–");
+    expect(document.querySelector("[data-comments] span").textContent).toBe("–");
+
+    resolveStats({ success: true, stats: STATS });
+    await flush();
+    expect(document.querySelector("[data-like] span").textContent).toBe("3");
+    expect(document.querySelector("[data-comments] span").textContent).toBe("2");
+    expect(document.querySelector(".tm-post img")).toBe(img);
+  });
+
+  it("vẽ lại khi nội dung không đổi thì bỏ qua (ảnh giữ nguyên); nội dung đổi thì vẫn vẽ lại", async () => {
+    account = { role: "customer", userId: "u1" };
+    const page = await profileWithPosts();
+    const img = document.querySelector(".tm-post img");
+    page.render();
+    page.render();
+    expect(document.querySelector(".tm-post img")).toBe(img);
+
+    page.follows = new Set(["stf_001"]);
+    page.render();
+    expect(document.querySelector('[data-follow="stf_001"]').getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".tm-post img")).not.toBe(img);
+  });
+
+  it("danh sách theo dõi và hồ sơ công khai được tải song song (cả hai cùng được gọi khi chưa cái nào xong)", async () => {
+    let doneFollows;
+    let doneProfile;
+    myFollows.mockReturnValue(new Promise((r) => (doneFollows = r)));
+    loadProfile.mockReturnValue(new Promise((r) => (doneProfile = r)));
+    const page = mount("?s=stf_001");
+    page.start();
+    await flush();
+    expect(myFollows).toHaveBeenCalledTimes(1);
+    expect(loadProfile).toHaveBeenCalledTimes(1);
+
+    doneFollows([]);
+    doneProfile({ success: true, posts: POSTS, stats: { postCount: 2, followerCount: 5 } });
+    await flush();
+    expect(document.querySelector(".tm-stats").textContent).toContain("5 theo dõi");
+    expect(document.querySelectorAll(".tm-post-card")).toHaveLength(2);
+  });
+
+  it("số tim của cùng một người dùng chỉ hỏi máy chủ một lần; đăng nhập (đổi người dùng) thì hỏi lại", async () => {
+    const page = await profileWithPosts();
+    expect(loadStats).toHaveBeenCalledTimes(1);
+    await page.loadPostStats();
+    await page.refreshFollows();
+    expect(loadStats).toHaveBeenCalledTimes(1);
+
+    account = { role: "customer", userId: "u1" };
+    await page.loadPostStats();
+    expect(loadStats).toHaveBeenCalledTimes(2);
+  });
+
+  it("theo dõi thợ chỉ đổi khối nút và số người theo dõi; ảnh và giới thiệu giữ nguyên", async () => {
+    account = { role: "customer", userId: "u1" };
+    const page = await profileWithPosts();
+    const img = document.querySelector(".tm-post img");
+    const bio = document.querySelector(".tm-bio");
+    follow.mockResolvedValue({ success: true });
+    await page.toggleFollow("stf_001");
+    expect(follow).toHaveBeenCalledWith("stf_001");
+    expect(document.querySelector("[data-follow]").getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".tm-stats").textContent).toContain("1 theo dõi");
+    expect(document.querySelector(".tm-post img")).toBe(img);
+    expect(document.querySelector(".tm-bio")).toBe(bio);
+  });
+
   it("khung xem ảnh có hai vùng: ảnh ở .tm-lb-media, chú thích + tim + bình luận ở .tm-lb-side", async () => {
     await profileWithPosts();
     document.querySelector("[data-post]").click();
