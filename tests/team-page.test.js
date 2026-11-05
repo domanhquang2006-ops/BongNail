@@ -412,6 +412,45 @@ describe("tim và bình luận bài đăng", () => {
     expect(document.querySelector(".tm-post img")).not.toBe(img);
   });
 
+  it("đích đến từ thông báo (?post=&comment=): hồ sơ tải xong thì tự mở khung ảnh đúng bài và tô sáng đúng bình luận", async () => {
+    loadProfile.mockResolvedValue({ success: true, posts: POSTS, stats: { postCount: 2, followerCount: 0 } });
+    loadStats.mockResolvedValue({ success: true, stats: STATS });
+    const mk = (id) => ({ id, postId: "p2", authorName: `Người ${id}`, body: `Nội dung ${id}`, createdAt: new Date().toISOString(), isMine: false, canDelete: false });
+    loadComments.mockResolvedValue({ success: true, comments: [mk("c9"), mk("c8")], replies: [], hasMore: false });
+    const page = mount("?s=stf_001&post=p2&comment=c8");
+    page.start();
+    await flush();
+    const box = document.getElementById("tm-lightbox");
+    expect(box.hidden).toBe(false);
+    expect(document.getElementById("tm-lightbox-img").getAttribute("src")).toBe("/assets/images/b.jpg");
+    expect(loadComments).toHaveBeenCalledWith("p2");
+    const marked = box.querySelectorAll(".cm-item.is-target");
+    expect(marked).toHaveLength(1);
+    expect(marked[0].getAttribute("data-comment-id")).toBe("c8");
+  });
+
+  it("đích đến là bài không còn: ở lại hồ sơ, không mở khung ảnh, báo ngắn", async () => {
+    loadProfile.mockResolvedValue({ success: true, posts: POSTS, stats: { postCount: 2, followerCount: 0 } });
+    const page = mount("?s=stf_001&post=p_da_xoa");
+    page.start();
+    await flush();
+    expect(document.getElementById("tm-lightbox")).toBeNull();
+    expect(document.getElementById("tm-follow-note").textContent).toBe("Bài đăng này không còn nữa.");
+    expect(document.querySelectorAll(".tm-post-card")).toHaveLength(2);
+  });
+
+  it("bấm thông báo khi đang ở đúng trang (sự kiện bb:notify-open): mở khung ảnh đúng bài, không cần tải lại trang", async () => {
+    const page = await profileWithPosts();
+    expect(document.getElementById("tm-lightbox")).toBeNull();
+    const img = document.querySelector(".tm-post img");
+    window.dispatchEvent(new CustomEvent("bb:notify-open", { detail: { postId: "p1", commentId: null } }));
+    await flush();
+    expect(document.getElementById("tm-lightbox").hidden).toBe(false);
+    expect(document.getElementById("tm-lightbox-img").getAttribute("src")).toBe("/assets/images/a.jpg");
+    expect(document.querySelector(".tm-post img")).toBe(img); // trang không bị vẽ lại
+    page.closeLightbox();
+  });
+
   it("danh sách theo dõi và hồ sơ công khai được tải song song (cả hai cùng được gọi khi chưa cái nào xong)", async () => {
     let doneFollows;
     let doneProfile;

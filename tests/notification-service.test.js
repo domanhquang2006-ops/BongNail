@@ -16,7 +16,7 @@ vi.mock("../src/repositories/remote.repository.js", async (importOriginal) => ({
   remoteApi: { markNotificationsRead: (...a) => markNotificationsRead(...a) }
 }));
 
-const { notificationService, safeLink, timeAgo, POLL_MS, LIST_LIMIT } = await import("../src/services/notification.service.js");
+const { notificationService, safeLink, notificationTarget, timeAgo, POLL_MS, LIST_LIMIT } = await import("../src/services/notification.service.js");
 
 const item = (id, over = {}) => ({ id, kind: "booking_new", title: `Tiêu đề ${id}`, body: "", link: "/me", read: false, createdAt: "2026-11-04T01:00:00Z", ...over });
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -41,6 +41,28 @@ describe("safeLink", () => {
   it("chỉ nhận đường dẫn nội bộ", () => {
     ["/me", "/team?s=stf_001", "/staff/", "/admin/appointments", "/me#vouchers"].forEach((ok) => expect(safeLink(ok)).toBe(ok));
     ["//evil.com", "https://evil.com", "javascript:alert(1)", "", null, undefined, "/ a b", "/\\evil", "me"].forEach((bad) => expect(safeLink(bad)).toBe(""));
+  });
+});
+
+describe("notificationTarget", () => {
+  it("thông báo về bài đăng trỏ thẳng tới bài và bình luận; không có commentId thì chỉ trỏ tới bài", () => {
+    expect(notificationTarget({ link: "/team?s=stf_001", data: { postId: "p1", commentId: "c1" } })).toBe("/team?s=stf_001&post=p1&comment=c1");
+    expect(notificationTarget({ link: "/team?s=stf_001", data: { postId: "p1" } })).toBe("/team?s=stf_001&post=p1");
+    expect(notificationTarget({ link: "/team?s=stf_001", data: { postId: "p1", commentId: "c1", parentId: "c0" } })).toBe("/team?s=stf_001&post=p1&comment=c1");
+  });
+
+  it("không có postId, link không phải trang thợ hoặc link không an toàn thì giữ nguyên (hoặc rỗng)", () => {
+    expect(notificationTarget({ link: "/team?s=stf_001", data: { k: "x" } })).toBe("/team?s=stf_001");
+    expect(notificationTarget({ link: "/team?s=stf_001" })).toBe("/team?s=stf_001");
+    expect(notificationTarget({ link: "/me", data: { postId: "p1" } })).toBe("/me");
+    expect(notificationTarget({ link: "/chat?c=abc", data: { conversationId: "abc" } })).toBe("/chat?c=abc");
+    expect(notificationTarget({ link: "https://evil.example/team?s=x", data: { postId: "p1" } })).toBe("");
+    expect(notificationTarget({ link: "/team", data: { postId: "p1" } })).toBe("/team");
+    expect(notificationTarget(null)).toBe("");
+  });
+
+  it("mã bài chứa ký tự đặc biệt được mã hóa trong đường dẫn", () => {
+    expect(notificationTarget({ link: "/team?s=stf_001", data: { postId: "a&b=1" } })).toBe("/team?s=stf_001&post=a%26b%3D1");
   });
 });
 

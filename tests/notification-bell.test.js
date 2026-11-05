@@ -142,6 +142,50 @@ describe("chuông thông báo", () => {
     expect(rows[0].querySelector("b")).toBeNull();
   });
 
+  describe("đến đúng bài/bình luận", () => {
+    const postNote = (id, staff = "stf_001", over = {}) =>
+      item(id, { kind: "post_comment", link: `/team?s=${staff}`, data: { postId: "p1", commentId: "c1" }, ...over });
+    afterEach(() => window.history.pushState(null, "", "/"));
+
+    it("thông báo về bài đăng có link trỏ thẳng tới bài và bình luận", async () => {
+      await mount([postNote(1)]);
+      document.querySelector(".nb-btn").click();
+      expect(document.querySelector(".nb-item").getAttribute("href")).toBe("/team?s=stf_001&post=p1&comment=c1");
+    });
+
+    it("đang ở đúng trang thợ đó: chặn tải lại, đổi địa chỉ, báo cho trang qua sự kiện và đóng bảng; vẫn đánh dấu đã đọc", async () => {
+      window.history.pushState(null, "", "/team?s=stf_001");
+      await mount([postNote(1)]);
+      document.querySelector(".nb-btn").click();
+      const received = vi.fn();
+      window.addEventListener("bb:notify-open", (e) => received(e.detail), { once: true });
+      const row = document.querySelector(".nb-item");
+      const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
+      row.dispatchEvent(ev);
+      await flush();
+      expect(ev.defaultPrevented).toBe(true);
+      expect(window.location.search).toBe("?s=stf_001&post=p1&comment=c1");
+      expect(received).toHaveBeenCalledWith({ postId: "p1", commentId: "c1" });
+      expect(document.querySelector(".nb-panel").hidden).toBe(true);
+      expect(markNotificationsRead).toHaveBeenCalledWith([1]);
+    });
+
+    it("trang thợ khác hoặc trang khác: để trình duyệt chuyển trang bình thường", async () => {
+      window.history.pushState(null, "", "/team?s=stf_002");
+      await mount([postNote(1, "stf_001"), item(2, { link: "/me" })]);
+      document.querySelector(".nb-btn").click();
+      const events = vi.fn();
+      window.addEventListener("bb:notify-open", events, { once: true });
+      for (const row of document.querySelectorAll(".nb-item")) {
+        const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
+        row.addEventListener("click", (e) => e.preventDefault()); // jsdom không điều hướng; chỉ chặn để khỏi báo lỗi
+        row.dispatchEvent(ev);
+      }
+      expect(events).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("?s=stf_002");
+    });
+  });
+
   it("Escape và bấm ra ngoài đóng bảng; bấm trong bảng không đóng", async () => {
     await mount([item(1)]);
     const btn = document.querySelector(".nb-btn");

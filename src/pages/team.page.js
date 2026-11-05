@@ -42,7 +42,10 @@ const postDate = (iso) => {
 export class TeamPage {
   constructor(root, search = window.location.search) {
     this.root = root;
-    this.staffId = new URLSearchParams(search).get("s");
+    const params = new URLSearchParams(search);
+    this.staffId = params.get("s");
+    // Đích đến từ thông báo (?post=&comment=): mở khung ảnh đúng bài khi hồ sơ tải xong (openTarget)
+    this.target = params.get("post") ? { postId: params.get("post"), commentId: params.get("comment") } : null;
     this.directory = { stats: {}, previews: new Map() };
     this.profile = { loaded: false, posts: [], stats: { postCount: 0, followerCount: 0 }, error: false };
     this.follows = new Set();
@@ -77,6 +80,11 @@ export class TeamPage {
     window.addEventListener(SALON_EVENTS.LANGUAGE_CHANGED, () => this.queueRender());
     this.root.addEventListener("click", (e) => this.onClick(e));
     document.addEventListener("keydown", (e) => e.key === "Escape" && this.onEscape());
+    // Bấm thông báo của chính trang này: chuông báo qua sự kiện, không tải lại trang
+    window.addEventListener("bb:notify-open", (e) => {
+      this.target = e.detail?.postId ? e.detail : null;
+      this.openTarget();
+    });
     this.loadSocial();
   }
 
@@ -101,12 +109,23 @@ export class TeamPage {
       this.patchStats();
       this.patchHeroActions();
       this.patchPosts();
+      this.openTarget();
       await this.loadPostStats();
       return;
     }
     this.follows = new Set(await socialService.myFollows());
     this.directory = await socialService.loadDirectory(this.activeStaff().map((s) => s.id));
     this.queueRender();
+  }
+
+  /** Mở khung ảnh đúng bài (và bình luận) mà thông báo trỏ tới. Hồ sơ chưa tải xong thì đợi; bài không còn thì ở lại hồ sơ và báo ngắn. */
+  openTarget() {
+    const { postId, commentId } = this.target || {};
+    if (!postId || !this.profile.loaded) return;
+    this.target = null;
+    const index = this.profile.posts.findIndex((p) => p.id === postId);
+    if (index < 0) return this.note(t("team.postGone"));
+    this.openLightbox(index, { focusCommentId: commentId });
   }
 
   /**
@@ -519,7 +538,7 @@ export class TeamPage {
     btn.innerHTML = `${HEART_SVG}<span>${st.likeCount}</span>`;
   }
 
-  openLightbox(index) {
+  openLightbox(index, { focusCommentId = null } = {}) {
     const post = this.profile.posts[index];
     if (!post) return;
     const box = this.ensureLightbox();
@@ -536,6 +555,7 @@ export class TeamPage {
     if (isRemote()) {
       this.commentPanel = createCommentPanel({
         postId: post.id,
+        focusCommentId,
         isSignedIn: () => Boolean(getAccount()),
         onRequireLogin: async () => {
           const ok = await this.requireLogin("social.loginToComment");

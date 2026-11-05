@@ -5,7 +5,7 @@
  */
 
 import { t } from "../locales/i18n.js";
-import { notificationService, safeLink, timeAgo } from "../services/notification.service.js";
+import { notificationService, notificationTarget, timeAgo } from "../services/notification.service.js";
 
 const BELL_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>';
@@ -71,7 +71,7 @@ export function createNotificationBell() {
       return;
     }
     state.items.forEach((item) => {
-      const href = safeLink(item.link);
+      const href = notificationTarget(item);
       const row = node(href ? "a" : "div", `nb-item${item.read ? "" : " is-unread"}`, href ? { href } : {});
       row.appendChild(node("span", "nb-dot", { "aria-hidden": "true" }));
       const body = node("span", "nb-body");
@@ -79,8 +79,16 @@ export function createNotificationBell() {
       if (item.body) body.appendChild(node("span", "nb-item-text", { text: item.body }));
       body.appendChild(node("span", "nb-time", { text: timeAgo(item.createdAt) }));
       row.appendChild(body);
-      row.addEventListener("click", () => {
+      row.addEventListener("click", (e) => {
         if (!item.read) notificationService.markRead([item.id]);
+        // Đang ở đúng trang thợ đó: không tải lại trang, chỉ báo cho trang mở đúng bài/bình luận
+        if (!href) return;
+        const target = new URL(href, window.location.origin);
+        if (target.pathname !== window.location.pathname || target.searchParams.get("s") !== new URLSearchParams(window.location.search).get("s") || !target.searchParams.get("post")) return;
+        e.preventDefault();
+        window.history.pushState(null, "", href);
+        window.dispatchEvent(new CustomEvent("bb:notify-open", { detail: { postId: target.searchParams.get("post"), commentId: target.searchParams.get("comment") } }));
+        setOpen(false);
       });
       list.appendChild(row);
     });

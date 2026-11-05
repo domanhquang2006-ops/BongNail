@@ -28,6 +28,21 @@ export function safeLink(link) {
   return /^\/(?!\/)[^\s\\]*$/.test(value) ? value : "";
 }
 
+/**
+ * Đích đến của một thông báo: nếu là thông báo về bài đăng (có postId trong data) thì trỏ thẳng tới bài và bình luận đó
+ * (/team?s=<thợ>&post=<bài>&comment=<bình luận>); còn lại giữ link gốc. Thông báo cũ cũng dùng được vì data đã có sẵn từ trước.
+ */
+export function notificationTarget(item) {
+  const base = safeLink(item?.link);
+  const postId = item?.data?.postId;
+  if (!base.startsWith("/team?") || !postId) return base;
+  const staff = new URLSearchParams(base.split("?")[1]).get("s");
+  if (!staff) return base;
+  const query = new URLSearchParams({ s: staff, post: String(postId) });
+  if (item.data.commentId) query.set("comment", String(item.data.commentId));
+  return `/team?${query}`;
+}
+
 /** "5 phút trước", "2 giờ trước", "hôm qua"… theo ngôn ngữ đang chọn. */
 export function timeAgo(iso, now = Date.now(), locale = getLocale()) {
   const at = new Date(iso).getTime();

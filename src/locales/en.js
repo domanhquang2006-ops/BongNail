@@ -350,7 +350,8 @@ export const en = {
     noPosts: "No posts yet.",
     minutes: "{n} min",
     closePhoto: "Close photo",
-    zoomPhoto: "Click to enlarge"
+    postGone: "This post is no longer available.",
+    zoomPhoto:"Click to enlarge"
   },
   me: {
     title: "My page",

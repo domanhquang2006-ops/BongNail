@@ -17,10 +17,11 @@ function node(tag, className, props = {}) {
 }
 
 /**
- * @param {{ postId: string, isSignedIn: () => boolean, onRequireLogin: () => (Promise<boolean>|boolean|void), onCountChange?: (delta: number) => void }} options
+ * focusCommentId: bình luận cần cuộn tới và tô sáng sau khi tải xong (đến từ thông báo); chưa thấy thì nạp thêm trang cũ hơn vài lần.
+ * @param {{ postId: string, focusCommentId?: string|null, isSignedIn: () => boolean, onRequireLogin: () => (Promise<boolean>|boolean|void), onCountChange?: (delta: number) => void }} options
  * @returns {{ root: HTMLElement, load: () => Promise<void>, destroy: () => void }}
  */
-export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCountChange = () => {} }) {
+export function createCommentPanel({ postId, focusCommentId = null, isSignedIn, onRequireLogin, onCountChange = () => {} }) {
   const root = node("section", "cm", { "aria-label": t("social.comments") });
   const list = node("ul", "cm-list");
   const more = node("button", "cm-more", { type: "button", text: t("social.loadMore") });
@@ -44,6 +45,7 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
   let comments = []; // bình luận gốc, mới nhất trước
   let replies = []; // phản hồi của các bình luận gốc đã tải, cũ trước (gom theo parentId khi vẽ)
   let replyTo = null; // { id, authorName } khi đang trả lời một bình luận
+  let highlightId = null; // bình luận đang được tô sáng (đến từ thông báo)
   let hasMore = false;
   let state = "loading"; // loading | ready | error
   let busy = false;
@@ -87,7 +89,7 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
 
   function itemFor(c) {
     const isReply = Boolean(c.parentId);
-    const li = node("li", isReply ? "cm-item cm-reply" : "cm-item", { "data-comment-id": c.id });
+    const li = node("li", `cm-item${isReply ? " cm-reply" : ""}${c.id === highlightId ? " is-target" : ""}`, { "data-comment-id": c.id });
     const head = node("div", "cm-head");
     head.append(node("strong", "cm-author", { text: c.authorName }), node("time", "cm-time", { datetime: c.createdAt, text: timeAgo(c.createdAt) }));
     const body = node("p", "cm-body");
@@ -174,6 +176,27 @@ export function createCommentPanel({ postId, isSignedIn, onRequireLogin, onCount
       hasMore = res.hasMore;
     }
     render();
+    if (state === "ready") await focusTarget();
+  }
+
+  /** Cuộn tới và tô sáng bình luận được thông báo trỏ tới; chưa có trong danh sách thì nạp thêm trang cũ hơn (tối đa 3 lần) */
+  async function focusTarget() {
+    if (!focusCommentId) return;
+    const wanted = focusCommentId;
+    const target = () => [...list.querySelectorAll("[data-comment-id]")].find((el) => el.getAttribute("data-comment-id") === wanted);
+    for (let i = 0; i < 3 && !target() && hasMore && !destroyed; i++) {
+      const res = await interactionService.loadComments(postId, comments.at(-1)?.createdAt);
+      if (destroyed || !res.success) return;
+      comments = [...comments, ...res.comments];
+      replies = [...replies, ...(res.replies || [])];
+      hasMore = res.hasMore;
+      render();
+    }
+    if (!target()) return;
+    highlightId = focusCommentId; // giữ tô sáng khi danh sách vẽ lại (gửi/xóa bình luận khác)
+    focusCommentId = null; // cuộn chỉ một lần
+    render();
+    target()?.scrollIntoView?.({ block: "center" });
   }
 
   more.addEventListener("click", async () => {

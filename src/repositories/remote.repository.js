@@ -394,9 +394,9 @@ export async function fetchStaffSelfSetup(staffId) {
 
 export async function fetchNotifications(limit = 30) {
   const rows = await run(
-    getSupabase().from("notifications").select("id,kind,title,body,link,read_at,created_at").order("id", { ascending: false }).limit(limit)
+    getSupabase().from("notifications").select("id,kind,title,body,link,data,read_at,created_at").order("id", { ascending: false }).limit(limit)
   );
-  return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, link: r.link, read: r.read_at !== null, createdAt: r.created_at }));
+  return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, link: r.link, data: r.data || {}, read: r.read_at !== null, createdAt: r.created_at }));
 }
 
 export async function fetchUnreadCount() {

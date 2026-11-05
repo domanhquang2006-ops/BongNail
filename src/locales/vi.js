@@ -350,7 +350,8 @@ export const vi = {
     noPosts: "Chưa có tác phẩm nào.",
     minutes: "{n} phút",
     closePhoto: "Đóng ảnh",
-    zoomPhoto: "Bấm để xem ảnh lớn"
+    postGone: "Bài đăng này không còn nữa.",
+    zoomPhoto:"Bấm để xem ảnh lớn"
   },
   me: {
     title: "Trang của tôi",

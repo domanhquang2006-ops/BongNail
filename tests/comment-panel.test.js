@@ -176,6 +176,52 @@ describe("bảng bình luận", () => {
     expect(items[1].querySelector(".cm-report")).toBeNull();
   });
 
+  describe("đích đến từ thông báo (focusCommentId)", () => {
+    const mountFocus = async (focusCommentId) => {
+      panel = createCommentPanel({ postId: "p1", focusCommentId, isSignedIn: () => signedIn, onRequireLogin, onCountChange });
+      document.body.appendChild(panel.root);
+      await panel.load();
+    };
+
+    it("cuộn tới và tô sáng đúng bình luận (kể cả phản hồi); giữ tô sáng khi danh sách vẽ lại", async () => {
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = scrolled;
+      loadComments.mockResolvedValue({ success: true, comments: [comment("c2"), comment("c1")], replies: [comment("r1", { parentId: "c1" })], hasMore: false });
+      await mountFocus("r1");
+      const marked = document.querySelectorAll(".is-target");
+      expect(marked).toHaveLength(1);
+      expect(marked[0].getAttribute("data-comment-id")).toBe("r1");
+      expect(scrolled).toHaveBeenCalledTimes(1);
+
+      // gửi một bình luận mới làm danh sách vẽ lại: tô sáng vẫn còn, và không cuộn lại lần nữa
+      addComment.mockResolvedValue({ success: true, comment: comment("c9", { isMine: true }) });
+      document.querySelector(".cm-input").value = "Cảm ơn";
+      document.querySelector(".cm-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      await flush();
+      expect(document.querySelector(".cm-list > .cm-item").getAttribute("data-comment-id")).toBe("c9");
+      expect(document.querySelector(".is-target").getAttribute("data-comment-id")).toBe("r1");
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      delete Element.prototype.scrollIntoView;
+    });
+
+    it("bình luận chưa có trong trang đầu: nạp thêm trang cũ hơn rồi mới tô sáng; không có thì bỏ qua êm", async () => {
+      const page1 = { success: true, comments: [comment("c3", { createdAt: "2026-11-03T00:00:00Z" })], replies: [], hasMore: true };
+      const page2 = { success: true, comments: [comment("c1", { createdAt: "2026-11-01T00:00:00Z" })], replies: [], hasMore: false };
+      loadComments.mockResolvedValueOnce(page1).mockResolvedValueOnce(page2);
+      await mountFocus("c1");
+      expect(loadComments).toHaveBeenCalledTimes(2);
+      expect(loadComments).toHaveBeenLastCalledWith("p1", "2026-11-03T00:00:00Z");
+      expect(document.querySelector(".is-target").getAttribute("data-comment-id")).toBe("c1");
+
+      panel.destroy();
+      loadComments.mockReset();
+      loadComments.mockResolvedValue({ success: true, comments: [comment("c3")], replies: [], hasMore: false });
+      await mountFocus("c_khong_co");
+      expect(document.querySelector(".is-target")).toBeNull();
+      expect(loadComments).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("trả lời bình luận", () => {
     const reply = (id, parentId, over = {}) => comment(id, { parentId, replyToName: "Người c1", ...over });
     const submitWith = async (text) => {
