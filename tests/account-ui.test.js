@@ -92,6 +92,17 @@ describe("nút tài khoản ở header", () => {
     expect(document.querySelector('a[href="/admin"]')).toBeNull();
   });
 
+  it("menu có mục Tin nhắn (/chat) cho khách và thợ, admin thì không", () => {
+    for (const [role, extra, expected] of [["customer", {}, true], ["staff", { staffId: "stf_001" }, true], ["admin", {}, false]]) {
+      document.body.innerHTML = '<span id="account-area"></span>';
+      account = profile(role, extra);
+      makeUI().renderHeader(account);
+      const item = document.getElementById("menu-chat");
+      expect(Boolean(item), role).toBe(expected);
+      if (expected) expect(item.getAttribute("href")).toBe("/chat");
+    }
+  });
+
   it("mọi vai trò đều có mục Giao diện sáng/tối trong menu: bấm đổi data-theme, có icon mặt trời và trăng", () => {
     ["customer", "admin", "staff"].forEach((role) => {
       document.body.innerHTML = '<span id="account-area"></span>';

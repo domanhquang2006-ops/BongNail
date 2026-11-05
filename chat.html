@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="landing-url" content="/" />
+  <meta name="landing-url-dev" content="http://localhost:5174/" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Tin nhắn — BongBeauty</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        var saved = localStorage.getItem("salon_app_theme_v1");
+        if (saved === "light" || saved === "dark") theme = saved;
+        else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Anton&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/styles/global/tokens.css">
+  <link rel="stylesheet" href="/src/styles/global/reset.css">
+  <link rel="stylesheet" href="/src/styles/global/base.css">
+  <link rel="stylesheet" href="/src/styles/components/button.css">
+  <link rel="stylesheet" href="/src/styles/components/badge.css">
+  <link rel="stylesheet" href="/src/styles/components/toast.css">
+  <link rel="stylesheet" href="/src/styles/components/notification-bell.css">
+  <link rel="stylesheet" href="/src/styles/components/modal.css">
+  <link rel="stylesheet" href="/src/styles/global/shell.css">
+  <link rel="stylesheet" href="/src/styles/pages/chat.css">
+</head>
+<body class="sh-body">
+  <div id="app-header-root"></div>
+
+  <main class="sh-container ch-main" id="chat-root" aria-live="polite"></main>
+
+  <script type="module" src="/src/pages/chat.page.js"></script>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

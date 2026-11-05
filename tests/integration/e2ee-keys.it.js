@@ -114,10 +114,12 @@ describe("publish_my_keys / get_my_keys / get_public_key", () => {
     expect(JSON.stringify(mineB)).not.toContain(a.wrapped.ct);
   });
 
-  it("get_public_key chỉ trả khóa CÔNG KHAI của người khác (không có bản bọc), uuid lạ thì null", async () => {
-    const seenByB = await rpc("get_public_key", { p_user_id: A_ID }, B);
-    expect(seenByB.json).toBe(a.publicKey);
-    expect(JSON.stringify(seenByB.json)).not.toContain(a.wrapped.ct);
+  it("get_public_key: trả khóa CÔNG KHAI của chính mình (không có bản bọc); người chưa có cuộc trò chuyện với mình và uuid lạ thì null", async () => {
+    // Từ Phase 4 (migration chat) hàm này được thu hẹp; quyền theo cuộc trò chuyện được test ở chat.it.js
+    const own = await rpc("get_public_key", { p_user_id: A_ID }, A);
+    expect(own.json).toBe(a.publicKey);
+    expect(JSON.stringify(own.json)).not.toContain(a.wrapped.ct);
+    expect((await rpc("get_public_key", { p_user_id: A_ID }, B)).json).toBeNull();
     expect((await rpc("get_public_key", { p_user_id: "00000000-0000-0000-0000-000000000000" }, A)).json).toBeNull();
   });
 });
@@ -127,14 +129,14 @@ describe("vòng đời thật: hai người trao khóa qua máy chủ rồi nh�
     // A "thiết bị mới": tải bản bọc từ máy chủ và mở bằng mật khẩu chat
     const mineA = (await rpc("get_my_keys", {}, A)).json;
     const privA = await unwrapPrivateKey(mineA.wrapped, "mat khau chat cua A", mineA.publicKey, { minIterations: 300000 });
-    const keyOfB = (await rpc("get_public_key", { p_user_id: B_ID }, A)).json;
+    const keyOfB = (await rest(`user_keys?select=public_key&user_id=eq.${B_ID}`)).json[0].public_key; // trao đổi khóa công khai (ở app thật: qua cuộc trò chuyện)
     const kA = await deriveConversationKey(privA, keyOfB, "conv_it");
     const payload = await encryptMessage(kA, "Mai 10h tôi đến nhé", `conv_it|${A_ID}`);
 
     // B mở khóa rồi đọc
     const mineB = (await rpc("get_my_keys", {}, B)).json;
     const privB = await unwrapPrivateKey(mineB.wrapped, "mat khau chat cua B", mineB.publicKey, { minIterations: 300000 });
-    const keyOfA = (await rpc("get_public_key", { p_user_id: A_ID }, B)).json;
+    const keyOfA = (await rest(`user_keys?select=public_key&user_id=eq.${A_ID}`)).json[0].public_key;
     const kB = await deriveConversationKey(privB, keyOfA, "conv_it");
     expect(await decryptMessage(kB, payload, `conv_it|${A_ID}`)).toBe("Mai 10h tôi đến nhé");
 
@@ -146,5 +148,51 @@ describe("vòng đời thật: hai người trao khóa qua máy chủ rồi nh�
   it("mật khẩu chat sai không mở được bản bọc lấy từ máy chủ", async () => {
     const mineA = (await rpc("get_my_keys", {}, A)).json;
     await expect(unwrapPrivateKey(mineA.wrapped, "mat khau sai het roi", mineA.publicKey, { minIterations: 300000 })).rejects.toMatchObject({ code: "WRONG_PASSPHRASE" });
+  });
+});
+
+describe("reset_my_keys — khóa cũ không mở được nên tạo khóa mới", () => {
+  it("khách vãng lai bị chặn; dữ liệu sai bị từ chối (INVALID_KEYS) và không đổi gì", async () => {
+    const fresh = await newIdentity("mat khau chat moi 1");
+    for (const apiKey of [ANON_KEY]) {
+      const res = await rpc("reset_my_keys", { p_public_key: fresh.publicKey, p_wrapped: fresh.wrapped }, apiKey);
+      expect([401, 403]).toContain(res.status);
+    }
+    const before = (await rpc("get_my_keys", {}, A)).json;
+    for (const args of [
+      { p_public_key: "abc", p_wrapped: fresh.wrapped },
+      { p_public_key: fresh.publicKey, p_wrapped: { ...fresh.wrapped, iterations: 1000 } },
+      { p_public_key: fresh.publicKey, p_wrapped: { ...fresh.wrapped, extra: 1 } },
+      { p_public_key: fresh.publicKey, p_wrapped: null }
+    ]) {
+      const res = await rpc("reset_my_keys", args, A);
+      expect(res.status).toBe(400);
+      expect(res.json.details).toBe("INVALID_KEYS");
+    }
+    expect((await rpc("get_my_keys", {}, A)).json).toEqual(before);
+  });
+
+  it("ghi đè khóa của CHÍNH MÌNH: key_version tăng 1; khóa của người khác giữ nguyên", async () => {
+    const bBefore = (await rpc("get_my_keys", {}, B)).json;
+    const before = (await rpc("get_my_keys", {}, A)).json;
+    const fresh = await newIdentity("mat khau chat moi 2");
+    const res = await rpc("reset_my_keys", { p_public_key: fresh.publicKey, p_wrapped: fresh.wrapped }, A);
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    expect(res.json).toEqual({ publicKey: fresh.publicKey, keyVersion: before.keyVersion + 1 });
+    const after = (await rpc("get_my_keys", {}, A)).json;
+    expect(after).toEqual({ publicKey: fresh.publicKey, wrapped: fresh.wrapped, keyVersion: before.keyVersion + 1 });
+    expect(after.publicKey).not.toBe(before.publicKey);
+    expect((await rpc("get_my_keys", {}, B)).json).toEqual(bBefore);
+  });
+
+  it("chưa có khóa mà gọi reset: vẫn tạo được (version 1); khóa mới mở được bằng mật khẩu mới", async () => {
+    await rest(`user_keys?user_id=eq.${B_ID}`, { method: "DELETE" });
+    const fresh = await newIdentity("mat khau chat moi 3");
+    const res = await rpc("reset_my_keys", { p_public_key: fresh.publicKey, p_wrapped: fresh.wrapped }, B);
+    expect(res.status).toBe(200);
+    expect(res.json.keyVersion).toBe(1);
+    const mine = (await rpc("get_my_keys", {}, B)).json;
+    await expect(unwrapPrivateKey(mine.wrapped, "mat khau chat moi 3", mine.publicKey, { minIterations: 300000 })).resolves.toBeTruthy();
+    await expect(unwrapPrivateKey(mine.wrapped, "mat khau chat cu cua B", mine.publicKey, { minIterations: 300000 })).rejects.toMatchObject({ code: "WRONG_PASSPHRASE" });
   });
 });

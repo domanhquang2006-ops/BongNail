@@ -121,6 +121,16 @@ describe("wrap: bọc khóa riêng bằng mật khẩu chat", () => {
     await expect(unwrapPrivateKey(bundle, decomposed, alice.publicB64, FAST_OPEN)).resolves.toBeTruthy();
   });
 
+  it("checkStrength=false (mật khẩu đăng nhập): nhận mật khẩu ngắn 8 ký tự và mở lại được; vẫn chặn mật khẩu rỗng", async () => {
+    const alice = await identity();
+    const loginPassword = "matkhau8";
+    expect(await code(wrapPrivateKey(alice.privateKey, loginPassword, alice.publicB64, FAST))).toBe("WEAK_PASSPHRASE"); // mặc định vẫn đòi >= 10
+    const bundle = await wrapPrivateKey(alice.privateKey, loginPassword, alice.publicB64, { ...FAST, checkStrength: false });
+    await expect(unwrapPrivateKey(bundle, loginPassword, alice.publicB64, FAST_OPEN)).resolves.toBeTruthy();
+    expect(await code(unwrapPrivateKey(bundle, "matkhau9", alice.publicB64, FAST_OPEN))).toBe("WRONG_PASSPHRASE");
+    expect(await code(wrapPrivateKey(alice.privateKey, "", alice.publicB64, { ...FAST, checkStrength: false }))).toBe("WEAK_PASSPHRASE");
+  });
+
   it("cấu hình thật (600.000 vòng) chạy được và đạt mức tối thiểu", async () => {
     expect(KDF_ITERATIONS).toBeGreaterThanOrEqual(MIN_ITERATIONS);
     const alice = await identity();

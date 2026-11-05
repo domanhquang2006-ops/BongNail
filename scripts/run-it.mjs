@@ -1,6 +1,6 @@
 /**
  * BONG BEAUTY — chạy test TÍCH HỢP trên Supabase LOCAL.
- * Chạy: pnpm test:it            (tất cả bộ, theo thứ tự admin → customer → staff → voucher → social → notifications → interactions → e2ee-keys)
+ * Chạy: pnpm test:it            (tất cả bộ, theo thứ tự admin → customer → staff → voucher → social → notifications → interactions → chat → e2ee-keys)
  *       pnpm test:it notifications voucher   (chỉ các bộ nêu tên)
  * Mỗi lần chạy: tạo (nếu chưa có) tài khoản test riêng, lấy token mới, dọn dữ liệu thử cũ rồi chạy từng bộ.
  * Không đụng Supabase thật. Tài khoản test tách khỏi tài khoản đăng nhập tay (admin@/staff@/customer@).
@@ -8,7 +8,7 @@
 import { spawn } from "node:child_process";
 import { MANUAL_ACCOUNTS, localStatus, ensureUser, login, service, setRole, ensureBankSettings } from "./local-env.mjs";
 
-const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions", "e2ee-keys"];
+const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions", "chat", "e2ee-keys"];
 const wanted = process.argv.slice(2);
 const suites = wanted.length ? wanted : ALL;
 for (const name of suites) if (!ALL.includes(name)) throw new Error(`Không có bộ test "${name}". Có: ${ALL.join(", ")}`);
@@ -40,6 +40,14 @@ async function cleanup() {
     body: { status: "cancelled", cancellation_reason: "dọn test" },
     prefer: "return=minimal"
   });
+  // Xóa hẳn lịch ĐÃ HỦY của số điện thoại thử (kèm thanh toán). Nếu để dồn lại qua nhiều lần chạy, khách thử vượt quá 100 lịch và
+  // các test đọc "100 lịch mới nhất" (fetchMyAppointments) sẽ không còn thấy lịch đang chờ cọc vừa tạo.
+  const cancelled = (await service(ctx, `appointments?select=id&phone=in.${phones}&status=eq.cancelled`)).json || [];
+  for (let i = 0; i < cancelled.length; i += 40) {
+    const ids = `(${cancelled.slice(i, i + 40).map((r) => r.id).join(",")})`;
+    await service(ctx, `payments?appointment_id=in.${ids}`, { method: "DELETE", prefer: "return=minimal" });
+    await service(ctx, `appointments?id=in.${ids}`, { method: "DELETE", prefer: "return=minimal" });
+  }
   const profile = await service(ctx, `user_profiles?select=customer_id&email=eq.${encodeURIComponent(EMAIL.customer)}`);
   const customerId = profile.json?.[0]?.customer_id;
   if (customerId) await service(ctx, `customer_vouchers?customer_id=eq.${customerId}`, { method: "DELETE", prefer: "return=minimal" });

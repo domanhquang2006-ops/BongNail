@@ -46,8 +46,9 @@ async function deriveWrapKey(passphrase, salt, iterations) {
  * Bọc khóa riêng. `publicKeyB64` là khóa công khai tương ứng (đi vào AAD).
  * Trả { v, kdf, iterations, salt, iv, ct } (toàn base64url) để lưu ở máy chủ.
  */
-export async function wrapPrivateKey(privateKey, passphrase, publicKeyB64, { iterations = KDF_ITERATIONS } = {}) {
-  const problem = validatePassphrase(passphrase);
+export async function wrapPrivateKey(privateKey, passphrase, publicKeyB64, { iterations = KDF_ITERATIONS, checkStrength = true } = {}) {
+  // checkStrength = false khi mật khẩu là MẬT KHẨU ĐĂNG NHẬP (do màn hình đăng nhập đã kiểm độ dài); chỉ chặn mật khẩu rỗng
+  const problem = checkStrength ? validatePassphrase(passphrase) : String(passphrase ?? "") ? "" : "Mật khẩu rỗng.";
   if (problem) throw new E2eeError("WEAK_PASSPHRASE", problem);
   const salt = randomBytes(SALT_BYTES);
   const iv = randomBytes(IV_BYTES);

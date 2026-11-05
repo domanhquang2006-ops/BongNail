@@ -598,8 +598,16 @@ export const remoteApi = {
   reportComment: (commentId, reason) => rpc("report_comment", { p_comment_id: commentId, p_reason: reason }),
   // Khóa mã hóa đầu cuối: máy chủ chỉ giữ khóa công khai và khóa riêng ĐÃ BỌC bằng mật khẩu chat
   publishMyKeys: (publicKey, wrapped) => rpc("publish_my_keys", { p_public_key: publicKey, p_wrapped: wrapped }),
+  resetMyKeys: (publicKey, wrapped) => rpc("reset_my_keys", { p_public_key: publicKey, p_wrapped: wrapped }),
   getMyKeys: () => rpc("get_my_keys", {}),
   getPublicKey: (userId) => rpc("get_public_key", { p_user_id: userId }),
+  // Chat riêng tư (máy chủ chỉ thấy bản mã { v, iv, ct }): khách mở cuộc trò chuyện với thợ đã có lịch hẹn
+  startConversation: (staffId) => rpc("start_conversation", { p_staff_id: staffId }),
+  listMyConversations: () => rpc("list_my_conversations", {}),
+  listChatMessages: (conversationId, { after = null, before = null, limit = 50 } = {}) =>
+    rpc("list_chat_messages", { p_conversation_id: conversationId, p_after: after, p_before: before, p_limit: limit }),
+  sendChatMessage: (conversationId, payload) => rpc("send_chat_message", { p_conversation_id: conversationId, p_payload: payload }),
+  markConversationRead: (conversationId, upTo = null) => rpc("mark_conversation_read", { p_conversation_id: conversationId, p_upto: upTo }),
   followStaff: (staffId) => rpc("follow_staff", { p_staff_id: staffId }),
   unfollowStaff: (staffId) => rpc("unfollow_staff", { p_staff_id: staffId }),
   adminMarkPaid: (appointmentId, amount, method = "cash", note = null) =>

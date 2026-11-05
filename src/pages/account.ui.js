@@ -151,9 +151,11 @@ export class AccountUI {
     if (profile.role === ROLES.STAFF) {
       link("/staff/", "menu-open-staff", t("shell.account.openStaff"));
       if (profile.staffId) link(`/team?s=${encodeURIComponent(profile.staffId)}`, "menu-public-profile", t("shell.account.publicProfile"), "sh-pill--ghost");
+      link("/chat", "menu-chat", t("shell.account.chat"), "sh-pill--ghost");
     }
     if (profile.role === ROLES.CUSTOMER) {
       link("/me", "menu-my-page", t("shell.account.myPage"));
+      link("/chat", "menu-chat", t("shell.account.chat"), "sh-pill--ghost");
       action("menu-my-bookings", t("shell.nav.myBookings"), () => this.onOpenMyBookings(), "sh-pill--ghost");
     }
     menu.appendChild(el("hr"));

@@ -229,6 +229,63 @@ export const en = {
     unread: "unread"
   },
 
+
+  chat: {
+    title: "Messages",
+    e2eeNote: "Messages are end-to-end encrypted: only you and the other person can read them, not even an administrator.",
+    loginNeeded: "Sign in to message your stylist.",
+    login: "Sign in",
+    adminNo: "Administrator accounts do not use private chat.",
+    demoNo: "Chat is only available when connected to the server.",
+    loadFailed: "Could not load messages. Please try again.",
+    unlock: {
+      title: "Unlock chat",
+      intro: "Enter your sign-in password to read messages on this device.",
+      password: "Sign-in password",
+      submit: "Unlock",
+      working: "Unlocking...",
+      wrong: "Wrong password.",
+      forgot: "Cannot unlock? Create a new key"
+    },
+    reset: {
+      title: "Create a new chat key",
+      intro: "Your current password cannot open the old chat key, usually because the password was reset.",
+      warn: "With a new key, older messages can no longer be read. New messages work normally.",
+      password: "Current sign-in password",
+      submit: "Create new key",
+      working: "Creating key..."
+    },
+    list: {
+      title: "Conversations",
+      empty: "No conversations yet.",
+      emptyCustomer: "Open the profile of a stylist you booked with and press \"Message\" to start.",
+      emptyStaff: "Customers who booked with you will message you here.",
+      unread: "{n} unread messages",
+      noMessages: "No messages yet",
+      waiting: "Waiting for encrypted chat to be turned on",
+      cannotRead: "Could not decrypt",
+      you: "You: "
+    },
+    thread: {
+      select: "Select a conversation to begin.",
+      back: "Back to the list",
+      older: "Show older messages",
+      loading: "Loading messages...",
+      loadFailed: "Could not load messages.",
+      retry: "Retry",
+      empty: "No messages yet. Say hello.",
+      placeholder: "Type a message...",
+      send: "Send",
+      sending: "Sending...",
+      sendFailed: "Could not send the message.",
+      cannotDecrypt: "This message could not be decrypted.",
+      waitingPeer: "Waiting for {name} to turn on encrypted chat. You can message once they are ready.",
+      count: "{n}/{max}",
+      staffRole: "Stylist",
+      customerRole: "Customer"
+    },
+    start: { failed: "Could not open the conversation." }
+  },
   shell: {
     nav: {
       main: "Main navigation",
@@ -244,6 +301,7 @@ export const en = {
     account: {
       login: "Sign in",
       myPage: "My page",
+      chat: "Messages",
       editInfo: "Edit details",
       publicProfile: "My public profile",
       openAdmin: "Open admin",
@@ -268,6 +326,7 @@ export const en = {
     back: "All team members",
     bookWith: "Book with {name}",
     follow: "Follow",
+    message: "Message",
     following: "Following",
     loginToFollow: "Sign in to follow {name}.",
     followFailed: "That did not work. Please try again.",

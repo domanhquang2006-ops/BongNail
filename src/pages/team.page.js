@@ -220,6 +220,12 @@ export class TeamPage {
         ? ""
         : `<button type="button" class="sh-pill sh-pill--ghost" data-follow="${escapeHtml(staff.id)}" aria-pressed="${following}"${this.pendingFollow ? " disabled" : ""}>${escapeHtml(t(following ? "team.following" : "team.follow"))}</button>`;
 
+    // "Nhắn tin": chỉ khách (hoặc người chưa đăng nhập) thấy; máy chủ kiểm tra thêm điều kiện đã có lịch hẹn với thợ này
+    const messageBtn =
+      !isRemote() || isMe || (account && account.role !== "customer")
+        ? ""
+        : `<a class="sh-pill sh-pill--ghost" href="/chat?staff=${encodeURIComponent(staff.id)}" data-message>${escapeHtml(t("team.message"))}</a>`;
+
     const counts =
       isRemote() && this.profile.loaded && !this.profile.error
         ? `<div class="tm-stats"><span>${escapeHtml(t("team.posts", { n: stats.postCount }))}</span><span>${escapeHtml(t("team.followers", { n: stats.followerCount }))}</span></div>`
@@ -274,6 +280,7 @@ export class TeamPage {
             <div class="tm-hero-actions">
               <a class="sh-pill" href="/booking.html?staff=${encodeURIComponent(staff.id)}">${escapeHtml(t("team.bookWith", { name: firstName }))}</a>
               ${followBtn}
+              ${messageBtn}
               <p class="tm-follow-note" id="tm-follow-note" role="status"></p>
             </div>
             ${hours}

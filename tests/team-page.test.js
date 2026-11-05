@@ -190,6 +190,26 @@ describe("hồ sơ công khai", () => {
     });
   });
 
+  it("nút Nhắn tin: khách và người chưa đăng nhập thấy, trỏ /chat?staff=; thợ, admin và chế độ demo không thấy", () => {
+    const link = () => document.querySelector("[data-message]");
+    const page = mount("?s=stf_001");
+    page.render();
+    expect(link().getAttribute("href")).toBe("/chat?staff=stf_001");
+    expect(link().textContent).toBe("Nhắn tin");
+    account = { role: "customer", userId: "u1" };
+    page.render();
+    expect(link()).toBeTruthy();
+    for (const other of [{ role: "staff", staffId: "stf_002" }, { role: "admin", userId: "a1" }, { role: "staff", staffId: "stf_001" }]) {
+      account = other;
+      page.render();
+      expect(link(), JSON.stringify(other)).toBeNull();
+    }
+    account = null;
+    remote = false;
+    page.render();
+    expect(link()).toBeNull();
+  });
+
   it("chế độ demo (không Supabase): không có nút theo dõi, không có mục tác phẩm", () => {
     remote = false;
     const page = mount("?s=stf_001");

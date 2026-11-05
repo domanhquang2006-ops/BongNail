@@ -17,6 +17,7 @@ import {
   updateMyProfile,
   onAuthChange
 } from "../lib/auth.js";
+import { e2eeService } from "./e2ee.service.js";
 
 let profile = null;
 let started = false;
@@ -69,6 +70,26 @@ export function startAccount() {
   return refreshAccount();
 }
 
+/** Thời gian tối đa chờ khóa chat sẵn sàng sau đăng nhập (mở khóa tốn khoảng 0,3-1 giây vì PBKDF2) */
+export const KEY_WAIT_MS = 4000;
+
+/**
+ * Mở (hoặc tự tạo) khóa chat bằng chính mật khẩu vừa nhập, chờ tối đa KEY_WAIT_MS rồi đi tiếp.
+ * Phải chờ vì sau đăng nhập trang có thể chuyển hướng ngay (thợ -> cổng nhân viên) và việc chuyển trang sẽ cắt đứt tác vụ nền.
+ * Quá hạn thì thôi: trang chat sẽ hỏi lại mật khẩu khi cần. Không bao giờ ném lỗi.
+ */
+async function settleChatKeys(password) {
+  let timer;
+  const timeout = new Promise((resolve) => (timer = setTimeout(resolve, KEY_WAIT_MS)));
+  try {
+    await Promise.race([e2eeService.onSignedIn(password), timeout]);
+  } catch {
+    /* khóa chat không được làm hỏng đăng nhập */
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** @returns {Promise<{ success: boolean, message?: string, profile?: object }>} */
 export async function loginWithPassword(email, password) {
   const res = await signIn(email, password);
@@ -77,6 +98,7 @@ export async function loginWithPassword(email, password) {
   if (!current) {
     return { success: false, message: "Đăng nhập được nhưng chưa đọc được hồ sơ tài khoản. Vui lòng thử lại." };
   }
+  if (current.role !== "admin") await settleChatKeys(password); // quản trị viên không dùng chat
   return { success: true, profile: current };
 }
 
@@ -84,7 +106,9 @@ export async function loginWithPassword(email, password) {
 export async function registerCustomer(data) {
   const res = await signUpCustomer(data);
   if (!res.success || res.needsConfirm) return res;
-  return { ...res, profile: await refreshAccount() };
+  const profile = await refreshAccount();
+  await settleChatKeys(data.password); // đăng ký xong đã có phiên: tạo khóa chat ngay
+  return { ...res, profile };
 }
 
 /** @returns {Promise<{ success: boolean, message?: string, profile?: object }>} */
@@ -95,6 +119,11 @@ export async function saveProfile(data) {
 }
 
 export async function logout() {
+  try {
+    await e2eeService.forget(); // xóa khóa chat khỏi bộ nhớ và keystore trước khi hủy phiên
+  } catch {
+    /* lỗi dọn khóa không được chặn việc đăng xuất */
+  }
   await signOut();
   profile = null;
   notify();

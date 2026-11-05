@@ -15,8 +15,8 @@ function adminSpaFallbackPlugin() {
     if (url === "/staff" || url === "/staff/") {
       req.url = "/staff/index.html";
     }
-    // Đội ngũ và Trang của tôi: địa chỉ đẹp /team, /me (Cloudflare Pages tự bỏ .html; ở dev/preview thì viết lại ở đây)
-    if (url === "/team" || url === "/me") {
+    // Đội ngũ, Trang của tôi và Tin nhắn: địa chỉ đẹp /team, /me, /chat (Cloudflare Pages tự bỏ .html; ở dev/preview thì viết lại ở đây)
+    if (url === "/team" || url === "/me" || url === "/chat") {
       const query = req.url.includes("?") ? `?${req.url.split("?")[1]}` : "";
       req.url = `${url}.html${query}`;
     }
@@ -51,6 +51,7 @@ export default defineConfig({
         booking: resolve(__dirname, "booking.html"),
         team: resolve(__dirname, "team.html"),
         me: resolve(__dirname, "me.html"),
+        chat: resolve(__dirname, "chat.html"),
         staff: resolve(__dirname, "staff/index.html"),
         // Chỉ build shell của Admin SPA. Các trang cũ admin/<trang>.html (chỉ để chuyển hướng) KHÔNG đưa vào dist:
         // trên Cloudflare Pages, file thật admin/appointments.html thắng luật _redirects và tự chuyển hướng về chính nó (vòng lặp).

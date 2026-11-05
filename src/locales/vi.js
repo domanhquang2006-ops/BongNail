@@ -229,6 +229,63 @@ export const vi = {
     unread: "chưa đọc"
   },
 
+
+  chat: {
+    title: "Tin nhắn",
+    e2eeNote: "Tin nhắn được mã hóa đầu cuối: chỉ bạn và người kia đọc được, kể cả quản trị viên.",
+    loginNeeded: "Đăng nhập để nhắn tin với thợ.",
+    login: "Đăng nhập",
+    adminNo: "Tài khoản quản trị không dùng chat riêng tư.",
+    demoNo: "Chat chỉ có khi kết nối máy chủ.",
+    loadFailed: "Không tải được tin nhắn. Vui lòng thử lại.",
+    unlock: {
+      title: "Mở khóa chat",
+      intro: "Nhập mật khẩu đăng nhập của bạn để đọc tin nhắn trên thiết bị này.",
+      password: "Mật khẩu đăng nhập",
+      submit: "Mở khóa",
+      working: "Đang mở khóa...",
+      wrong: "Sai mật khẩu.",
+      forgot: "Không mở được? Tạo khóa mới"
+    },
+    reset: {
+      title: "Tạo khóa chat mới",
+      intro: "Mật khẩu hiện tại không mở được khóa chat cũ, thường vì mật khẩu đã được đặt lại.",
+      warn: "Tạo khóa mới thì các tin nhắn cũ sẽ không đọc được nữa. Tin mới vẫn nhắn bình thường.",
+      password: "Mật khẩu đăng nhập hiện tại",
+      submit: "Tạo khóa mới",
+      working: "Đang tạo khóa..."
+    },
+    list: {
+      title: "Cuộc trò chuyện",
+      empty: "Chưa có cuộc trò chuyện nào.",
+      emptyCustomer: "Vào hồ sơ thợ đã đặt lịch và bấm \"Nhắn tin\" để bắt đầu.",
+      emptyStaff: "Khách đã đặt lịch với bạn sẽ nhắn ở đây.",
+      unread: "{n} tin chưa đọc",
+      noMessages: "Chưa có tin nhắn",
+      waiting: "Đang chờ bật chat mã hóa",
+      cannotRead: "Không giải mã được",
+      you: "Bạn: "
+    },
+    thread: {
+      select: "Chọn một cuộc trò chuyện để bắt đầu.",
+      back: "Quay lại danh sách",
+      older: "Xem tin cũ hơn",
+      loading: "Đang tải tin nhắn...",
+      loadFailed: "Không tải được tin nhắn.",
+      retry: "Thử lại",
+      empty: "Chưa có tin nhắn. Hãy gửi lời chào.",
+      placeholder: "Nhập tin nhắn...",
+      send: "Gửi",
+      sending: "Đang gửi...",
+      sendFailed: "Không gửi được tin nhắn.",
+      cannotDecrypt: "Không giải mã được tin nhắn này.",
+      waitingPeer: "Đang chờ {name} bật chat mã hóa. Bạn sẽ nhắn được khi họ sẵn sàng.",
+      count: "{n}/{max}",
+      staffRole: "Chuyên viên",
+      customerRole: "Khách hàng"
+    },
+    start: { failed: "Không mở được cuộc trò chuyện." }
+  },
   shell: {
     nav: {
       main: "Điều hướng chính",
@@ -244,6 +301,7 @@ export const vi = {
     account: {
       login: "Đăng nhập",
       myPage: "Trang của tôi",
+      chat: "Tin nhắn",
       editInfo: "Chỉnh sửa thông tin",
       publicProfile: "Hồ sơ công khai của tôi",
       openAdmin: "Vào trang quản trị",
@@ -268,6 +326,7 @@ export const vi = {
     back: "Tất cả đội ngũ",
     bookWith: "Đặt với {name}",
     follow: "Theo dõi",
+    message: "Nhắn tin",
     following: "Đang theo dõi",
     loginToFollow: "Đăng nhập để theo dõi {name}.",
     followFailed: "Chưa thực hiện được. Vui lòng thử lại.",

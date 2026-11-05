@@ -1,31 +1,37 @@
 /**
- * BONG BEAUTY SALON — E2EE SERVICE (khóa mã hóa đầu cuối của người dùng; nền tảng cho chat riêng tư)
- * Phạm vi: Tầng Dịch vụ, chỉ chế độ Supabase. Chưa có giao diện hay bảng tin nhắn (Phase 4).
- * Luồng: setup(mật khẩu chat) tạo cặp khóa trong trình duyệt -> bọc khóa riêng bằng mật khẩu -> gửi lên máy chủ khóa công khai +
- * bản bọc. unlock(mật khẩu chat) tải bản bọc về và mở khóa NGAY TRONG TRÌNH DUYỆT. Khóa riêng đã mở chỉ nằm trong bộ nhớ của
- * tab này (không localStorage, không IndexedDB), gắn với đúng tài khoản đang đăng nhập; đổi tài khoản hoặc đăng xuất thì tự khóa.
- * Máy chủ không bao giờ nhận mật khẩu chat, khóa riêng dạng rõ hay nội dung tin nhắn.
+ * BONG BEAUTY SALON — E2EE SERVICE (khóa mã hóa đầu cuối gắn với tài khoản; nền tảng cho chat riêng tư)
+ * Phạm vi: Tầng Dịch vụ, chỉ chế độ Supabase.
+ * Luồng: khi ĐĂNG NHẬP, trình duyệt dùng chính mật khẩu đăng nhập để mở khóa riêng (lấy bản bọc trong bảng user_keys). Tài khoản chưa
+ * có khóa thì TỰ TẠO: sinh cặp khóa, bọc khóa riêng bằng mật khẩu đăng nhập rồi gửi lên (khóa công khai + bản bọc). Máy chủ không
+ * bao giờ nhận mật khẩu, khóa riêng dạng rõ hay nội dung tin nhắn, nên cả máy chủ lẫn người đọc DB đều không đọc được chat.
+ * Khóa đã mở nằm trong bộ nhớ của tab và được cất vào IndexedDB dạng KHÔNG XUẤT ĐƯỢC (keystore) để tải lại trang vẫn đọc được;
+ * bị xóa khi đăng xuất (forget). Đổi tài khoản trong cùng tab thì tự khóa.
+ * Mật khẩu bị đặt lại ngoài app => bản bọc cũ không mở được => needsReset; người dùng tạo khóa mới (tin cũ không còn đọc được).
  */
 
 import { isRemote } from "../core/config.js";
 import { E2eeError } from "../core/crypto/bytes.js";
 import { exportPublicKey, generateIdentityKeyPair } from "../core/crypto/keys.js";
+import { deleteKey, loadKey, saveKey } from "../core/crypto/keystore.js";
 import { decryptMessage, deriveConversationKey, encryptMessage } from "../core/crypto/message.js";
-import { unwrapPrivateKey, validatePassphrase, wrapPrivateKey } from "../core/crypto/wrap.js";
+import { unwrapPrivateKey, wrapPrivateKey } from "../core/crypto/wrap.js";
 import { getSession } from "../lib/auth.js";
 import { remoteApi, toRemoteError } from "../repositories/remote.repository.js";
 
-/** Khóa đã mở của tài khoản hiện tại: { userId, privateKey, publicKey } hoặc null. Chỉ ở bộ nhớ, không lưu đâu cả. */
+/** Khóa đã mở của tài khoản hiện tại: { userId, privateKey, publicKey } hoặc null. */
 let unlocked = null;
+/** Lần tự mở/tạo khóa đang chạy nền sau khi đăng nhập (status() chờ nó xong). */
+let pending = null;
+/** Mật khẩu đăng nhập không mở được bản bọc (thường vì bị đặt lại ngoài app). */
+let needsReset = false;
 
 const MESSAGES = {
   UNSUPPORTED: "Trình duyệt này không hỗ trợ mã hóa an toàn (cần HTTPS và trình duyệt đời mới).",
-  WEAK_PASSPHRASE: "Mật khẩu chat chưa đủ mạnh.",
-  WRONG_PASSPHRASE: "Sai mật khẩu chat.",
+  WEAK_PASSPHRASE: "Hãy nhập mật khẩu đăng nhập của bạn.",
+  WRONG_PASSPHRASE: "Sai mật khẩu.",
   DOWNGRADED_KEY: "Khóa được bảo vệ yếu hơn mức cho phép. Hãy dừng lại và báo quản trị.",
   CORRUPT_KEY: "Dữ liệu khóa bị hỏng hoặc bị thay đổi.",
-  NO_KEYS: "Bạn chưa thiết lập khóa chat.",
-  LOCKED: "Khóa chat đang khóa. Hãy nhập mật khẩu chat để mở.",
+  LOCKED: "Chat đang khóa. Hãy nhập mật khẩu đăng nhập để mở.",
   INVALID_PUBLIC_KEY: "Khóa công khai của người kia không hợp lệ.",
   DECRYPT_FAILED: "Không giải mã được tin nhắn này.",
   BAD_MESSAGE: "Tin nhắn cần từ 1 đến 4000 ký tự."
@@ -62,6 +68,36 @@ async function requireUnlocked() {
   return unlocked;
 }
 
+/** Mở khóa riêng từ bản bọc, giữ trong bộ nhớ và cất vào keystore (dạng không xuất được). */
+async function open(userId, mine, password) {
+  const privateKey = await unwrapPrivateKey(mine.wrapped, password, mine.publicKey);
+  unlocked = { userId, privateKey, publicKey: mine.publicKey };
+  needsReset = false;
+  await saveKey(userId, { privateKey, publicKey: mine.publicKey });
+  return unlocked;
+}
+
+/** Tạo cặp khóa mới, bọc bằng mật khẩu đăng nhập, gửi lên (publish lần đầu hoặc reset), rồi mở lại từ chính bản bọc vừa gửi. */
+async function create(userId, password, { replace = false } = {}) {
+  const pair = await generateIdentityKeyPair();
+  const publicKey = await exportPublicKey(pair.publicKey);
+  const wrapped = await wrapPrivateKey(pair.privateKey, password, publicKey, { checkStrength: false });
+  try {
+    await (replace ? remoteApi.resetMyKeys(publicKey, wrapped) : remoteApi.publishMyKeys(publicKey, wrapped));
+  } catch (err) {
+    // Một thiết bị khác vừa tạo khóa trước: dùng khóa đó thay vì tạo khóa thứ hai
+    if (!replace && toRemoteError(err).detail === "KEYS_EXIST") return open(userId, await remoteApi.getMyKeys(), password);
+    throw err;
+  }
+  return open(userId, { publicKey, wrapped }, password);
+}
+
+/** Mở khóa của tài khoản bằng mật khẩu; chưa có khóa thì tạo. */
+async function ensure(userId, password) {
+  const mine = await remoteApi.getMyKeys();
+  return mine ? open(userId, mine, password) : create(userId, password);
+}
+
 export function lock() {
   unlocked = null;
 }
@@ -74,55 +110,84 @@ export const e2eeService = {
   isUnlocked,
   lock,
 
-  /** { hasKeys, unlocked }: đã có khóa trên máy chủ chưa, và đã mở trong tab này chưa. */
+  /**
+   * Gọi ngay sau khi đăng nhập thành công (không cần chờ): mở khóa, hoặc tự tạo nếu tài khoản chưa có.
+   * Mật khẩu không mở được bản bọc => needsReset (giao diện đề nghị tạo khóa mới). Lỗi khác bị nuốt: chat sẽ hỏi lại khi cần.
+   */
+  onSignedIn(password) {
+    if (!isRemote()) return Promise.resolve();
+    pending = (async () => {
+      try {
+        const userId = await currentUserId();
+        if (!userId) return;
+        const mine = await remoteApi.getMyKeys();
+        if (!mine) await create(userId, password);
+        else await open(userId, mine, password);
+      } catch (err) {
+        if (err instanceof E2eeError && (err.code === "WRONG_PASSPHRASE" || err.code === "CORRUPT_KEY")) needsReset = true;
+      }
+    })();
+    return pending;
+  },
+
+  /**
+   * { hasKeys, unlocked, needsReset }: đã có khóa trên máy chủ chưa, đã mở trong tab này chưa (kể cả khôi phục từ keystore),
+   * và có phải mật khẩu hiện tại không mở được khóa cũ không.
+   */
   async status() {
-    if (!isRemote()) return { success: true, hasKeys: false, unlocked: false };
+    if (!isRemote()) return { success: true, hasKeys: false, unlocked: false, needsReset: false };
     try {
+      await pending;
+      const userId = await currentUserId();
       const mine = await remoteApi.getMyKeys();
-      const userId = await currentUserId();
-      return { success: true, hasKeys: Boolean(mine), unlocked: Boolean(unlocked && unlocked.userId === userId) };
+      if (unlocked && (unlocked.userId !== userId || !mine || mine.publicKey !== unlocked.publicKey)) unlocked = null; // khóa đã đổi ở nơi khác
+      if (!unlocked && userId && mine) {
+        const stored = await loadKey(userId);
+        if (stored && stored.publicKey === mine.publicKey) unlocked = { userId, privateKey: stored.privateKey, publicKey: stored.publicKey };
+        else if (stored) await deleteKey(userId); // khóa lưu cũ không còn khớp máy chủ
+      }
+      return { success: true, hasKeys: Boolean(mine), unlocked: unlocked !== null, needsReset };
     } catch (err) {
       return failure(err);
     }
   },
 
-  /** Lần đầu: tạo khóa, bọc bằng mật khẩu chat, gửi lên máy chủ (khóa công khai + bản bọc), rồi mở khóa luôn. */
-  async setup(passphrase) {
-    if (!isRemote()) return DEMO_FAILURE();
-    try {
-      const problem = validatePassphrase(passphrase);
-      if (problem) return { success: false, code: "WEAK_PASSPHRASE", message: problem };
-      const userId = await currentUserId();
-      if (!userId) return AUTH_FAILURE();
-      const pair = await generateIdentityKeyPair();
-      const publicKey = await exportPublicKey(pair.publicKey);
-      const wrapped = await wrapPrivateKey(pair.privateKey, passphrase, publicKey);
-      await remoteApi.publishMyKeys(publicKey, wrapped);
-      // Mở lại bản không xuất được từ chính bản bọc vừa gửi: bản trong bộ nhớ không bao giờ là bản xuất được.
-      unlocked = { userId, privateKey: await unwrapPrivateKey(wrapped, passphrase, publicKey), publicKey };
-      return { success: true, publicKey };
-    } catch (err) {
-      return failure(err);
-    }
-  },
-
-  /** Thiết bị hoặc phiên mới: tải bản bọc về và mở bằng mật khẩu chat. Sai mật khẩu -> WRONG_PASSPHRASE. */
-  async unlock(passphrase) {
+  /** Dự phòng (phiên đăng nhập có từ trước, hoặc máy chưa có khóa): nhập mật khẩu đăng nhập để mở, hoặc tạo nếu chưa có khóa. */
+  async unlockWithPassword(password) {
     if (!isRemote()) return DEMO_FAILURE();
     try {
       const userId = await currentUserId();
       if (!userId) return AUTH_FAILURE();
-      const mine = await remoteApi.getMyKeys();
-      if (!mine) return { success: false, code: "NO_KEYS", message: MESSAGES.NO_KEYS };
-      const privateKey = await unwrapPrivateKey(mine.wrapped, passphrase, mine.publicKey);
-      unlocked = { userId, privateKey, publicKey: mine.publicKey };
-      return { success: true, publicKey: mine.publicKey };
+      const state = await ensure(userId, password);
+      return { success: true, publicKey: state.publicKey };
     } catch (err) {
       return failure(err);
     }
   },
 
-  /** Khóa công khai của một người dùng khác (null nếu họ chưa thiết lập). */
+  /** Khóa cũ không mở được: tạo khóa MỚI (tin cũ sẽ không đọc được nữa). Cần mật khẩu đăng nhập hiện tại để bọc khóa mới. */
+  async resetKeys(password) {
+    if (!isRemote()) return DEMO_FAILURE();
+    try {
+      const userId = await currentUserId();
+      if (!userId) return AUTH_FAILURE();
+      const state = await create(userId, password, { replace: true });
+      return { success: true, publicKey: state.publicKey };
+    } catch (err) {
+      return failure(err);
+    }
+  },
+
+  /** Đăng xuất: xóa khóa khỏi bộ nhớ và khỏi keystore của tài khoản hiện tại. Gọi TRƯỚC khi hủy phiên. */
+  async forget() {
+    const userId = unlocked?.userId || (await currentUserId());
+    lock();
+    needsReset = false;
+    pending = null;
+    if (userId) await deleteKey(userId);
+  },
+
+  /** Khóa công khai của một người dùng khác (null nếu họ chưa có hoặc chưa có cuộc trò chuyện với mình). */
   async getPeerPublicKey(userId) {
     try {
       return { success: true, publicKey: (await remoteApi.getPublicKey(userId)) || null };
