@@ -1,0 +1,31 @@
+/**
+ * BONG BEAUTY — ĐÁNH GIÁ SAO
+ * Dùng ở Trang của tôi (hệ màu --sh-*) và thẻ dịch vụ trang đặt lịch (hệ màu --color-*): mỗi màu có giá trị dự phòng sang hệ còn lại.
+ * Hover phẳng theo landing: chỉ đổi màu, không nhấc, không đổ bóng.
+ */
+
+.sr-stars { display: inline-flex; align-items: center; gap: 2px; }
+.sr-star { width: 22px; height: 22px; flex: none; }
+.sr-star-bg { fill: none; stroke: var(--sh-border-strong, var(--color-gray-300, #b9b9b9)); stroke-width: 1.5; stroke-linejoin: round; }
+.sr-star-on { fill: var(--sh-accent, var(--color-rose, #c4415f)); stroke: var(--sh-accent, var(--color-rose, #c4415f)); stroke-width: 1.5; stroke-linejoin: round; }
+
+/* Ô nhập: một phần tử bấm được, vùng bấm cao tối thiểu 44px trên màn hình cảm ứng */
+.sr-input { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; border-radius: 10px; }
+.sr-input:focus-visible { outline: 2px solid var(--sh-accent, var(--color-rose, #c4415f)); outline-offset: 2px; }
+.sr-input.is-disabled { cursor: not-allowed; opacity: 0.55; }
+.sr-input .sr-star { width: 28px; height: 28px; }
+
+/* Điểm trung bình: "★ 4,7 (12)" */
+.sr-summary { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; line-height: 1; color: var(--sh-text-2, var(--color-gray-600, #555)); }
+.sr-summary .sr-star { width: 15px; height: 15px; }
+.sr-summary strong { font-weight: 700; color: var(--sh-text, var(--color-charcoal-dark, #222)); }
+.sr-summary .sr-count { color: var(--sh-muted, var(--color-gray-500, #777)); }
+.sr-summary.is-empty { color: var(--sh-muted, var(--color-gray-500, #777)); font-size: 12px; }
+
+/* Khối đánh giá trong thẻ lịch hẹn (Trang của tôi) */
+.sr-block { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--sh-border, #e5e5e5); }
+.sr-block-title { margin: 0; font: 600 13px/1.3 var(--sh-font, inherit); color: var(--sh-text, inherit); }
+.sr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sr-name { min-width: 0; flex: 1 1 140px; font-size: 14px; overflow-wrap: anywhere; color: var(--sh-text-2, inherit); }
+.sr-status { flex: none; min-width: 64px; font-size: 12px; color: var(--sh-muted, #777); text-align: right; }
+.sr-status.is-error { color: var(--sh-danger, #c0392b); }

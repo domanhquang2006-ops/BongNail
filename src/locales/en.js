@@ -290,6 +290,18 @@ export const en = {
     },
     start: { failed: "Could not open the conversation." }
   },
+  rating: {
+    none: "No ratings yet",
+    summaryLabel: "Average {avg} out of 5, {n} ratings",
+    valueText: "{n} out of 5 stars",
+    notRated: "Not rated",
+    blockTitle: "Rate your services",
+    inputLabel: "Rate {name}",
+    saving: "Saving...",
+    saved: "Saved",
+    locked: "Locked (over 30 days)",
+    failed: "Could not save. Please try again."
+  },
   explore: {
     title: "Explore",
     subtitle: "The latest work from the BongBeauty team.",

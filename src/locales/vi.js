@@ -290,6 +290,18 @@ export const vi = {
     },
     start: { failed: "Không mở được cuộc trò chuyện." }
   },
+  rating: {
+    none: "Chưa có đánh giá",
+    summaryLabel: "Điểm trung bình {avg} trên 5, {n} lượt đánh giá",
+    valueText: "{n} trên 5 sao",
+    notRated: "Chưa đánh giá",
+    blockTitle: "Đánh giá dịch vụ",
+    inputLabel: "Đánh giá {name}",
+    saving: "Đang lưu...",
+    saved: "Đã lưu",
+    locked: "Đã khóa (quá 30 ngày)",
+    failed: "Không lưu được. Vui lòng thử lại."
+  },
   explore: {
     title: "Khám phá",
     subtitle: "Tác phẩm mới nhất từ đội ngũ BongBeauty.",

@@ -612,6 +612,11 @@ export const remoteApi = {
   addPostComment: (postId, body, parentId = null) => rpc("add_post_comment", { p_post_id: postId, p_body: body, p_parent_id: parentId }),
   deletePostComment: (commentId) => rpc("delete_post_comment", { p_comment_id: commentId }),
   reportComment: (commentId, reason) => rpc("report_comment", { p_comment_id: commentId, p_reason: reason }),
+  // Đánh giá sao theo dịch vụ (half_stars 1..10 = 0,5..5 sao): điểm trung bình đọc công khai; gửi/sửa chỉ với lịch đã hoàn thành của chính mình
+  serviceRatingStats: (serviceIds) => rpc("service_rating_stats", { p_service_ids: serviceIds }),
+  myServiceRatings: (appointmentIds) => rpc("my_service_ratings", { p_appointment_ids: appointmentIds }),
+  rateService: (appointmentId, serviceId, halfStars) =>
+    rpc("rate_service", { p_appointment_id: appointmentId, p_service_id: serviceId, p_half_stars: halfStars }),
   // Khóa mã hóa đầu cuối: máy chủ chỉ giữ khóa công khai và khóa riêng ĐÃ BỌC bằng mật khẩu chat
   publishMyKeys: (publicKey, wrapped) => rpc("publish_my_keys", { p_public_key: publicKey, p_wrapped: wrapped }),
   resetMyKeys: (publicKey, wrapped) => rpc("reset_my_keys", { p_public_key: publicKey, p_wrapped: wrapped }),

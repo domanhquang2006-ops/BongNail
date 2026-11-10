@@ -9,7 +9,13 @@ const fetchMyAppointments = vi.fn();
 const loadWallet = vi.fn();
 const myFollows = vi.fn();
 const unfollow = vi.fn();
+const loadMine = vi.fn();
+const rate = vi.fn();
 
+vi.mock("../src/services/rating.service.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  ratingService: { loadMine: (...a) => loadMine(...a), rate: (...a) => rate(...a) }
+}));
 vi.mock("../src/core/config.js", async (importOriginal) => ({ ...(await importOriginal()), isRemote: () => remote }));
 vi.mock("../src/core/store.js", () => ({
   store: {
@@ -61,7 +67,8 @@ function mount(hash = "") {
 beforeEach(() => {
   account = null;
   remote = true;
-  [fetchMyAppointments, loadWallet, myFollows, unfollow].forEach((fn) => fn.mockReset());
+  [fetchMyAppointments, loadWallet, myFollows, unfollow, loadMine, rate].forEach((fn) => fn.mockReset());
+  loadMine.mockResolvedValue({ success: true, ratings: {} });
   fetchMyAppointments.mockResolvedValue([]);
   loadWallet.mockResolvedValue({ success: true, vouchers: [] });
   myFollows.mockResolvedValue([]);
@@ -176,5 +183,97 @@ describe("đã đăng nhập", () => {
     const page = mount("#vouchers");
     expect(page.tab).toBe("vouchers");
     expect(mount("#bậy").tab).toBe("bookings");
+  });
+});
+
+describe("đánh giá sao dịch vụ", () => {
+  const done = (over = {}) =>
+    apt({ id: "a1", status: "completed", servicesSnapshot: [{ id: "srv_1", name: "Gội đầu" }, { id: "srv_2", name: "Sơn gel" }], serviceIds: ["srv_1", "srv_2"], ...over });
+  async function mountDone(ratings = {}, apts = [done()]) {
+    account = customer();
+    fetchMyAppointments.mockResolvedValue(apts);
+    loadMine.mockResolvedValue({ success: true, ratings });
+    const page = mount();
+    page.render();
+    await page.ensureTabData();
+    await new Promise((r) => requestAnimationFrame(() => r())); // lần vẽ lại đã xếp hàng (rAF) chạy xong rồi mới truy vấn: các phần tử lấy sau đó không bị thay giữa chừng
+    await flush();
+    return page;
+  }
+  const sliders = () => [...document.querySelectorAll(".sr-block .sr-input")];
+  const press = (slider, k) => slider.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+
+  it("chỉ lịch đã hoàn thành có khối đánh giá, mỗi dịch vụ một ô sao có nhãn; đã đánh giá thì hiện đúng số sao đã lưu", async () => {
+    await mountDone({ a1: { srv_1: { halfStars: 9, locked: false } } }, [done(), apt({ id: "a2", bookingCode: "BB2PEND", status: "confirmed" })]);
+    expect(loadMine).toHaveBeenCalledWith(["a1"]); // chỉ hỏi các lịch đã hoàn thành
+    expect(document.querySelectorAll(".sr-block")).toHaveLength(1);
+    expect(document.querySelector('[data-code="BB2PEND"] .sr-block')).toBeNull();
+    const [first, second] = sliders();
+    expect(document.querySelector(".sr-block-title").textContent).toBe("Đánh giá dịch vụ");
+    expect(first.getAttribute("aria-label")).toBe("Đánh giá Gội đầu");
+    expect(first.getAttribute("aria-valuenow")).toBe("4.5");
+    expect(second.getAttribute("aria-label")).toBe("Đánh giá Sơn gel");
+    expect(second.getAttribute("aria-valuenow")).toBe("0");
+  });
+
+  it("không có ảnh chụp dịch vụ thì lấy tên từ danh mục hiện tại", async () => {
+    await mountDone({}, [done({ servicesSnapshot: [], serviceIds: ["srv_1"] })]);
+    expect(sliders()).toHaveLength(1);
+    expect(sliders()[0].getAttribute("aria-label")).toBe("Đánh giá Gội đầu");
+  });
+
+  it("chọn sao: gửi đúng (lịch, dịch vụ, nửa sao), báo 'Đã lưu', chỉ cập nhật dòng đó và không vẽ lại danh sách", async () => {
+    await mountDone();
+    const article = document.querySelector(".me-item");
+    const [first] = sliders();
+    rate.mockResolvedValue({ success: true, halfStars: 3, count: 1, average: 1.5 });
+    press(first, "End"); // 10 = 5 sao
+    await flush();
+    expect(rate).toHaveBeenCalledWith("a1", "srv_1", 10);
+    expect(document.querySelector(".sr-row .sr-status").textContent).toBe("Đã lưu");
+    expect(document.querySelector(".me-item")).toBe(article);
+    expect(sliders()[0]).toBe(first);
+    expect(first.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("lỗi máy chủ: trả ô sao về mức đã lưu và báo lỗi; quá 30 ngày (LOCKED) thì khóa ô sao", async () => {
+    await mountDone({ a1: { srv_1: { halfStars: 8, locked: false } } });
+    const [first] = sliders();
+    rate.mockResolvedValueOnce({ success: false, message: "Mất kết nối mạng." });
+    press(first, "ArrowRight");
+    await flush();
+    expect(first.getAttribute("aria-valuenow")).toBe("4"); // về mức đã lưu
+    const status = document.querySelector(".sr-row .sr-status");
+    expect(status.textContent).toBe("Mất kết nối mạng.");
+    expect(status.classList.contains("is-error")).toBe(true);
+    expect(first.getAttribute("aria-disabled")).toBe("false");
+
+    rate.mockResolvedValueOnce({ success: false, message: "x", locked: true, code: "LOCKED" });
+    press(first, "ArrowLeft");
+    await flush();
+    expect(status.textContent).toBe("Đã khóa (quá 30 ngày)");
+    expect(first.getAttribute("aria-disabled")).toBe("true");
+    expect(first.getAttribute("aria-valuenow")).toBe("4");
+  });
+
+  it("đánh giá đã bị khóa từ máy chủ: ô sao khóa ngay từ đầu và hiện lý do", async () => {
+    await mountDone({ a1: { srv_1: { halfStars: 10, locked: true } } });
+    const [first] = sliders();
+    expect(first.getAttribute("aria-disabled")).toBe("true");
+    expect(document.querySelector(".sr-row .sr-status").textContent).toBe("Đã khóa (quá 30 ngày)");
+    press(first, "ArrowLeft");
+    expect(rate).not.toHaveBeenCalled();
+  });
+
+  it("tải đánh giá của mình lỗi: vẫn đánh giá được (coi như chưa đánh giá)", async () => {
+    account = customer();
+    fetchMyAppointments.mockResolvedValue([done()]);
+    loadMine.mockResolvedValue({ success: false, message: "mạng" });
+    const page = mount();
+    page.render();
+    await page.ensureTabData();
+    page.render();
+    expect(sliders()).toHaveLength(2);
+    expect(sliders()[0].getAttribute("aria-valuenow")).toBe("0");
   });
 });

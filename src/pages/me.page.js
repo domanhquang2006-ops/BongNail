@@ -16,6 +16,8 @@ import { describePayment } from "../services/payment.service.js";
 import { voucherService, describeVoucher, VOUCHER_STATE_LABELS } from "../services/voucher.service.js";
 import { socialService, initialsOf } from "../services/social.service.js";
 import { fetchMyAppointments } from "../repositories/remote.repository.js";
+import { ratingService } from "../services/rating.service.js";
+import { createStarInput } from "../components/star-rating.js";
 import { getAccount, onAccountChange, startAccount } from "../services/account.service.js";
 import { ROLES } from "../lib/auth.js";
 import { AccountUI } from "./account.ui.js";
@@ -31,6 +33,9 @@ export class MePage {
     const wanted = String(hash || "").replace("#", "");
     this.tab = TABS.includes(wanted) ? wanted : "bookings";
     this.data = { bookings: null, vouchers: null, follows: null };
+    this.ratings = {}; // đánh giá sao của chính mình: { [lịch hẹn]: { [dịch vụ]: { halfStars, locked } } }
+    this.ratingNotes = {}; // lời báo từng dòng đánh giá: { "<lịch>|<dịch vụ>": { text, error } }
+    this.ratingBusy = new Set(); // các dòng đang lưu
     this.errors = {};
     this.renderQueued = false;
   }
@@ -54,6 +59,8 @@ export class MePage {
   /** Đổi tài khoản (đăng nhập/đăng xuất): xóa dữ liệu cũ rồi nạp lại mục đang mở */
   reset() {
     this.data = { bookings: null, vouchers: null, follows: null };
+    this.ratings = {};
+    this.ratingNotes = {};
     this.errors = {};
     this.render();
     this.ensureTabData();
@@ -65,7 +72,13 @@ export class MePage {
     const key = this.tab;
     if (key === "info" || this.data[DATA_KEY[key]] !== null) return;
     try {
-      if (key === "bookings") this.data.bookings = profile.customerId ? await fetchMyAppointments(profile.customerId) : [];
+      if (key === "bookings") {
+        this.data.bookings = profile.customerId ? await fetchMyAppointments(profile.customerId) : [];
+        // Đánh giá sao đã gửi cho các lịch đã hoàn thành (lỗi tải thì coi như chưa đánh giá, vẫn đánh giá được)
+        const done = this.data.bookings.filter((a) => a.status === "completed").map((a) => a.id);
+        const mine = await ratingService.loadMine(done);
+        this.ratings = mine.success ? mine.ratings : {};
+      }
       if (key === "vouchers") {
         const res = await voucherService.loadWallet();
         if (!res.success) throw new Error(res.message);
@@ -113,6 +126,84 @@ export class MePage {
         </section>
       </div>`;
     translatePage(this.root);
+    this.mountRatings();
+  }
+
+  /** Dịch vụ của một lịch hẹn để đánh giá: [{ id, name }] (ưu tiên ảnh chụp lúc đặt, sau đó tên trong danh mục hiện tại) */
+  ratableServices(apt) {
+    const snap = Array.isArray(apt.servicesSnapshot) ? apt.servicesSnapshot.filter((s) => s?.id && s?.name) : [];
+    if (snap.length) return snap.map((s) => ({ id: s.id, name: s.name }));
+    const byId = new Map(store.services.getAll().map((s) => [s.id, s.name]));
+    return (apt.serviceIds || []).filter((id) => byId.has(id)).map((id) => ({ id, name: byId.get(id) }));
+  }
+
+  /**
+   * Gắn khối đánh giá sao vào từng lịch đã hoàn thành. Mỗi ô sao tự lưu và tự cập nhật dòng của mình,
+   * không vẽ lại cả danh sách (không nháy, không mất vị trí cuộn).
+   */
+  mountRatings() {
+    if (this.tab !== "bookings" || !Array.isArray(this.data.bookings)) return;
+    this.root.querySelectorAll("[data-rating-for]").forEach((block) => {
+      const apt = this.data.bookings.find((a) => a.id === block.getAttribute("data-rating-for"));
+      const services = apt ? this.ratableServices(apt) : [];
+      if (services.length === 0) return block.remove();
+      const title = document.createElement("p");
+      title.className = "sr-block-title";
+      title.textContent = t("rating.blockTitle");
+      block.replaceChildren(title, ...services.map((srv) => this.ratingRow(apt, srv)));
+    });
+  }
+
+  ratingRow(apt, srv) {
+    const saved = this.ratings[apt.id]?.[srv.id];
+    const row = document.createElement("div");
+    row.className = "sr-row";
+    const name = document.createElement("span");
+    name.className = "sr-name";
+    name.textContent = srv.name;
+    const status = document.createElement("span");
+    status.setAttribute("role", "status");
+    // Lời báo của dòng nhớ theo (lịch, dịch vụ): nếu trang vẽ lại giữa chừng (đổi ngôn ngữ, đồng bộ dữ liệu) thì dòng mới vẫn hiện đúng
+    const key = `${apt.id}|${srv.id}`;
+    const note = this.ratingNotes[key] || (saved?.locked ? { text: t("rating.locked"), error: false } : null);
+    status.className = `sr-status${note?.error ? " is-error" : ""}`;
+    status.textContent = note?.text || "";
+    const say = (text, error = false) => {
+      this.ratingNotes[key] = { text, error };
+      status.className = `sr-status${error ? " is-error" : ""}`;
+      status.textContent = text;
+    };
+    const input = createStarInput({
+      value: saved?.halfStars || 0,
+      label: t("rating.inputLabel", { name: srv.name }),
+      disabled: Boolean(saved?.locked) || this.ratingBusy.has(key),
+      onChange: async (halfStars) => {
+        const before = this.ratings[apt.id]?.[srv.id]?.halfStars || 0;
+        this.ratingBusy.add(key);
+        input.setDisabled(true);
+        say(t("rating.saving"));
+        const res = await ratingService.rate(apt.id, srv.id, halfStars);
+        this.ratingBusy.delete(key);
+        if (res.success) {
+          (this.ratings[apt.id] ||= {})[srv.id] = { halfStars: res.halfStars, locked: false };
+          input.setDisabled(false);
+          say(t("rating.saved"));
+          return;
+        }
+        // Lỗi: trả ô sao về mức đã lưu trước đó và báo lý do (quá 30 ngày thì khóa luôn)
+        input.setValue(before);
+        if (res.locked) {
+          (this.ratings[apt.id] ||= {})[srv.id] = { halfStars: before, locked: true };
+          say(t("rating.locked"), true);
+          return;
+        }
+        input.setDisabled(false);
+        say(res.message || t("rating.failed"), true);
+        if (res.authRequired) this.accountUI?.openAuthModal({});
+      }
+    });
+    row.append(name, input.root, status);
+    return row;
   }
 
   loading() {
@@ -159,6 +250,7 @@ export class MePage {
             <div class="me-when">${escapeHtml(formatDate(apt.appointmentDate))} · ${escapeHtml(apt.startTime)} - ${escapeHtml(apt.endTime)}</div>
             <div class="me-meta">${escapeHtml(serviceNames(apt).join(", "))}${staff ? ` · ${escapeHtml(staff.fullName)}` : ""}</div>
             <div class="me-money"><span>${escapeHtml(t("me.total"))}: ${escapeHtml(formatCurrency(apt.totalPrice))}</span>${pay.deposit > 0 ? `<span>${escapeHtml(t("me.paid"))}: ${escapeHtml(formatCurrency(pay.paid))}</span>` : ""}${payText}</div>
+            ${apt.status === "completed" ? `<div class="sr-block" data-rating-for="${escapeHtml(apt.id)}"></div>` : ""}
             <a class="sh-pill sh-pill--ghost" href="/booking.html?open=bookings">${escapeHtml(t("me.openDetails"))}</a>
           </article>`;
       })

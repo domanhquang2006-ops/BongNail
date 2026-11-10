@@ -24,6 +24,8 @@ import { getAccount, onAccountChange, startAccount, refreshAccount } from "../se
 import { ROLES } from "../lib/auth.js";
 import { AccountUI } from "./account.ui.js";
 import { voucherService, computeDiscount, stateForOrder, describeVoucher } from "../services/voucher.service.js";
+import { ratingService } from "../services/rating.service.js";
+import { createRatingSummary } from "../components/star-rating.js";
 import { openVoucherWallet } from "./voucher-wallet.ui.js";
 import {
   isPaymentEnabled,
@@ -690,9 +692,12 @@ export class BookingPageController {
         <p class="service-card-desc">${safeDesc}</p>
         <div class="service-card-footer">
           <span class="badge badge-confirmed">${formatDuration(srv.duration)}</span>
+          <span class="service-card-rating"></span>
           <span class="service-card-price">${formatCurrency(srv.price)}</span>
         </div>
       `;
+      // Điểm trung bình của dịch vụ (đã tải xong mới hiện; chưa có lượt nào thì "Chưa có đánh giá")
+      if (this.ratingsLoaded) card.querySelector(".service-card-rating").replaceChildren(createRatingSummary(this.ratingStats?.[srv.id]));
 
       // Xử lý sự kiện click chọn thẻ dịch vụ
       card.addEventListener("click", (e) => {
@@ -705,6 +710,21 @@ export class BookingPageController {
       });
 
       this.dom.servicesGrid.appendChild(card);
+    });
+    this.loadRatings();
+  }
+
+  /** Điểm trung bình các dịch vụ (đánh giá sao): tải MỘT lần rồi vẽ lại danh sách; lỗi thì thôi, thẻ vẫn dùng bình thường. Chỉ chế độ Supabase. */
+  loadRatings() {
+    if (this.ratingsRequested || !isRemote()) return;
+    const ids = store.services.getAll().filter((s) => !s.isDeleted).map((s) => s.id).slice(0, 100);
+    if (ids.length === 0) return;
+    this.ratingsRequested = true;
+    ratingService.loadStats(ids).then((res) => {
+      if (!res.success) return;
+      this.ratingStats = res.stats;
+      this.ratingsLoaded = true;
+      this.renderServicesList();
     });
   }
 
