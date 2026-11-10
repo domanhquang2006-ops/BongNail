@@ -304,7 +304,6 @@ export const vi = {
   },
   explore: {
     title: "Khám phá",
-    subtitle: "Tác phẩm mới nhất từ đội ngũ BongBeauty.",
     empty: "Chưa có bài đăng nào.",
     demo: "Bảng tin cần kết nối máy chủ.",
     loadFailed: "Không tải được bảng tin.",
@@ -312,7 +311,21 @@ export const vi = {
     more: "Xem thêm",
     loading: "Đang tải...",
     loginToLike: "Đăng nhập để thả tim bài đăng.",
-    openPost: "Xem bài đăng của {name}"
+    loginToComment: "Đăng nhập để bình luận.",
+    staffRow: "Đội ngũ BongBeauty",
+    railLabel: "Gợi ý",
+    bookTitle: "Đặt lịch với BongBeauty",
+    bookText: "Chọn dịch vụ, chuyên viên và giờ trống chỉ trong vài bước.",
+    bookCta: "Đặt lịch ngay",
+    topServices: "Dịch vụ được yêu thích",
+    firstLike: "Hãy là người đầu tiên thả tim",
+    viewComments: "Xem {n} bình luận",
+    viewCommentsPending: "Xem bình luận",
+    addComment: "Thêm bình luận...",
+    expand: "xem thêm",
+    sheetTitle: "Bình luận",
+    sheetTitleOf: "Bình luận bài của {name}",
+    close: "Đóng"
   },
   shell: {
     nav: {

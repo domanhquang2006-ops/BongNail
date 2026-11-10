@@ -304,7 +304,6 @@ export const en = {
   },
   explore: {
     title: "Explore",
-    subtitle: "The latest work from the BongBeauty team.",
     empty: "No posts yet.",
     demo: "The feed needs a server connection.",
     loadFailed: "Could not load the feed.",
@@ -312,7 +311,21 @@ export const en = {
     more: "Show more",
     loading: "Loading...",
     loginToLike: "Sign in to like this post.",
-    openPost: "View {name}'s post"
+    loginToComment: "Sign in to comment.",
+    staffRow: "The BongBeauty team",
+    railLabel: "Suggestions",
+    bookTitle: "Book with BongBeauty",
+    bookText: "Pick a service, a stylist and a free time in a few steps.",
+    bookCta: "Book now",
+    topServices: "Favourite services",
+    firstLike: "Be the first to like this",
+    viewComments: "View {n} comments",
+    viewCommentsPending: "View comments",
+    addComment: "Add a comment...",
+    expand: "more",
+    sheetTitle: "Comments",
+    sheetTitleOf: "Comments on {name}'s post",
+    close: "Close"
   },
   shell: {
     nav: {

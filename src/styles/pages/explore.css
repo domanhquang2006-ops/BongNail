@@ -1,50 +1,85 @@
 /**
- * BONG BEAUTY — TRANG KHÁM PHÁ (BẢNG TIN BÀI ĐĂNG CỦA THỢ)
- * Điện thoại một cột; từ 640px hai cột; từ 1024px ba cột. Token màu lấy từ shell.css (--sh-*).
- * Hover phẳng theo landing: chỉ đổi viền/màu chữ, không nhấc, không đổ bóng. Nút tim và số bình luận dùng lại .tm-act (comments.css).
+ * BONG BEAUTY — TRANG KHÁM PHÁ (BẢNG TIN KIỂU MẠNG XÃ HỘI)
+ * Điện thoại: một cột. Từ 1100px: cột giữa 560px + cột phải 320px (đặt lịch, dịch vụ được yêu thích).
+ * Token màu lấy từ shell.css (--sh-*). Hover phẳng theo landing: chỉ đổi màu chữ/viền, không nhấc, không đổ bóng.
+ * Vùng bấm tối thiểu 44px. Khung bình luận nằm ở styles/components/comment-sheet.css.
  */
 
-.ex-main { padding-top: 28px; padding-bottom: 8px; min-height: 60vh; }
-.ex-head { margin-bottom: 22px; }
-.ex-sub { margin: 10px 0 0; color: var(--sh-muted); font-size: 15px; max-width: 52ch; }
+.ex-main { padding-top: 20px; padding-bottom: 8px; min-height: 60vh; }
+.ex-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-.ex-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (min-width: 640px) { .ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .ex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
-
-.ex-card {
-  display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px;
-  background: var(--sh-surface); border: 1px solid var(--sh-border); border-radius: var(--sh-radius);
-  transition: border-color 300ms var(--ease-out-expo, ease);
+.ex-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.ex-col { width: 100%; max-width: 560px; min-width: 0; margin-inline: auto; display: grid; gap: 16px; align-content: start; }
+.ex-rail { display: none; }
+@media (min-width: 1100px) {
+  .ex-layout { grid-template-columns: minmax(0, 560px) 320px; justify-content: center; gap: 32px; }
+  .ex-col { margin-inline: 0; }
+  .ex-rail { display: grid; gap: 16px; align-content: start; position: sticky; top: calc(var(--sh-header-h, 64px) + 16px); }
 }
-.ex-card:hover { border-color: var(--sh-border-strong); }
 
-.ex-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ex-author { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
-.ex-author:focus-visible, .ex-media:focus-visible, a.tm-act:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+/* ---------------------------------------------------------------- Hàng thợ (kiểu stories) */
+.ex-stories { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.ex-stories::-webkit-scrollbar { display: none; }
+.ex-story { flex: none; width: 68px; display: grid; justify-items: center; gap: 6px; color: inherit; text-decoration: none; scroll-snap-align: start; }
+.ex-ring { display: block; width: 64px; height: 64px; padding: 3px; border: 2px solid var(--sh-accent); border-radius: 50%; }
+.ex-story-name { max-width: 100%; font-size: 12px; color: var(--sh-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 300ms var(--ease-out-expo, ease); }
+.ex-story:hover .ex-story-name { color: var(--sh-accent); }
+.ex-story:focus-visible, .ex-author:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; border-radius: 10px; }
+
 .ex-avatar {
-  flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--sh-accent) center / cover no-repeat; color: var(--sh-accent-ink);
-  display: flex; align-items: center; justify-content: center; font: 700 14px/1 var(--sh-font);
+  flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--sh-accent) center / cover no-repeat; color: var(--sh-accent-ink);
+  display: flex; align-items: center; justify-content: center; font: 700 13px/1 var(--sh-font);
 }
+.ex-avatar--lg { width: 100%; height: 100%; font-size: 18px; }
+
+/* ---------------------------------------------------------------- Bài đăng */
+.ex-feed { display: grid; gap: 16px; }
+.ex-post { display: grid; align-content: start; min-width: 0; overflow: hidden; background: var(--sh-surface); border: 1px solid var(--sh-border); border-radius: var(--sh-radius); }
+.ex-post-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; }
+.ex-author { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
 .ex-author-text { display: grid; min-width: 0; }
 .ex-name { font: 600 14px/1.3 var(--sh-font); color: var(--sh-text); transition: color 300ms var(--ease-out-expo, ease); }
 .ex-author:hover .ex-name { color: var(--sh-accent); }
 .ex-pos, .ex-date { font-size: 12px; color: var(--sh-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ex-date { flex: none; font-size: 11px; }
+.ex-date { flex: none; }
 
-.ex-media { display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 12px; background: var(--sh-surface-2); }
-.ex-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.ex-cap {
-  margin: 0; font-size: 14px; line-height: 1.5; color: var(--sh-text-2); overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+.ex-photo { aspect-ratio: 4 / 5; max-height: 80dvh; overflow: hidden; background: var(--sh-surface-2); }
+.ex-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.ex-bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px 0; }
+.ex-ico {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--sh-text); cursor: pointer; transition: color 300ms var(--ease-out-expo, ease);
 }
-.ex-actions { display: flex; align-items: center; gap: 8px; }
-a.tm-act { text-decoration: none; }
+.ex-ico svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ex-ico:hover { color: var(--sh-accent); }
+.ex-ico:focus-visible, .ex-viewcm:focus-visible, .ex-expand:focus-visible { outline: 2px solid var(--sh-accent); outline-offset: 2px; }
+.ex-ico.is-on { color: var(--sh-accent); }
+.ex-ico.is-on svg { fill: var(--sh-accent); }
 
-.ex-more { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 6px; }
+.ex-likes { margin: 0; padding: 0 14px; font: 600 14px/1.4 var(--sh-font); color: var(--sh-text); }
+.ex-cap { margin: 4px 0 0; padding: 0 14px; font-size: 14px; line-height: 1.5; color: var(--sh-text-2); overflow-wrap: anywhere; white-space: pre-line; }
+.ex-cap strong { color: var(--sh-text); font-weight: 600; }
+.ex-cap.is-clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ex-expand, .ex-viewcm { justify-self: start; margin: 0 14px; padding: 4px 0; border: 0; background: transparent; color: var(--sh-muted); font: 500 13px/1.4 var(--sh-font); cursor: pointer; transition: color 300ms var(--ease-out-expo, ease); }
+.ex-viewcm { margin-bottom: 8px; min-height: 32px; font-size: 14px; }
+.ex-expand:hover, .ex-viewcm:hover { color: var(--sh-text); }
+
+.ex-more { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0 6px; }
 .ex-more:empty { display: none; }
 .ex-note { margin: 0; font-size: 13px; color: var(--sh-danger); }
 
+/* ---------------------------------------------------------------- Cột phải */
+.ex-card { display: grid; gap: 10px; padding: 16px; background: var(--sh-surface); border: 1px solid var(--sh-border); border-radius: var(--sh-radius); }
+.ex-card-title { margin: 0; font: 600 15px/1.3 var(--sh-font); color: var(--sh-text); }
+.ex-card-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--sh-muted); }
+.ex-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ex-top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.ex-top-name { min-width: 0; color: var(--sh-text-2); overflow-wrap: anywhere; }
+.ex-top-score { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--sh-muted); }
+.ex-top-score svg { width: 15px; height: 15px; fill: var(--sh-accent); stroke: var(--sh-accent); stroke-width: 1.5; stroke-linejoin: round; }
+.ex-top-score strong { color: var(--sh-text); font-weight: 700; }
+
 @media (prefers-reduced-motion: reduce) {
-  .ex-card, .ex-name { transition: none; }
+  .ex-story-name, .ex-name, .ex-ico, .ex-expand, .ex-viewcm { transition: none; }
 }
