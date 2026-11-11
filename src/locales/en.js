@@ -57,6 +57,7 @@ export const en = {
     anyStaff: "Any specialist (Earliest availability)",
     selectDate: "Select appointment date",
     selectTime: "Select an available time slot",
+    slotsEstimateNotice: "Showing time slots based on estimated 30-minute duration. You may pick a time first or select services in Step 1.",
     customerName: "Full name",
     phone: "Phone number",
     email: "Email address (optional)",

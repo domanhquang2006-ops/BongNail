@@ -57,6 +57,7 @@ export const vi = {
     anyStaff: "Chuyên viên bất kỳ (Ưu tiên lịch sớm nhất)",
     selectDate: "Chọn ngày hẹn",
     selectTime: "Chọn khung giờ còn trống",
+    slotsEstimateNotice: "Khung giờ ước lượng theo ca 30 phút. Quý khách có thể chọn giờ trước hoặc chọn thêm dịch vụ ở Bước 1.",
     customerName: "Họ và tên khách hàng",
     phone: "Số điện thoại liên hệ",
     email: "Email (không bắt buộc)",

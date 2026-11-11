@@ -20,8 +20,8 @@ export const navLinks = {
     { label: 'Liên hệ', href: '#contact' }
   ],
   right: [
-    { label: 'Quản trị', href: bookingConfig.adminUrl, external: true },
-    { label: 'Đặt lịch', href: bookingConfig.bookingUrl, external: true }
+    { label: 'Quản trị', href: bookingConfig.adminUrl, external: false },
+    { label: 'Đặt lịch', href: bookingConfig.bookingUrl, external: false }
   ]
 };
 
@@ -258,7 +258,7 @@ export const lookbookContent = {
   subtitle: 'explore our nail & spa artistry.',
   // Thay cho form email của Lenis (project không có backend nhận đăng ký)
   ctas: [
-    { label: 'Đặt lịch theo mẫu', href: bookingConfig.bookingUrl, external: true },
+    { label: 'Đặt lịch theo mẫu', href: bookingConfig.bookingUrl, external: false },
     { label: 'Về trang chủ', href: '/', external: false }
   ],
   note: 'Chọn mẫu bạn thích rồi đặt lịch — giữ chỗ theo thời gian thực.',

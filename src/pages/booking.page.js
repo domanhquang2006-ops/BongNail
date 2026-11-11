@@ -147,15 +147,10 @@ export class BookingPageController {
     this.cacheDomElements();
     this.dataReady = store.categories.getAll().length > 0;
 
-    // Thiết lập điều hướng quay lại Landing (project riêng) theo cấu hình môi trường.
-    // Chưa cấu hình landing riêng (URL trùng chính site này) thì ẩn nút, tránh link tự trỏ về mình.
+    // Điều hướng về Trang chủ (Landing page ở root /)
     if (this.dom.backLink) {
-      const landingUrl = this.getLandingUrl();
-      if (isSameSiteUrl(landingUrl)) {
-        this.dom.backLink.classList.add("d-none");
-      } else {
-        this.dom.backLink.href = landingUrl;
-      }
+      this.dom.backLink.href = "/";
+      this.dom.backLink.classList.remove("d-none");
     }
 
     this.initDatePicker();
@@ -163,8 +158,8 @@ export class BookingPageController {
     this.applyQueryParams();
     this.renderCategoryFilter();
     this.renderServicesList();
-    this.renderStaffOptions();
     this.refreshTimeSlots();
+    this.renderStaffOptions();
     this.updateSummary();
     this.bindEvents();
     this.initAccount();
@@ -186,8 +181,8 @@ export class BookingPageController {
     this.applyProfileToForm(); // bản nháp khôi phục có thể làm trống ô đã điền sẵn từ hồ sơ
     this.renderCategoryFilter();
     this.renderServicesList();
-    this.renderStaffOptions();
     this.refreshTimeSlots();
+    this.renderStaffOptions();
     this.updateSummary();
   }
 
@@ -748,14 +743,15 @@ export class BookingPageController {
       if (chk) chk.checked = isSelected;
     }
 
-    // Cập nhật lại danh sách thợ khả dụng, khung giờ và thanh tóm tắt
-    this.renderStaffOptions();
+    // Cập nhật lại khung giờ, danh sách thợ khả dụng và thanh tóm tắt
     this.refreshTimeSlots();
+    this.renderStaffOptions();
     this.updateSummary();
   }
 
   /**
    * Render các lựa chọn Kỹ thuật viên (Chuyên viên bất kỳ + thợ có thể làm các dịch vụ được chọn)
+   * Tự động mapping theo khung giờ đã chọn ở Bước 2
    */
   renderStaffOptions() {
     if (!this.dom.staffContainer) return;
@@ -781,12 +777,15 @@ export class BookingPageController {
       return;
     }
 
+    const { totalDuration } = pricingService.calculateTotals(selectedIds);
+    const duration = totalDuration > 0 ? totalDuration : 30;
+
     // 1. Thẻ "Chuyên viên bất kỳ"
     const anyCard = document.createElement("div");
     anyCard.className = `staff-card ${this.state.staffId === "any" ? "is-selected" : ""}`;
     anyCard.dataset.staffId = "any";
     const anySub = this.state.startTime
-      ? `Sắp xếp chuyên viên tối ưu cho giờ ${escapeHtml(this.state.startTime)}`
+      ? `Tự động xếp chuyên viên rảnh lúc ${escapeHtml(this.state.startTime)}`
       : "Ưu tiên khung giờ sớm nhất";
     anyCard.innerHTML = `
       <div class="staff-avatar">⚡</div>
@@ -796,21 +795,12 @@ export class BookingPageController {
     anyCard.addEventListener("click", () => this.selectStaff("any"));
     this.dom.staffContainer.appendChild(anyCard);
 
-    const { totalDuration } = pricingService.calculateTotals(selectedIds);
-    const duration = totalDuration > 0 ? totalDuration : 30;
+    // 2. Tính toán trạng thái khả dụng cho từng thợ theo giờ đã chọn ở Bước 2
+    const staffWithAvailability = availableStaff.map((stf) => {
+      let isAvailable = true;
+      let statusText = "";
+      let statusType = "none"; // 'available' | 'busy' | 'none'
 
-    // 2. Thẻ các kỹ thuật viên cụ thể
-    availableStaff.forEach((stf) => {
-      const isSelected = this.state.staffId === stf.id;
-      const initials = (stf.fullName || stf.name || "KTV").split(" ").map((w) => w[0]).join("").slice(-2);
-      const photoUrl = escapeHtml(resolveImageUrl(stf.avatarUrl));
-      const bioText = escapeHtml(stf.bio || "");
-      const safeName = escapeHtml(stf.fullName || stf.name || "Kỹ thuật viên");
-      const safePos = escapeHtml(stf.position || "Kỹ thuật viên");
-      const safeShift = `${escapeHtml(stf.workingHours?.start || "09:00")} - ${escapeHtml(stf.workingHours?.end || "19:00")}`;
-
-      // Kiểm tra tính khả dụng của thợ đối với giờ đã chọn ở Bước 2
-      let slotStatusHtml = "";
       if (this.state.startTime && this.state.date) {
         const stfSlots = availabilityEngine.generateSlots({
           date: this.state.date,
@@ -820,14 +810,59 @@ export class BookingPageController {
         });
         const match = stfSlots.find((s) => s.time === this.state.startTime);
         if (match && match.available) {
-          slotStatusHtml = `<div style="font-size: 11px; color: #047857; margin-top: 4px; font-weight: 500;">✓ Rảnh lúc ${escapeHtml(this.state.startTime)}</div>`;
+          isAvailable = true;
+          statusType = "available";
+          statusText = `✓ Sẵn sàng ca ${escapeHtml(this.state.startTime)}`;
         } else {
-          slotStatusHtml = `<div style="font-size: 11px; color: var(--color-gray-400); margin-top: 4px;">Bận ca ${escapeHtml(this.state.startTime)}</div>`;
+          isAvailable = false;
+          statusType = "busy";
+          const reason = match?.reason;
+          if (reason === "OUTSIDE_SHIFT") {
+            statusText = `Ngoài ca (${escapeHtml(this.state.startTime)})`;
+          } else if (reason === "STAFF_DAY_OFF") {
+            statusText = "Nghỉ ngày này";
+          } else {
+            statusText = `Bận ca ${escapeHtml(this.state.startTime)}`;
+          }
         }
       }
 
+      return {
+        staff: stf,
+        isAvailable,
+        statusType,
+        statusText
+      };
+    });
+
+    // Tự động sắp xếp: thợ sẵn sàng xếp lên trước, thợ bận xếp xuống sau
+    if (this.state.startTime) {
+      staffWithAvailability.sort((a, b) => {
+        if (a.isAvailable === b.isAvailable) return 0;
+        return a.isAvailable ? -1 : 1;
+      });
+    }
+
+    // 3. Render các thẻ chuyên viên
+    staffWithAvailability.forEach(({ staff: stf, isAvailable, statusType, statusText }) => {
+      const isSelected = this.state.staffId === stf.id;
+      const initials = (stf.fullName || stf.name || "KTV").split(" ").map((w) => w[0]).join("").slice(-2);
+      const photoUrl = escapeHtml(resolveImageUrl(stf.avatarUrl));
+      const bioText = escapeHtml(stf.bio || "");
+      const safeName = escapeHtml(stf.fullName || stf.name || "Kỹ thuật viên");
+      const safePos = escapeHtml(stf.position || "Kỹ thuật viên");
+      const safeShift = `${escapeHtml(stf.workingHours?.start || "09:00")} - ${escapeHtml(stf.workingHours?.end || "19:00")}`;
+
+      let slotStatusHtml = "";
+      if (statusType === "available") {
+        slotStatusHtml = `<div style="font-size: 11px; color: #047857; margin-top: 4px; font-weight: 500;">${statusText}</div>`;
+      } else if (statusType === "busy") {
+        slotStatusHtml = `<div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">${statusText}</div>`;
+      }
+
       const card = document.createElement("div");
-      card.className = `staff-card ${isSelected ? "is-selected" : ""}`;
+      const busyClass = (this.state.startTime && !isAvailable) ? "is-busy-slot" : "";
+      card.className = `staff-card ${isSelected ? "is-selected" : ""} ${busyClass}`.trim();
       card.dataset.staffId = stf.id;
       card.innerHTML = `
         ${photoUrl ? `<div class="staff-photo" style="background-image:url('${photoUrl}')"></div>` : `<div class="staff-avatar">${escapeHtml(initials)}</div>`}
@@ -839,7 +874,15 @@ export class BookingPageController {
         </div>
         ${slotStatusHtml}
       `;
-      card.addEventListener("click", () => this.selectStaff(stf.id));
+
+      card.addEventListener("click", () => {
+        if (this.state.startTime && !isAvailable) {
+          toast.info(`Chuyên viên ${safeName} hiện ${statusText.toLowerCase()}. Bạn có thể chọn chuyên viên đang sẵn sàng hoặc đổi giờ hẹn.`);
+          return;
+        }
+        this.selectStaff(stf.id);
+      });
+
       this.dom.staffContainer.appendChild(card);
     });
   }
@@ -956,30 +999,19 @@ export class BookingPageController {
 
     const selectedIds = Array.from(this.state.selectedServiceIds);
     const { totalDuration } = pricingService.calculateTotals(selectedIds);
-
-    // Nếu chưa chọn dịch vụ nào
-    if (totalDuration === 0) {
-      if (this.dom.slotsNotice) {
-        this.dom.slotsNotice.textContent = t("validation.selectAtLeastOneService");
-        this.dom.slotsNotice.classList.remove("d-none");
-      }
-      return;
-    }
+    const duration = totalDuration > 0 ? totalDuration : 30;
 
     if (this.dom.slotsNotice) {
-      this.dom.slotsNotice.classList.add("d-none");
+      if (totalDuration === 0) {
+        this.dom.slotsNotice.textContent = t("booking.slotsEstimateNotice") || "Khung giờ ước lượng theo ca 30 phút. Quý khách có thể chọn giờ trước hoặc chọn thêm dịch vụ ở Bước 1.";
+        this.dom.slotsNotice.classList.remove("d-none");
+      } else {
+        this.dom.slotsNotice.classList.add("d-none");
+      }
     }
 
-    // Gọi Availability Engine tính toán các khung giờ
-    const slots = availabilityEngine.generateSlots({
-      date: this.state.date,
-      totalDuration,
-      staffId: this.state.staffId,
-      serviceIds: selectedIds
-    });
-
     const availableStaff = store.staff.getStaffForServices(selectedIds);
-    if (availableStaff.length === 0) {
+    if (selectedIds.length > 0 && availableStaff.length === 0) {
       this.state.startTime = null;
       this.state.endTime = null;
       this.dom.slotsContainer.innerHTML = `
@@ -989,6 +1021,14 @@ export class BookingPageController {
       `;
       return;
     }
+
+    // Gọi Availability Engine tính toán các khung giờ
+    const slots = availabilityEngine.generateSlots({
+      date: this.state.date,
+      totalDuration: duration,
+      staffId: this.state.staffId,
+      serviceIds: selectedIds
+    });
 
     if (slots.length === 0) {
       this.state.startTime = null;
@@ -1026,6 +1066,24 @@ export class BookingPageController {
         btn.addEventListener("click", () => {
           this.state.startTime = slot.time;
           this.state.endTime = slot.endTime;
+
+          // Nếu thợ hiện tại đang chọn không rảnh ở khung giờ này, tự động chuyển về "any"
+          if (this.state.staffId && this.state.staffId !== "any") {
+            const stfSlots = availabilityEngine.generateSlots({
+              date: this.state.date,
+              totalDuration: duration,
+              staffId: this.state.staffId,
+              serviceIds: selectedIds
+            });
+            const match = stfSlots.find((s) => s.time === slot.time);
+            if (!match || !match.available) {
+              const prevStaff = store.staff.getById(this.state.staffId);
+              const staffName = prevStaff ? (prevStaff.fullName || prevStaff.name) : "Chuyên viên";
+              this.state.staffId = "any";
+              toast.info(`Đã chuyển sang chuyên viên linh hoạt do ${staffName} bận ca ${slot.time}.`);
+            }
+          }
+
           this.refreshTimeSlots();
           this.renderStaffOptions();
           this.updateSummary();
