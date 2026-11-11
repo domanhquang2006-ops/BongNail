@@ -83,12 +83,12 @@
         <div class="progress-line" id="progress-line-1"></div>
         <div class="progress-step" id="progress-step-2">
           <span class="step-idx">02</span>
-          <span class="step-name" data-i18n="booking.step2">Chuyên viên</span>
+          <span class="step-name" data-i18n="booking.step2">Thời gian</span>
         </div>
         <div class="progress-line" id="progress-line-2"></div>
         <div class="progress-step" id="progress-step-3">
           <span class="step-idx">03</span>
-          <span class="step-name" data-i18n="booking.step3">Thời gian</span>
+          <span class="step-name" data-i18n="booking.step3">Chuyên viên</span>
         </div>
         <div class="progress-line" id="progress-line-3"></div>
         <div class="progress-step" id="progress-step-4">
@@ -108,7 +108,7 @@
     </div>
     <header class="booking-hero">
       <h1 class="booking-hero-title">Đặt lịch</h1>
-      <p class="booking-hero-sub">Chọn dịch vụ, chọn chuyên viên, rồi giữ chỗ trong vài bước</p>
+      <p class="booking-hero-sub">Chọn dịch vụ, chọn thời gian phù hợp, rồi giữ chỗ trong vài bước</p>
     </header>
     <div class="booking-layout">
 
@@ -137,23 +137,11 @@
           <span class="form-error-msg" id="err-services"></span>
         </article>
 
-        <!-- Bước 2: Chọn Kỹ thuật viên -->
-        <article class="booking-step" id="step-staff">
-          <h2 class="booking-step-title">
-            <span class="step-number">02</span>
-            <span data-i18n="booking.step2">Chọn Kỹ thuật viên</span>
-          </h2>
-          <p class="text-muted" style="font-size: var(--font-size-sm); margin-bottom: var(--space-4);" data-i18n="booking.selectStaff">
-            Chọn chuyên viên yêu thích hoặc để hệ thống tự động xếp lịch sớm nhất.
-          </p>
-          <div id="staff-list-container" class="staff-cards-grid"></div>
-        </article>
-
-        <!-- Bước 3: Chọn Ngày & Khung giờ (Availability Engine) -->
+        <!-- Bước 2: Chọn Ngày & Khung giờ (Availability Engine) -->
         <article class="booking-step" id="step-datetime">
           <h2 class="booking-step-title">
-            <span class="step-number">03</span>
-            <span data-i18n="booking.step3">Chọn Ngày & Khung giờ</span>
+            <span class="step-number">02</span>
+            <span data-i18n="booking.step2">Chọn Ngày & Khung giờ</span>
           </h2>
           
           <div class="form-group">
@@ -169,6 +157,18 @@
             <div id="time-slots-container" class="time-slots-grid"></div>
             <span class="form-error-msg" id="err-time"></span>
           </div>
+        </article>
+
+        <!-- Bước 3: Chọn Kỹ thuật viên -->
+        <article class="booking-step" id="step-staff">
+          <h2 class="booking-step-title">
+            <span class="step-number">03</span>
+            <span data-i18n="booking.step3">Chọn Kỹ thuật viên</span>
+          </h2>
+          <p class="text-muted" style="font-size: var(--font-size-sm); margin-bottom: var(--space-4);" data-i18n="booking.selectStaff">
+            Chọn chuyên viên yêu thích hoặc để hệ thống tự động xếp lịch sớm nhất.
+          </p>
+          <div id="staff-list-container" class="staff-cards-grid"></div>
         </article>
 
         <!-- Bước 4: Thông tin Khách hàng -->

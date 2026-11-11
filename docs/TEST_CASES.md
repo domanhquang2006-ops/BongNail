@@ -2,7 +2,7 @@
 
 > Cập nhật 29/10/2026 (Pha 2–4 và Pha 3b: hồ sơ thợ tự thiết lập). Cột **Kết quả** chỉ ghi `PASSED` khi đã có bằng chứng chạy thật (test tự động hoặc thao tác thủ công trên trình duyệt trong đợt này).
 > `CHƯA CHẠY` = cần người thật thực hiện (thiết bị di động thật, chuyển tiền thật, SePay thật, Supabase thật).
-> Tài liệu liên quan: `ARCHITECTURE.md`, `SUPABASE_SETUP.md` (mục 9: checklist go-live), `REQUIREMENTS_CHECKLIST.md`.
+> Tài liệu liên quan: `software_architechure_design.md`, `SUPABASE_SETUP.md` (mục 9: checklist go-live), `REQUIREMENTS_CHECKLIST.md`.
 
 ## Cách chạy
 

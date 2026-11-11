@@ -45,8 +45,8 @@ export const en = {
   booking: {
     title: "Salon Appointment Booking",
     step1: "Select Services",
-    step2: "Select Specialist",
-    step3: "Select Date & Time",
+    step2: "Select Date & Time",
+    step3: "Select Specialist",
     step4: "Customer Information",
     summary: "Appointment Summary",
     selectedServices: "Selected Services",

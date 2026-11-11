@@ -785,13 +785,19 @@ export class BookingPageController {
     const anyCard = document.createElement("div");
     anyCard.className = `staff-card ${this.state.staffId === "any" ? "is-selected" : ""}`;
     anyCard.dataset.staffId = "any";
+    const anySub = this.state.startTime
+      ? `Sắp xếp chuyên viên tối ưu cho giờ ${escapeHtml(this.state.startTime)}`
+      : "Ưu tiên khung giờ sớm nhất";
     anyCard.innerHTML = `
       <div class="staff-avatar">⚡</div>
       <strong style="font-size: var(--font-size-sm); display: block; margin-bottom: 2px;">${t("booking.anyStaff")}</strong>
-      <span class="text-muted" style="font-size: var(--font-size-xs);">Ưu tiên khung giờ sớm nhất</span>
+      <span class="text-muted" style="font-size: var(--font-size-xs);">${anySub}</span>
     `;
     anyCard.addEventListener("click", () => this.selectStaff("any"));
     this.dom.staffContainer.appendChild(anyCard);
+
+    const { totalDuration } = pricingService.calculateTotals(selectedIds);
+    const duration = totalDuration > 0 ? totalDuration : 30;
 
     // 2. Thẻ các kỹ thuật viên cụ thể
     availableStaff.forEach((stf) => {
@@ -802,6 +808,23 @@ export class BookingPageController {
       const safeName = escapeHtml(stf.fullName || stf.name || "Kỹ thuật viên");
       const safePos = escapeHtml(stf.position || "Kỹ thuật viên");
       const safeShift = `${escapeHtml(stf.workingHours?.start || "09:00")} - ${escapeHtml(stf.workingHours?.end || "19:00")}`;
+
+      // Kiểm tra tính khả dụng của thợ đối với giờ đã chọn ở Bước 2
+      let slotStatusHtml = "";
+      if (this.state.startTime && this.state.date) {
+        const stfSlots = availabilityEngine.generateSlots({
+          date: this.state.date,
+          totalDuration: duration,
+          staffId: stf.id,
+          serviceIds: selectedIds
+        });
+        const match = stfSlots.find((s) => s.time === this.state.startTime);
+        if (match && match.available) {
+          slotStatusHtml = `<div style="font-size: 11px; color: #047857; margin-top: 4px; font-weight: 500;">✓ Rảnh lúc ${escapeHtml(this.state.startTime)}</div>`;
+        } else {
+          slotStatusHtml = `<div style="font-size: 11px; color: var(--color-gray-400); margin-top: 4px;">Bận ca ${escapeHtml(this.state.startTime)}</div>`;
+        }
+      }
 
       const card = document.createElement("div");
       card.className = `staff-card ${isSelected ? "is-selected" : ""}`;
@@ -814,6 +837,7 @@ export class BookingPageController {
         <div style="font-size: 11px; color: var(--color-gray-500); margin-top: 4px;">
           Ca làm: ${safeShift}
         </div>
+        ${slotStatusHtml}
       `;
       card.addEventListener("click", () => this.selectStaff(stf.id));
       this.dom.staffContainer.appendChild(card);
@@ -917,6 +941,7 @@ export class BookingPageController {
       this.state.startTime = null; // Đổi ngày thì reset giờ
       if (isRemote()) syncNow(); // lấy khung giờ bận mới nhất
       this.refreshTimeSlots();
+      this.renderStaffOptions();
       this.updateSummary();
     });
   }
@@ -1002,6 +1027,7 @@ export class BookingPageController {
           this.state.startTime = slot.time;
           this.state.endTime = slot.endTime;
           this.refreshTimeSlots();
+          this.renderStaffOptions();
           this.updateSummary();
         });
       }
@@ -1096,19 +1122,19 @@ export class BookingPageController {
       this.dom.progSteps[0]?.classList.toggle("is-active", !hasServices);
       this.dom.progLines[0]?.classList.toggle("is-done", hasServices);
 
-      // Step 2: Chuyên viên (mặc định đã chọn any hoặc chuyên viên cụ thể)
-      this.dom.progSteps[1]?.classList.toggle("is-done", hasServices);
+      // Step 2: Thời gian (Ngày & Giờ)
+      this.dom.progSteps[1]?.classList.toggle("is-done", hasDateTime);
       this.dom.progSteps[1]?.classList.toggle("is-active", hasServices && !hasDateTime);
       this.dom.progLines[1]?.classList.toggle("is-done", hasServices && hasDateTime);
 
-      // Step 3: Thời gian
-      this.dom.progSteps[2]?.classList.toggle("is-done", hasDateTime);
-      this.dom.progSteps[2]?.classList.toggle("is-active", hasServices && !hasDateTime);
+      // Step 3: Chuyên viên (mặc định đã chọn any hoặc chuyên viên cụ thể)
+      this.dom.progSteps[2]?.classList.toggle("is-done", hasServices && hasDateTime);
+      this.dom.progSteps[2]?.classList.toggle("is-active", hasServices && hasDateTime && !hasCustomer);
       this.dom.progLines[2]?.classList.toggle("is-done", hasServices && hasDateTime && hasCustomer);
 
       // Step 4: Thông tin
       this.dom.progSteps[3]?.classList.toggle("is-done", hasCustomer);
-      this.dom.progSteps[3]?.classList.toggle("is-active", hasDateTime && !hasCustomer);
+      this.dom.progSteps[3]?.classList.toggle("is-active", hasServices && hasDateTime && !hasCustomer);
     }
 
     // Cập nhật trạng thái và nhãn nút Mobile
@@ -1117,8 +1143,8 @@ export class BookingPageController {
         this.dom.mobileStepStatus.textContent = "Bước 1: Chọn dịch vụ";
         this.dom.mobileBtnText.textContent = "Chọn dịch vụ";
       } else if (!hasDateTime) {
-        this.dom.mobileStepStatus.textContent = "Bước 3: Chọn giờ hẹn";
-        this.dom.mobileBtnText.textContent = "Chọn giờ hẹn";
+        this.dom.mobileStepStatus.textContent = "Bước 2: Chọn thời gian hẹn";
+        this.dom.mobileBtnText.textContent = "Chọn thời gian hẹn";
       } else if (!hasCustomer) {
         this.dom.mobileStepStatus.textContent = "Bước 4: Nhập thông tin";
         this.dom.mobileBtnText.textContent = "Nhập thông tin";

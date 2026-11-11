@@ -10,16 +10,16 @@
 
 
 > **Cập nhật 27/10/2026:** các dòng C03 và D01–D04 đã chuyển `PASSED` dựa trên bằng chứng chạy thật (xem `docs/TEST_CASES.md`: BK-01…BK-10, AD-01…AD-07 — test đơn vị, test tích hợp trên PostgreSQL và thao tác trình duyệt).
-> Các dòng còn lại giữ nguyên trạng thái cho tới khi nghiệm thu thủ công trên giao diện. Dữ liệu chạy thật nay nằm ở Supabase; LocalStorage đóng vai cache/bản nháp (xem `docs/ARCHITECTURE.md`, mục 6). Với các hạng mục chấm điểm theo LocalStorage (nhóm G), chế độ demo (`VITE_DATA_MODE=local`) vẫn hoạt động đầy đủ.
+> Các dòng còn lại giữ nguyên trạng thái cho tới khi nghiệm thu thủ công trên giao diện. Dữ liệu chạy thật nay nằm ở Supabase; LocalStorage đóng vai cache/bản nháp (xem `docs/software_architechure_design.md`, mục 4.9). Với các hạng mục chấm điểm theo LocalStorage (nhóm G), chế độ demo (`VITE_DATA_MODE=local`) vẫn hoạt động đầy đủ.
 
 ---
 
 | Mã yêu cầu | Tiêu chí PDF | Điểm tối đa | Chức năng BongBeauty | File/module dự kiến | Cách kiểm thử | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **NHÓM A** | **Phân tích và thiết kế sản phẩm** | **10 điểm** | | | | |
-| A01 | Phân tích nghiệp vụ và thiết kế luồng người dùng (User Flows & Data Flow) | 4 điểm | Luồng đặt lịch khách hàng (Customer Booking Flow) và luồng quản trị salon (Admin Management Flow) | `docs/ARCHITECTURE.md` | Đối chiếu sơ đồ luồng dữ liệu và kịch bản tương tác trên tài liệu thiết kế | IN PROGRESS |
-| A02 | Thiết kế cấu trúc thực thể dữ liệu và kiến trúc phân tầng hệ thống | 3 điểm | Cấu trúc Schema (Services, Staff, Customers, Appointments) và mô hình phân tầng Repository - Service - Page | `docs/ARCHITECTURE.md`, `src/core/store.js` | Kiểm tra định dạng dữ liệu đối tượng/mảng và tính độc lập giữa các tầng mã nguồn | IN PROGRESS |
-| A03 | Thiết kế quy trình đặt lịch chi tiết và giao diện ứng dụng salon | 3 điểm | Đặc tả quy trình chọn dịch vụ, tính thời lượng, chọn thợ, chọn khung giờ và wireframe các trang | `docs/ARCHITECTURE.md` | Kiểm tra tài liệu thiết kế các bước đặt lịch và cấu trúc điều hướng giữa các trang | IN PROGRESS |
+| A01 | Phân tích nghiệp vụ và thiết kế luồng người dùng (User Flows & Data Flow) | 4 điểm | Luồng đặt lịch khách hàng (Customer Booking Flow) và luồng quản trị salon (Admin Management Flow) | `docs/software_architechure_design.md` | Đối chiếu sơ đồ luồng dữ liệu và kịch bản tương tác trên tài liệu thiết kế | IN PROGRESS |
+| A02 | Thiết kế cấu trúc thực thể dữ liệu và kiến trúc phân tầng hệ thống | 3 điểm | Cấu trúc Schema (Services, Staff, Customers, Appointments) và mô hình phân tầng Repository - Service - Page | `docs/software_architechure_design.md`, `src/core/store.js` | Kiểm tra định dạng dữ liệu đối tượng/mảng và tính độc lập giữa các tầng mã nguồn | IN PROGRESS |
+| A03 | Thiết kế quy trình đặt lịch chi tiết và giao diện ứng dụng salon | 3 điểm | Đặc tả quy trình chọn dịch vụ, tính thời lượng, chọn thợ, chọn khung giờ và wireframe các trang | `docs/software_architechure_design.md` | Kiểm tra tài liệu thiết kế các bước đặt lịch và cấu trúc điều hướng giữa các trang | IN PROGRESS |
 | *Cộng Nhóm A* | *Tổng điểm Nhóm A* | *10 / 10 điểm* | | | | |
 | **NHÓM B** | **Giao diện và trải nghiệm người dùng** | **10 điểm** | | | | |
 | B01 | Cấu trúc HTML5 ngữ nghĩa và hệ thống CSS thuần đa tầng | 4 điểm | Cấu trúc Semantic HTML (header, nav, main, section, aside, footer) và CSS Design System (Tokens, Base, Components, Pages) | `booking.html`, `admin/index.html`, `src/styles/` | Kiểm tra tính hợp lệ thẻ HTML5, kiểm tra các biến CSS tokens không bị trộn lẫn vào trang | IN PROGRESS |
@@ -59,7 +59,7 @@
 | *Cộng Nhóm H* | *Tổng điểm Nhóm H* | *10 / 10 điểm* | | | | |
 | **NHÓM I** | **Hoàn thiện sản phẩm và bảo vệ** | **10 điểm** | | | | |
 | I01 | Hoàn thiện nghiệp vụ thực tế và ổn định hệ thống | 3 điểm | Toàn bộ luồng đặt lịch và quản trị chạy trơn tru, không nút chết, không link hỏng, console sạch 100% cảnh báo và lỗi | Toàn bộ ứng dụng BongBeauty | Thao tác toàn bộ luồng từ Đặt lịch -> Quản trị -> Thống kê, kiểm tra tab Console trên DevTools không có lỗi đỏ | NOT STARTED |
-| I02 | Bộ tài liệu phát triển và thuyết minh bảo vệ đồ án | 3 điểm | Bộ tài liệu kỹ thuật đầy đủ: `REQUIREMENTS_CHECKLIST.md`, `ES6_USAGE.md`, `ARCHITECTURE.md`, `TEST_CASES.md` | Thư mục `docs/` | Kiểm tra nội dung 4 file tài liệu, đối chiếu tính khớp lệnh 100% với mã nguồn thực tế | IN PROGRESS |
+| I02 | Bộ tài liệu phát triển và thuyết minh bảo vệ đồ án | 3 điểm | Bộ tài liệu kỹ thuật đầy đủ: `REQUIREMENTS_CHECKLIST.md`, `ES6_USAGE.md`, `software_architechure_design.md`, `TEST_CASES.md` | Thư mục `docs/` | Kiểm tra nội dung 4 file tài liệu, đối chiếu tính khớp lệnh 100% với mã nguồn thực tế | IN PROGRESS |
 | I03 | Kịch bản bảo vệ, demo trực tiếp và ứng biến theo yêu cầu giảng viên | 4 điểm | Demo trực tiếp các luồng nghiệp vụ, giải thích bản chất kỹ thuật trong mã nguồn và sẵn sàng xử lý yêu cầu sửa/thêm chức năng ngay tại buổi bảo vệ | Kịch bản bảo vệ đồ án & cấu trúc mã nguồn mở rộng linh hoạt | Giảng viên yêu cầu đổi điều kiện lọc hoặc đổi luồng đặt lịch: sinh viên định vị đúng file, sửa và chạy lại thành công | NOT STARTED |
 | *Cộng Nhóm I* | *Tổng điểm Nhóm I* | *10 / 10 điểm* | | | | |
 

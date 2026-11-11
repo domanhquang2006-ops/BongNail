@@ -45,8 +45,8 @@ export const vi = {
   booking: {
     title: "Đặt lịch Làm đẹp",
     step1: "Chọn Dịch vụ",
-    step2: "Chọn Kỹ thuật viên",
-    step3: "Chọn Ngày & Khung giờ",
+    step2: "Chọn Ngày & Khung giờ",
+    step3: "Chọn Kỹ thuật viên",
     step4: "Thông tin Khách hàng",
     summary: "Tóm tắt Lịch hẹn",
     selectedServices: "Dịch vụ đã chọn",
