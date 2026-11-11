@@ -111,6 +111,31 @@ describe("bảng bình luận", () => {
     expect(onCountChange).toHaveBeenCalledWith(1);
   });
 
+  it("nhấn Enter gửi bình luận, Shift+Enter xuống dòng không gửi", async () => {
+    await mount([]);
+    const input = document.querySelector(".cm-input");
+    addComment.mockResolvedValue({ success: true, comment: comment("c1", { body: "Bình luận Enter", isMine: true, canDelete: true }) });
+
+    // Shift + Enter: không gửi
+    input.value = "Dòng 1";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true }));
+    await flush();
+    expect(addComment).not.toHaveBeenCalled();
+
+    // Enter trống: không gửi
+    input.value = "   ";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: false, bubbles: true }));
+    await flush();
+    expect(addComment).not.toHaveBeenCalled();
+
+    // Enter có nội dung: gửi bình luận
+    input.value = "Bình luận Enter";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: false, bubbles: true, cancelable: true }));
+    await flush();
+    expect(addComment).toHaveBeenCalledWith("p1", "Bình luận Enter", null);
+    expect(input.value).toBe("");
+  });
+
   it("gửi lỗi: hiện lời báo dưới ô nhập và giữ nội dung; lỗi cần đăng nhập thì mở hộp thoại đăng nhập", async () => {
     await mount([]);
     const input = document.querySelector(".cm-input");

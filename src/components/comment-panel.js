@@ -214,6 +214,17 @@ export function createCommentPanel({ postId, focusCommentId = null, isSignedIn, 
   input.addEventListener("input", () => {
     counter.textContent = `${input.value.length}/${COMMENT_MAX}`;
   });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      }
+    }
+  });
   // Chưa đăng nhập: chạm vào ô nhập mở hộp thoại đăng nhập thay vì cho gõ
   input.addEventListener("focus", async () => {
     if (isSignedIn()) return;
