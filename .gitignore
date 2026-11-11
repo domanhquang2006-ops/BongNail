@@ -3,8 +3,7 @@ node_modules/
 .pnpm-store/
 
 # Production build output
-dist/
-!apps/landing/dist/
+/dist/
 
 # Logs
 *.log

@@ -1,0 +1,6 @@
+# BongBeauty Luxury Salon Robots.txt
+User-agent: *
+Allow: /
+
+# Cấu hình Sitemap có thể bổ sung khi kích hoạt tên miền chính thức:
+# Sitemap: https://<domain-chinh-thuc>/sitemap.xml
