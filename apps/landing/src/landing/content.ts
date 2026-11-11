@@ -109,7 +109,7 @@ const lookbook = (assetId: string): ShowcaseCard => ({
   title: asset(assetId).title,
   image: asset(assetId).localPath,
   alt: asset(assetId).alt,
-  href: asset(assetId).sourceUrl,
+  href: '/lookbook/',
   meta: `Ảnh: ${asset(assetId).author} / ${asset(assetId).provider}`,
   metaHref: asset(assetId).authorUrl
 });

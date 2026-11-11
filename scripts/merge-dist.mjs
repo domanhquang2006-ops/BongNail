@@ -83,6 +83,12 @@ async function merge() {
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
+  <url>
+    <loc>${siteUrl}/lookbook/</loc>
+    <lastmod>${now}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
 </urlset>
 `;
   fs.writeFileSync(path.join(distDir, "sitemap.xml"), sitemapXml, "utf-8");
@@ -94,6 +100,7 @@ Allow: /
 Allow: /booking
 Allow: /team
 Allow: /explore
+Allow: /lookbook/
 Disallow: /admin/
 Disallow: /staff/
 Disallow: /me

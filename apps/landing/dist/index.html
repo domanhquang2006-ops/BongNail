@@ -15,69 +15,125 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BeautySalon",
-      "name": "BongBeauty Luxury Salon & Spa",
-      "url": "https://bongnail.pages.dev",
-      "image": "https://bongnail.pages.dev/media/samples/hero-editorial-still-life.jpg",
-      "telephone": "0901234567",
-      "priceRange": "$$",
-      "address": {
-        "@type": "PostalAddress",
-        "addressLocality": "Hà Nội",
-        "addressCountry": "VN"
-      },
-      "geo": {
-        "@type": "GeoCoordinates",
-        "latitude": 21.028511,
-        "longitude": 105.804817
-      },
-      "openingHoursSpecification": [
+      "@graph": [
         {
-          "@type": "OpeningHoursSpecification",
-          "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-          "opens": "09:00",
-          "closes": "20:00"
-        }
-      ],
-      "hasOfferCatalog": {
-        "@type": "OfferCatalog",
-        "name": "Dịch vụ Làm đẹp BongBeauty",
-        "itemListElement": [
-          {
-            "@type": "Offer",
-            "itemOffered": {
-              "@type": "Service",
-              "name": "Nghệ thuật Móng Haute Couture"
-            }
+          "@type": "BeautySalon",
+          "@id": "https://bongnail.pages.dev/#salon",
+          "name": "BongBeauty Luxury Salon & Spa",
+          "url": "https://bongnail.pages.dev",
+          "image": "https://bongnail.pages.dev/media/samples/hero-editorial-still-life.jpg",
+          "telephone": "0988123456",
+          "priceRange": "$$",
+          "currenciesAccepted": "VND",
+          "paymentAccepted": "Tiền mặt, Chuyển khoản VietQR, Thẻ",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Phố Vọng",
+            "addressLocality": "Hai Bà Trưng",
+            "addressRegion": "Hà Nội",
+            "postalCode": "100000",
+            "addressCountry": "VN"
           },
-          {
-            "@type": "Offer",
-            "itemOffered": {
-              "@type": "Service",
-              "name": "Gội đầu Dưỡng sinh Thảo dược"
-            }
+          "geo": {
+            "@type": "GeoCoordinates",
+            "latitude": 20.9983,
+            "longitude": 105.8427
           },
-          {
-            "@type": "Offer",
-            "itemOffered": {
-              "@type": "Service",
-              "name": "Chăm sóc & Phục hồi Da Chuyên sâu"
+          "openingHoursSpecification": [
+            {
+              "@type": "OpeningHoursSpecification",
+              "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+              "opens": "09:00",
+              "closes": "20:00"
+            }
+          ],
+          "hasOfferCatalog": {
+            "@type": "OfferCatalog",
+            "name": "Dịch vụ Làm đẹp BongBeauty",
+            "itemListElement": [
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Nghệ thuật Móng Haute Couture & Sơn Gel Hàn Quốc"
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Gội đầu Dưỡng sinh Canh thuốc Thảo dược Tươi"
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Chăm sóc & Phục hồi Móng Yếu Chuyên sâu"
+                }
+              }
+            ]
+          },
+          "potentialAction": {
+            "@type": "ReserveAction",
+            "target": {
+              "@type": "EntryPoint",
+              "urlTemplate": "https://bongnail.pages.dev/booking",
+              "inLanguage": "vi-VN"
+            },
+            "result": {
+              "@type": "Reservation",
+              "name": "Đặt lịch hẹn BongBeauty"
             }
           }
-        ]
-      },
-      "potentialAction": {
-        "@type": "ReserveAction",
-        "target": {
-          "@type": "EntryPoint",
-          "urlTemplate": "https://bongnail.pages.dev/booking",
-          "inLanguage": "vi-VN"
         },
-        "result": {
-          "@type": "Reservation",
-          "name": "Đặt lịch hẹn BongBeauty"
+        {
+          "@type": "FAQPage",
+          "@id": "https://bongnail.pages.dev/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Làm nail và gội đầu tại BongBeauty có cần đặt lịch trước không?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "BongBeauty khuyến khích quý khách đặt lịch trước qua website https://bongnail.pages.dev/booking để được giữ chỗ theo thời gian thực, không phải chờ đợi và được phục vụ chu đáo nhất."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "BongBeauty Salon có địa chỉ ở đâu và mở cửa những khung giờ nào?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Salon tọa lạc tại Phố Vọng, Hai Bà Trưng, Hà Nội. Mở cửa từ 09:00 đến 20:00 tất cả các ngày trong tuần (kể cả Thứ Bảy và Chủ Nhật)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Sơn gel và dịch vụ làm móng tại BongBeauty có an toàn cho móng mỏng yếu không?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "BongBeauty cam kết 100% sử dụng sơn gel hữu cơ nhập khẩu chính hãng từ Hàn Quốc và Nhật Bản, bền màu trên 4 tuần, không gây vàng móng hay mỏng yếu. Dụng cụ được tiệt trùng chuẩn y tế trước mỗi ca phục vụ."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Canh thuốc gội đầu dưỡng sinh của BongBeauty gồm những thành phần gì?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Canh thuốc dưỡng sinh độc quyền được nấu tươi mỗi ngày từ 100% thảo dược thiên nhiên: bồ kết nướng, sả chanh, vỏ bưởi, lá neem và hà thủ ô đỏ, giúp nuôi dưỡng da đầu và kích thích mọc tóc tự nhiên."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Làm thế nào để hủy hoặc đổi lịch hẹn tại BongBeauty?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Quý khách có thể tự tra cứu, đổi giờ hoặc hủy lịch hẹn hoàn toàn trực tuyến qua mã đặt lịch (Booking Code) tại mục Tra cứu lịch hẹn trên website."
+              }
+            }
+          ]
         }
-      }
+      ]
     }
     </script>
 
@@ -109,12 +165,12 @@
     />
     <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
     <link href="https://api.fontshare.com/v2/css?f[]=panchang@700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="/assets/main-CkYR_kuu.js"></script>
+    <script type="module" crossorigin src="/assets/main-C1OqOTmG.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-XKyaHtl9.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-react-C2ZZQvfb.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-lenis-C1NjUztu.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-gsap-BZVPcu9T.js">
-    <link rel="modulepreload" crossorigin href="/assets/Background-CvvvGmYk.js">
+    <link rel="modulepreload" crossorigin href="/assets/Background-ufxnsjpc.js">
     <link rel="stylesheet" crossorigin href="/assets/vendor-lenis-fOJvfYOR.css">
     <link rel="stylesheet" crossorigin href="/assets/Background-BMOm0sBY.css">
   </head>
