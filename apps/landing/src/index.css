@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Lenis-style tokens (đo từ lenis.dev) */
+  --font-anton: "Anton", sans-serif;
+  --font-panchang: "Panchang", sans-serif;
+  --font-roboto: "Roboto", sans-serif;
+
+  --color-primary: #000;
+  --color-secondary: #efefef;
+  --color-contrast: #ff98a2;
+  --color-pink: #ff98a2;
+  --color-grey: #b0b0b0;
+
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-in-out-quad: cubic-bezier(0.455, 0.03, 0.515, 0.955);
+
+  /* Breakpoint desktop của Lenis là 800px → variant dt: / max-dt: */
+  --breakpoint-dt: 800px;
+}
+
+/* Fluid layout: mọi kích thước = px thiết kế * --px (375px mobile / 1440px desktop) */
+:root {
+  --device-width: 375;
+  --device-height: 650;
+  --columns: 6;
+  --px: calc(100vw / var(--device-width));
+  --safe: calc(16 * var(--px));
+  --gap: calc(24 * var(--px));
+  --header-height: calc(56 * var(--px));
+  --layout-width: calc(100vw - 2 * var(--safe));
+  --column-width: calc((var(--layout-width) - (var(--columns) - 1) * var(--gap)) / var(--columns));
+}
+
+@media (min-width: 800px) {
+  :root {
+    --device-width: 1440;
+    --device-height: 816;
+    --columns: 12;
+    --safe: calc(40 * var(--px));
+  }
+}
+
+@utility layout-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  column-gap: var(--gap);
+  padding-inline: var(--safe);
+}
+
+/* Typography scale (mobile → desktop), giống class .h1/.h2/... của Lenis */
+@utility type-h1 {
+  font-family: var(--font-anton);
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 95%;
+  font-size: calc(56 * var(--px));
+  @media (min-width: 800px) { font-size: calc(160 * var(--px)); }
+}
+@utility type-h2 {
+  font-family: var(--font-anton);
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 100%;
+  font-size: calc(56 * var(--px));
+  @media (min-width: 800px) { line-height: 90%; font-size: calc(96 * var(--px)); }
+}
+@utility type-h3 {
+  font-family: var(--font-panchang);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 90%;
+  font-size: calc(20 * var(--px));
+  @media (min-width: 800px) { font-size: calc(52 * var(--px)); }
+}
+@utility type-h4 {
+  font-family: var(--font-panchang);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 100%;
+  font-size: calc(20 * var(--px));
+  @media (min-width: 800px) { font-size: calc(28 * var(--px)); }
+}
+@utility type-p {
+  font-family: var(--font-roboto);
+  font-weight: 500;
+  line-height: 125%;
+  font-size: calc(16 * var(--px));
+  @media (min-width: 800px) { line-height: 133%; font-size: calc(18 * var(--px)); }
+}
+@utility type-p-l {
+  font-family: var(--font-roboto);
+  font-weight: 500;
+  line-height: 100%;
+  font-size: calc(32 * var(--px));
+  @media (min-width: 800px) { font-size: calc(64 * var(--px)); }
+}
+@utility type-p-s {
+  font-family: var(--font-roboto);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 100%;
+  font-size: calc(14 * var(--px));
+  @media (min-width: 800px) { line-height: 114%; }
+}
+@utility type-p-xs {
+  font-family: var(--font-roboto);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 100%;
+  font-size: calc(12 * var(--px));
+  @media (min-width: 800px) { line-height: 113%; }
+}
+@utility type-cta {
+  font-family: var(--font-roboto);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 200%;
+  font-size: calc(14 * var(--px));
+}
+
+/* Link underline: vào từ trái, ra về phải (giống .link của Lenis) */
+@utility link-underline {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background-color: currentColor;
+    transform-origin: 0 100%;
+    transition: transform 0.6s var(--ease-out-expo);
+  }
+  &:not(:hover)::after {
+    transform-origin: 100% 100%;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes scroll-hint {
+  50% { transform: scaleY(1.5); }
+}
+
+/* ---------- View Transitions (Lookbook) — thông số đo từ /showcase của Lenis ---------- */
+
+/* Chuyển trang (trang chủ ↔ /lookbook/): header giữ nguyên nhờ view-transition-name: site-header */
+@view-transition {
+  navigation: auto;
+}
+
+@keyframes card-fade {
+  0% { opacity: 0; transform: translateY(16px); }
+}
+
+/* Khi lọc / tải thêm: card cũ mờ đi 0.15s, card mới hiện 0.5s sau 0.15s */
+::view-transition-old(*.card-exit) {
+  animation: 0.15s ease-in 0s 1 reverse both card-fade;
+}
+::view-transition-new(*.card-enter) {
+  animation: 0.5s var(--ease-out-expo) 0.15s both card-fade;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+:root {
+  --color-gold: #C5A880;
+  --color-gold-light: #E8DFD8;
+  --color-gold-dark: #8A6D3B;
+  --color-charcoal: #1A1A1A;
+  --color-charcoal-dark: #121212;
+  --color-cream: #FAF7F2;
+  --color-ivory: #FDFBF7;
+  --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-charcoal-dark);
+  color: #F3F4F6;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Custom Scrollbar for Landing Page */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #121212;
+}
+::-webkit-scrollbar-thumb {
+  background: #333333;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gold);
+}

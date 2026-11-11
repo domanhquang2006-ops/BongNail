@@ -4,6 +4,7 @@ node_modules/
 
 # Production build output
 dist/
+!apps/landing/dist/
 
 # Logs
 *.log
@@ -12,6 +13,7 @@ dist/
 .DS_Store
 Thumbs.db
 .vscode/
+.claude/
 # Environment and secrets
 .env
 .env.*
