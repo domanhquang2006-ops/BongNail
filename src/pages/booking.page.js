@@ -888,13 +888,17 @@ export class BookingPageController {
   }
 
   /**
-   * Chọn một kỹ thuật viên
+   * Chọn / Bỏ chọn một kỹ thuật viên
    * @param {string} staffId 
    */
   selectStaff(staffId) {
-    this.state.staffId = staffId;
+    if (this.state.staffId === staffId && staffId !== "any") {
+      this.state.staffId = "any";
+    } else {
+      this.state.staffId = staffId;
+    }
     this.dom.staffContainer.querySelectorAll(".staff-card").forEach((card) => {
-      card.classList.toggle("is-selected", card.dataset.staffId === staffId);
+      card.classList.toggle("is-selected", card.dataset.staffId === this.state.staffId);
     });
     this.refreshTimeSlots();
     this.updateSummary();
@@ -903,7 +907,10 @@ export class BookingPageController {
   /** Vẽ lịch tháng (tuần bắt đầu Thứ Hai). Ngày trước hôm nay và sau giới hạn đặt trước bị khóa. */
   renderCalendar() {
     const host = this.dom.calendar;
-    if (!host || !this.calMonth) return;
+    if (!host) return;
+    if (!this.calMonth) {
+      this.calMonth = (this.state.date || this.getTodayDateString()).slice(0, 7);
+    }
     const min = this.getTodayDateString();
     const max = this.getMaxBookingDate();
     const [y, m] = this.calMonth.split("-").map(Number);
@@ -963,7 +970,20 @@ export class BookingPageController {
       }
       const day = e.target.closest("[data-date]");
       if (day && !day.disabled) {
-        this.dom.dateInput.value = day.dataset.date;
+        const clickedDate = day.dataset.date;
+        if (this.state.date === clickedDate) {
+          // Bấm lần 2 vào ngày đang chọn => Bỏ chọn ngày
+          this.state.date = null;
+          this.state.startTime = null;
+          this.state.endTime = null;
+          if (this.dom.dateInput) this.dom.dateInput.value = "";
+          this.renderCalendar();
+          this.refreshTimeSlots();
+          this.renderStaffOptions();
+          this.updateSummary();
+          return;
+        }
+        this.dom.dateInput.value = clickedDate;
         this.dom.dateInput.dispatchEvent(new Event("change"));
       }
     });
@@ -972,8 +992,18 @@ export class BookingPageController {
 
     this.dom.dateInput.addEventListener("change", (e) => {
       const picked = e.target.value;
+      if (!picked) {
+        this.state.date = null;
+        this.state.startTime = null;
+        this.state.endTime = null;
+        this.renderCalendar();
+        this.refreshTimeSlots();
+        this.renderStaffOptions();
+        this.updateSummary();
+        return;
+      }
       // Người dùng gõ/chọn ngoài khoảng cho phép (quá khứ hoặc quá xa) => đưa về ngày hợp lệ gần nhất
-      if (!picked || picked < this.dom.dateInput.min) {
+      if (picked < this.dom.dateInput.min) {
         e.target.value = this.dom.dateInput.min;
       } else if (picked > this.dom.dateInput.max) {
         e.target.value = this.dom.dateInput.max;
@@ -996,6 +1026,18 @@ export class BookingPageController {
     this.renderCalendar(); // đổi dịch vụ, thợ hoặc dữ liệu lịch kín thì ngày khóa cũng tính lại
     if (!this.dom.slotsContainer) return;
     this.dom.slotsContainer.innerHTML = "";
+
+    if (!this.state.date) {
+      this.state.startTime = null;
+      this.state.endTime = null;
+      if (this.dom.slotsNotice) this.dom.slotsNotice.classList.add("d-none");
+      this.dom.slotsContainer.innerHTML = `
+        <div class="text-muted" style="grid-column: 1 / -1; padding: var(--space-4); text-align: center;">
+          Vui lòng chọn ngày hẹn trên lịch để hiển thị các khung giờ còn trống.
+        </div>
+      `;
+      return;
+    }
 
     const selectedIds = Array.from(this.state.selectedServiceIds);
     const { totalDuration } = pricingService.calculateTotals(selectedIds);
@@ -1064,23 +1106,29 @@ export class BookingPageController {
         btn.disabled = true;
       } else {
         btn.addEventListener("click", () => {
-          this.state.startTime = slot.time;
-          this.state.endTime = slot.endTime;
+          if (this.state.startTime === slot.time) {
+            // Click lần 2 vào khung giờ đang chọn => Bỏ chọn giờ
+            this.state.startTime = null;
+            this.state.endTime = null;
+          } else {
+            this.state.startTime = slot.time;
+            this.state.endTime = slot.endTime;
 
-          // Nếu thợ hiện tại đang chọn không rảnh ở khung giờ này, tự động chuyển về "any"
-          if (this.state.staffId && this.state.staffId !== "any") {
-            const stfSlots = availabilityEngine.generateSlots({
-              date: this.state.date,
-              totalDuration: duration,
-              staffId: this.state.staffId,
-              serviceIds: selectedIds
-            });
-            const match = stfSlots.find((s) => s.time === slot.time);
-            if (!match || !match.available) {
-              const prevStaff = store.staff.getById(this.state.staffId);
-              const staffName = prevStaff ? (prevStaff.fullName || prevStaff.name) : "Chuyên viên";
-              this.state.staffId = "any";
-              toast.info(`Đã chuyển sang chuyên viên linh hoạt do ${staffName} bận ca ${slot.time}.`);
+            // Nếu thợ hiện tại đang chọn không rảnh ở khung giờ này, tự động chuyển về "any"
+            if (this.state.staffId && this.state.staffId !== "any") {
+              const stfSlots = availabilityEngine.generateSlots({
+                date: this.state.date,
+                totalDuration: duration,
+                staffId: this.state.staffId,
+                serviceIds: selectedIds
+              });
+              const match = stfSlots.find((s) => s.time === slot.time);
+              if (!match || !match.available) {
+                const prevStaff = store.staff.getById(this.state.staffId);
+                const staffName = prevStaff ? (prevStaff.fullName || prevStaff.name) : "Chuyên viên";
+                this.state.staffId = "any";
+                toast.info(`Đã chuyển sang chuyên viên linh hoạt do ${staffName} bận ca ${slot.time}.`);
+              }
             }
           }
 
@@ -1151,10 +1199,12 @@ export class BookingPageController {
     }
 
     if (this.dom.summaryDateTime) {
-      if (this.state.startTime) {
+      if (this.state.date && this.state.startTime) {
         this.dom.summaryDateTime.textContent = `${this.state.startTime} - ${this.state.endTime || ""} (${formatDate(this.state.date)})`;
-      } else {
+      } else if (this.state.date) {
         this.dom.summaryDateTime.textContent = `${formatDate(this.state.date)} (Chưa chọn giờ)`;
+      } else {
+        this.dom.summaryDateTime.textContent = "Chưa chọn ngày & giờ";
       }
     }
 
