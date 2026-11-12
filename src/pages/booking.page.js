@@ -67,7 +67,9 @@ export class BookingPageController {
       // Voucher khách chọn từ ví (mã); không lưu vào bản nháp vì ví có thể đổi, server luôn tính lại mức giảm
       voucherCode: null,
       // Hình thức thanh toán để giữ chỗ: "deposit" (cọc theo %) hoặc "full" (trả đủ); không lưu vào bản nháp
-      paymentOption: "deposit"
+      paymentOption: "deposit",
+      // Khung giờ đang chọn thuộc thợ đang kín lịch liên tiếp: chỉ để hiện lưu ý (không chặn đặt)
+      busyNote: false
     };
     this.vouchers = [];
     this.voucherSignature = "";
@@ -557,6 +559,8 @@ export class BookingPageController {
     this.dom.dateInput = document.getElementById("booking-date-input");
     this.dom.slotsContainer = document.getElementById("time-slots-container");
     this.dom.slotsNotice = document.getElementById("time-slots-notice");
+    this.dom.busyNote = document.getElementById("busy-note");
+    this.dom.summaryBusy = document.getElementById("summary-busy");
 
     // Form inputs
     this.dom.inputName = document.getElementById("cust-name");
@@ -1047,10 +1051,22 @@ export class BookingPageController {
   /**
    * Làm mới danh sách khung giờ trống (Availability Engine)
    */
+  /** Dòng lưu ý "thợ đang kín lịch liên tiếp" dưới lưới giờ và trong thẻ tóm tắt (cùng nội dung, cùng cờ) */
+  renderBusyNote() {
+    const text = t("booking.busyNote");
+    [this.dom.busyNote, this.dom.summaryBusy].forEach((el) => {
+      if (!el) return;
+      el.textContent = this.state.busyNote ? text : "";
+      el.classList.toggle("d-none", !this.state.busyNote);
+    });
+  }
+
   refreshTimeSlots() {
     this.renderCalendar(); // đổi dịch vụ, thợ hoặc dữ liệu lịch kín thì ngày khóa cũng tính lại
     if (!this.dom.slotsContainer) return;
     this.dom.slotsContainer.innerHTML = "";
+    this.state.busyNote = false; // tính lại ở dưới khi đã biết slot đang chọn
+    this.renderBusyNote();
 
     if (!this.state.date) {
       this.state.startTime = null;
@@ -1119,13 +1135,20 @@ export class BookingPageController {
       }
     }
 
+    // Lưu ý thợ đang kín lịch liên tiếp: chỉ khi khung giờ đang chọn thuộc diện đó
+    this.state.busyNote = Boolean(this.state.startTime && slots.find((s) => s.time === this.state.startTime)?.crowded);
+    this.renderBusyNote();
+
     slots.forEach((slot) => {
       const isSelected = this.state.startTime === slot.time;
+      const isBusy = slot.available && slot.crowded;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `time-slot-btn ${isSelected ? "is-selected" : ""}`;
+      btn.className = `time-slot-btn ${isSelected ? "is-selected" : ""}${isBusy ? " is-busy" : ""}`;
       btn.textContent = slot.time;
-      btn.title = slot.available ? `Thời gian kết thúc dự kiến: ${slot.endTime}` : (slot.reason === "ALREADY_BOOKED" ? "Đã có khách đặt" : "Không khả dụng");
+      btn.title = slot.available
+        ? `Thời gian kết thúc dự kiến: ${slot.endTime}${isBusy ? ` — ${t("booking.busyHint")}` : ""}`
+        : (slot.reason === "ALREADY_BOOKED" ? "Đã có khách đặt" : "Không khả dụng");
 
       if (!slot.available) {
         btn.disabled = true;

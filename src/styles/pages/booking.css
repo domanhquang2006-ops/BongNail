@@ -1166,3 +1166,26 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* ===== U1-c: cột các bước không nở theo hàng thợ cuộn ngang (trên điện thoại trang bị rộng hơn màn hình) ===== */
 .booking-layout > * { min-width: 0; }
+
+/* Cảnh báo mềm: thợ đang kín lịch liên tiếp quanh khung giờ (không chặn đặt) */
+.time-slot-btn { position: relative; }
+.time-slot-btn.is-busy:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+.busy-note {
+  margin: var(--space-3, 12px) 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid #f59e0b;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--lux-text-primary);
+  font-size: var(--font-size-xs, 12px);
+  line-height: 1.5;
+}

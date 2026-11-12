@@ -91,6 +91,65 @@ describe("availabilityEngine", () => {
     expect(noBuffer.available).toBe(true);
   });
 
+  describe("cảnh báo thợ kín lịch liên tiếp (crowded)", () => {
+    const hhmm = (s, e) => ({ startTime: s, endTime: e });
+    const params = { date: NEXT_WED, totalDuration: 60, staffId: "stf_002", serviceIds: ["srv_001"] };
+
+    /** Giả lập các lịch đã có của thợ trong ngày và đệm 0 để dễ dựng chuỗi nối liền */
+    function slotsWith(appointments) {
+      const base = store.getSettings();
+      const settingsSpy = vi.spyOn(store, "getSettings").mockReturnValue({ ...base, bufferTime: 0 });
+      const aptSpy = vi.spyOn(store.appointments, "getByStaffAndDate").mockReturnValue(appointments);
+      try {
+        return availabilityEngine.generateSlots(params);
+      } finally {
+        settingsSpy.mockRestore();
+        aptSpy.mockRestore();
+      }
+    }
+
+    it("countAdjacentChain: nối liền phía trước, phía sau, hai phía; hở quá 15 phút thì ngắt", () => {
+      const chain = (apts, s, e) => availabilityEngine.countAdjacentChain(apts, s, e);
+      const m = (t) => availabilityEngine.timeToMinutes(t);
+      expect(chain([], m("12:00"), m("13:00"))).toBe(0);
+      expect(chain([hhmm("11:00", "12:00")], m("12:00"), m("13:00"))).toBe(1);
+      expect(chain([hhmm("13:00", "14:00")], m("12:00"), m("13:00"))).toBe(1);
+      expect(chain([hhmm("11:00", "12:00"), hhmm("13:00", "14:00")], m("12:00"), m("13:00"))).toBe(2);
+      expect(chain([hhmm("11:00", "11:50")], m("12:00"), m("13:00"))).toBe(1); // hở 10 phút vẫn nối liền
+      expect(chain([hhmm("11:00", "11:30")], m("12:00"), m("13:00"))).toBe(0); // hở 30 phút thì không
+      expect(chain([hhmm("09:00", "10:00"), hhmm("10:30", "11:30"), hhmm("11:30", "12:30")], m("12:30"), m("13:30"))).toBe(2); // đứt ở chỗ hở 30 phút
+    });
+
+    it("đã có 3 lịch nối liền thì slot kế tiếp là crowded; mới có 2 lịch thì không", () => {
+      const three = [hhmm("13:00", "14:00"), hhmm("14:00", "15:00"), hhmm("15:00", "16:00")];
+      const slot = slotsWith(three).find((s) => s.time === "16:00");
+      expect(slot.available).toBe(true);
+      expect(slot.busyChain).toBe(3);
+      expect(slot.crowded).toBe(true);
+
+      const two = slotsWith(three.slice(0, 2)).find((s) => s.time === "15:00");
+      expect(two.busyChain).toBe(2);
+      expect(two.crowded).toBe(false);
+    });
+
+    it("slot nằm giữa hai nhóm lịch: chuỗi trước và sau cộng lại; khoảng hở lớn thì không crowded", () => {
+      const around = [hhmm("11:00", "12:00"), hhmm("12:00", "13:00"), hhmm("14:00", "15:00"), hhmm("15:00", "16:00")];
+      const mid = slotsWith(around).find((s) => s.time === "13:00");
+      expect(mid.busyChain).toBe(4);
+      expect(mid.crowded).toBe(true);
+
+      const apart = slotsWith([hhmm("09:00", "10:00"), hhmm("10:30", "11:30"), hhmm("11:30", "12:30")]).find((s) => s.time === "13:00");
+      expect(apart.crowded).toBe(false);
+    });
+
+    it("slot không khả dụng không có cờ crowded", () => {
+      const three = [hhmm("13:00", "14:00"), hhmm("14:00", "15:00"), hhmm("15:00", "16:00")];
+      const booked = slotsWith(three).find((s) => s.time === "14:00");
+      expect(booked.available).toBe(false);
+      expect(booked.crowded).toBeFalsy();
+    });
+  });
+
   it("ngày nghỉ của thợ (stf_003 nghỉ Chủ nhật) không có slot trống", () => {
     const slots = availabilityEngine.generateSlots({ date: "2026-11-08", totalDuration: 60, staffId: "stf_003", serviceIds: ["srv_004"] });
     expect(slots.every((s) => !s.available)).toBe(true);

@@ -8,6 +8,11 @@
 import { store } from "../core/store.js";
 import { getSalonNow, dayOfWeekOf } from "../utils/helpers.js";
 
+/** Thợ đã có từ ngần này lịch NỐI LIỀN quanh khung giờ thì coi là "đang kín lịch liên tiếp" (khách này sẽ là lịch kế tiếp) */
+export const BUSY_CHAIN_MIN = 3;
+/** Hai lịch cách nhau không quá ngần này phút (tính từ lúc kết thúc lịch trước đến lúc bắt đầu lịch sau) thì coi là nối liền */
+export const BUSY_GAP_MINUTES = 15;
+
 export class AvailabilityEngine {
   /**
    * Chuyển đổi chuỗi giờ "HH:mm" thành số phút tính từ 00:00 (ví dụ: "09:30" -> 570)
@@ -42,6 +47,37 @@ export class AvailabilityEngine {
    */
   isOverlapping(newStart, newEnd, existingStart, existingEnd) {
     return newStart < existingEnd && newEnd > existingStart;
+  }
+
+  /**
+   * Đếm số lịch đã có của một thợ NỐI LIỀN ngay trước và ngay sau khoảng [startMins, endMins):
+   * lần lượt đi tới/lui qua các lịch có khoảng hở không quá maxGap phút. Dùng để cảnh báo khách khi thợ đang kín lịch liên tiếp.
+   * @param {Array<{ startTime: string, endTime: string }>} appointments Lịch đã có của thợ trong ngày
+   * @param {number} startMins
+   * @param {number} endMins
+   * @param {number} [maxGap]
+   * @returns {number}
+   */
+  countAdjacentChain(appointments, startMins, endMins, maxGap = BUSY_GAP_MINUTES) {
+    const list = (appointments || [])
+      .map((apt) => ({ s: this.timeToMinutes(apt.startTime), e: this.timeToMinutes(apt.endTime) }))
+      .sort((a, b) => a.s - b.s);
+    let count = 0;
+    let cursor = endMins; // chuỗi phía sau
+    for (const apt of list) {
+      if (apt.s >= cursor && apt.s - cursor <= maxGap) {
+        count += 1;
+        cursor = apt.e;
+      }
+    }
+    cursor = startMins; // chuỗi phía trước
+    for (const apt of [...list].reverse()) {
+      if (apt.e <= cursor && cursor - apt.e <= maxGap) {
+        count += 1;
+        cursor = apt.s;
+      }
+    }
+    return count;
   }
 
   /**
@@ -142,6 +178,7 @@ export class AvailabilityEngine {
       // Kiểm tra xem có ít nhất một kỹ thuật viên trống lịch ở khung giờ này không
       let isAvailableForAnyStaff = false;
       let matchedStaffId = null;
+      let matchedChain = 0;
       let failReason = null;
 
       for (const staff of candidateStaffList) {
@@ -188,6 +225,7 @@ export class AvailabilityEngine {
         // Thợ này hoàn toàn trống lịch ở slot này!
         isAvailableForAnyStaff = true;
         matchedStaffId = staff.id;
+        matchedChain = this.countAdjacentChain(existingAppointments, startMins, endMins);
         failReason = null;
         break; // Dừng tìm khi đã có ít nhất một thợ nhận được
       }
@@ -197,7 +235,10 @@ export class AvailabilityEngine {
         endTime: endTimeStr,
         available: isAvailableForAnyStaff,
         reason: failReason,
-        assignedStaffId: matchedStaffId
+        assignedStaffId: matchedStaffId,
+        // Số lịch nối liền quanh slot của thợ được gán, và cờ "đang kín lịch liên tiếp" (chỉ để cảnh báo, không chặn đặt)
+        busyChain: matchedChain,
+        crowded: isAvailableForAnyStaff && matchedChain >= BUSY_CHAIN_MIN
       });
     }
 

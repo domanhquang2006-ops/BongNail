@@ -212,6 +212,7 @@
             <label class="form-label" data-i18n="booking.selectTime">Chọn khung giờ còn trống</label>
             <p id="time-slots-notice" class="text-muted" style="font-size: var(--font-size-xs); margin-bottom: var(--space-3);"></p>
             <div id="time-slots-container" class="time-slots-grid"></div>
+            <p id="busy-note" class="busy-note d-none" role="status"></p>
             <span class="form-error-msg" id="err-time"></span>
           </div>
         </article>
@@ -291,6 +292,7 @@
               <span class="summary-label">Thời gian:</span>
               <strong id="summary-datetime" class="summary-value">--</strong>
             </div>
+            <p id="summary-busy" class="busy-note d-none"></p>
           </div>
 
           <!-- Voucher (chỉ chế độ Supabase; booking.page.js điền nội dung) -->

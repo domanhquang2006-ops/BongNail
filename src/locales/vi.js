@@ -58,6 +58,8 @@ export const vi = {
     selectDate: "Chọn ngày hẹn",
     selectTime: "Chọn khung giờ còn trống",
     slotsEstimateNotice: "Khung giờ ước lượng theo ca 30 phút. Quý khách có thể chọn giờ trước hoặc chọn thêm dịch vụ ở Bước 1.",
+    busyNote: "Chuyên viên đang nhận nhiều khách liên tiếp quanh giờ này nên buổi hẹn có thể bắt đầu trễ vài phút. Bạn vẫn đặt được, hoặc chọn khung giờ khác để chắc giờ hơn.",
+    busyHint: "Chuyên viên đang kín lịch liên tiếp, có thể bắt đầu trễ vài phút",
     customerName: "Họ và tên khách hàng",
     phone: "Số điện thoại liên hệ",
     email: "Email (không bắt buộc)",
