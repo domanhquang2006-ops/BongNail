@@ -1,5 +1,22 @@
 import { describe, it, expect } from "vitest";
-import { buildQrUrl, describePayment, formatCountdown, isPaymentEnabled } from "../src/services/payment.service.js";
+import { buildQrUrl, computeDepositAmount, describePayment, formatCountdown, isPaymentEnabled } from "../src/services/payment.service.js";
+
+describe("computeDepositAmount (cùng công thức làm tròn với create_booking ở server)", () => {
+  it("làm tròn LÊN 1.000 ₫ và không vượt tổng", () => {
+    expect(computeDepositAmount(250000, 50)).toBe(125000);
+    expect(computeDepositAmount(230000, 30)).toBe(69000);
+    expect(computeDepositAmount(125000, 30)).toBe(38000); // 37.500 làm tròn lên
+    expect(computeDepositAmount(125000, 50)).toBe(63000); // 62.500 làm tròn lên
+    expect(computeDepositAmount(1500, 100)).toBe(1500); // không vượt tổng
+    expect(computeDepositAmount(500, 50)).toBe(500); // làm tròn lên 1.000 nhưng bị chặn bởi tổng
+  });
+
+  it("đầu vào không hợp lệ ra 0", () => {
+    expect(computeDepositAmount(0, 50)).toBe(0);
+    expect(computeDepositAmount(250000, 0)).toBe(0);
+    expect(computeDepositAmount(undefined, undefined)).toBe(0);
+  });
+});
 
 describe("isPaymentEnabled", () => {
   it("cần đủ tỷ lệ cọc > 0, ngân hàng và số tài khoản", () => {

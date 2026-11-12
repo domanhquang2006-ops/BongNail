@@ -88,6 +88,16 @@ export async function setRole(ctx, email, role, staffId = null) {
   if (res.status >= 300 || !res.json?.length) throw new Error(`Không đặt được vai trò cho ${email}: ${res.status} ${JSON.stringify(res.json)}`);
 }
 
+/** Ghim chính sách cọc/giữ chỗ cho test tích hợp (các bộ test kiểm công thức với 30% và 15 phút, độc lập mức mặc định của salon) */
+export async function pinTestPolicy(ctx, { depositPercent = 30, holdMinutes = 15 } = {}) {
+  const res = await service(ctx, "salon_settings?id=eq.salon_default", {
+    method: "PATCH",
+    body: { deposit_percent: depositPercent, hold_minutes: holdMinutes },
+    prefer: "return=minimal"
+  });
+  if (res.status >= 300) throw new Error(`Không ghim được chính sách cọc thử: ${res.status}`);
+}
+
 /** Cấu hình ngân hàng thử để bật cọc (đặt lịch có cọc, SePay khớp mã) */
 export async function ensureBankSettings(ctx) {
   const res = await service(ctx, "salon_settings?id=eq.salon_default", {

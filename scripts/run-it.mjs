@@ -6,7 +6,7 @@
  * Không đụng Supabase thật. Tài khoản test tách khỏi tài khoản đăng nhập tay (admin@/staff@/customer@).
  */
 import { spawn } from "node:child_process";
-import { MANUAL_ACCOUNTS, localStatus, ensureUser, login, service, setRole, ensureBankSettings } from "./local-env.mjs";
+import { MANUAL_ACCOUNTS, localStatus, ensureUser, login, service, setRole, ensureBankSettings, pinTestPolicy } from "./local-env.mjs";
 
 const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions", "ratings", "chat", "e2ee-keys"];
 const wanted = process.argv.slice(2);
@@ -26,6 +26,7 @@ for (const [key, email] of Object.entries(EMAIL)) await ensureUser(ctx, email, `
 await setRole(ctx, EMAIL.admin, "admin");
 for (const email of [EMAIL.customer, EMAIL.staff, EMAIL.staff2]) await setRole(ctx, email, "customer");
 await ensureBankSettings(ctx);
+await pinTestPolicy(ctx); // 30% và 15 phút trong lúc chạy test; trả về mặc định của salon (50% và 5 phút) ở cuối
 
 // Tài khoản nhân viên đăng nhập tay giữ hồ sơ thợ của nó; bộ test staff cần tự gắn hồ sơ thợ cho tài khoản test nên tạm gỡ rồi gắn lại ở cuối
 const manualStaff = MANUAL_ACCOUNTS.find((a) => a.role === "staff");
@@ -105,6 +106,7 @@ for (const name of suites) {
 }
 
 if (manualStaffExists) await setRole(ctx, manualStaff.email, "staff", manualStaff.staffId);
+await pinTestPolicy(ctx, { depositPercent: 50, holdMinutes: 5 });
 
 console.log("\n=== Tổng kết ===");
 for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name.padEnd(14)} ${r.summary}`);

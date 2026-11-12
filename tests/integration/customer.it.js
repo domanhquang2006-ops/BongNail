@@ -264,3 +264,60 @@ describe("KHÁCH — thanh toán SePay (webhook)", () => {
     expect(stranger.result).toBe("unmatched");
   });
 });
+
+describe("KHÁCH — chọn hình thức thanh toán để giữ chỗ (cọc % hoặc trả đủ)", () => {
+  const patchSettings = (body) => rest("salon_settings?id=eq.salon_default", { method: "PATCH", body });
+  const created = [];
+  // Giới hạn 3 lịch chờ cọc mỗi SĐT: hủy các lịch chờ của các test trước để không chạm giới hạn này
+  const releaseHolds = () => rest(`appointments?phone=eq.${PHONE}&status=eq.pending`, { method: "PATCH", body: { status: "cancelled", cancellation_reason: "dọn test" } });
+
+  it("mặc định cọc theo %, giữ chỗ theo hold_minutes; paymentOption=full thì cần thanh toán đủ tổng", async () => {
+    await releaseHolds();
+    expect((await patchSettings({ deposit_percent: 50, hold_minutes: 5 })).status).toBeLessThan(300);
+    try {
+      const dep = await bookingService.createBooking(base({ startTime: "15:00", paymentOption: "deposit", idempotencyKey: key() }));
+      expect(dep.success, dep.message).toBe(true);
+      created.push(dep.appointment.bookingCode);
+      expect(dep.appointment.depositAmount).toBe(125000); // 50% của 250.000
+      const heldMs = new Date(dep.appointment.paymentExpiresAt).getTime() - Date.now();
+      expect(heldMs).toBeGreaterThan(4 * 60 * 1000);
+      expect(heldMs).toBeLessThanOrEqual(5 * 60 * 1000 + 5000); // giữ chỗ 5 phút
+
+      const full = await bookingService.createBooking(base({ startTime: "16:00", paymentOption: "full", idempotencyKey: key() }));
+      expect(full.success, full.message).toBe(true);
+      created.push(full.appointment.bookingCode);
+      expect(full.appointment.totalPrice).toBe(250000);
+      expect(full.appointment.depositAmount).toBe(250000); // trả đủ
+      expect(describePayment(full.appointment).state).toBe("awaiting");
+
+      // Trả đủ: chuyển 50% thì CHƯA đủ; chuyển nốt thì xác nhận và đánh dấu đã thanh toán đủ
+      const accountNumber = store.getSettings().bankAccount;
+      const txId = Number(`${Date.now()}`.slice(-9)) + 50;
+      const half = await webhook({ id: txId, transferType: "in", transferAmount: 125000, accountNumber, content: full.appointment.bookingCode });
+      expect(half.result).toBe("underpaid");
+      let look = (await bookingService.lookupBooking(full.appointment.bookingCode)).appointment;
+      expect(look.status).toBe("pending");
+      const rest2 = await webhook({ id: txId + 1, transferType: "in", transferAmount: 125000, accountNumber, content: full.appointment.bookingCode });
+      expect(rest2.result).toBe("applied");
+      look = (await bookingService.lookupBooking(full.appointment.bookingCode)).appointment;
+      expect(look.status).toBe("confirmed");
+      expect(look.paymentStatus).toBe("paid");
+      expect(look.paidAmount).toBe(250000);
+    } finally {
+      for (const code of created) await bookingService.customerCancelAppointment({ bookingCode: code, reason: "dọn test" });
+      await patchSettings({ deposit_percent: 30, hold_minutes: 15 });
+    }
+  });
+
+  it("gửi lại cùng khóa chống trùng không đổi lịch cũ sang hình thức khác", async () => {
+    await releaseHolds();
+    const idem = key();
+    const first = await bookingService.createBooking(base({ startTime: "17:00", paymentOption: "deposit", idempotencyKey: idem }));
+    expect(first.success, first.message).toBe(true);
+    const retry = await bookingService.createBooking(base({ startTime: "17:00", paymentOption: "full", idempotencyKey: idem }));
+    expect(retry.success).toBe(true);
+    expect(retry.appointment.id).toBe(first.appointment.id);
+    expect(retry.appointment.depositAmount).toBe(first.appointment.depositAmount);
+    await bookingService.customerCancelAppointment({ bookingCode: first.appointment.bookingCode, reason: "dọn test" });
+  });
+});

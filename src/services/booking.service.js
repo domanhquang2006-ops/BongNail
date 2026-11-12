@@ -66,6 +66,7 @@ class BookingService {
         notes: bookingData.notes || "",
         idempotencyKey: bookingData.idempotencyKey || null,
         ...(bookingData.voucherCode ? { voucherCode: bookingData.voucherCode } : {}), // server tự tính lại mức giảm
+        paymentOption: bookingData.paymentOption === "full" ? "full" : "deposit", // trả đủ ngay hay chỉ cọc theo %
         skipDeposit: options.asAdmin === true
       });
 

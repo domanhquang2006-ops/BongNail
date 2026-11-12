@@ -21,6 +21,17 @@ export function isPaymentEnabled(settings = {}) {
 }
 
 /**
+ * Số tiền cọc theo phần trăm: làm tròn LÊN 1.000 ₫ và không vượt tổng (cùng công thức với create_booking ở server,
+ * để giá hiển thị khớp giá server tính).
+ * @param {number} total
+ * @param {number} percent
+ */
+export function computeDepositAmount(total, percent) {
+  const t = Math.max(0, Math.round(Number(total) || 0));
+  return Math.min(t, Math.ceil((t * (Number(percent) || 0)) / 100 / 1000) * 1000);
+}
+
+/**
  * Dựng URL ảnh QR VietQR (SePay): acc, bank, amount, des
  * @param {{ bankName: string, bankAccount: string, amount: number, content: string }} params
  * @returns {string}

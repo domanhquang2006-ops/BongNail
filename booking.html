@@ -300,6 +300,20 @@
             <p id="voucher-hint" class="text-muted" style="font-size: var(--font-size-xs); margin: 4px 0 0;"></p>
           </div>
 
+          <!-- Hình thức thanh toán để giữ chỗ (chỉ khi salon bật thanh toán online; booking.page.js điền nội dung) -->
+          <div id="pay-option-box" class="d-none" style="margin: var(--space-3) 0;">
+            <p class="summary-label" style="margin: 0 0 4px;">Hình thức thanh toán để giữ chỗ</p>
+            <label style="display: flex; gap: 8px; align-items: center; margin-bottom: 4px; cursor: pointer;">
+              <input type="radio" name="pay-option" value="deposit" checked>
+              <span id="pay-option-deposit-label"></span>
+            </label>
+            <label style="display: flex; gap: 8px; align-items: center; cursor: pointer;">
+              <input type="radio" name="pay-option" value="full">
+              <span id="pay-option-full-label"></span>
+            </label>
+            <p id="pay-option-hint" class="text-muted" style="font-size: var(--font-size-xs); margin: 4px 0 0;"></p>
+          </div>
+
           <!-- Tổng thời gian và tổng tiền -->
           <div class="summary-totals-block">
             <div class="d-flex justify-between align-center summary-row">

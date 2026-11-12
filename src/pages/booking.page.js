@@ -29,6 +29,7 @@ import { createRatingSummary } from "../components/star-rating.js";
 import { openVoucherWallet } from "./voucher-wallet.ui.js";
 import {
   isPaymentEnabled,
+  computeDepositAmount,
   buildQrUrl,
   describePayment,
   formatCountdown,
@@ -64,7 +65,9 @@ export class BookingPageController {
       // Khóa chống gửi trùng: sinh khi bấm đặt lịch, giữ cùng bản nháp; đổi nội dung đặt thì bỏ khóa
       idempotencyKey: null,
       // Voucher khách chọn từ ví (mã); không lưu vào bản nháp vì ví có thể đổi, server luôn tính lại mức giảm
-      voucherCode: null
+      voucherCode: null,
+      // Hình thức thanh toán để giữ chỗ: "deposit" (cọc theo %) hoặc "full" (trả đủ); không lưu vào bản nháp
+      paymentOption: "deposit"
     };
     this.vouchers = [];
     this.voucherSignature = "";
@@ -379,6 +382,23 @@ export class BookingPageController {
     voucherHint.textContent = "Mỗi lịch hẹn dùng tối đa 1 voucher; tiền cọc tính trên giá đã giảm.";
   }
 
+  /** Hộp chọn hình thức thanh toán để giữ chỗ: chỉ hiện khi salon bật thanh toán online (chế độ Supabase) và đơn có giá trị */
+  renderPayOptions(payable) {
+    const { payOptionBox, payOptionDepositLabel, payOptionFullLabel, payOptionHint } = this.dom;
+    if (!payOptionBox) return;
+    const settings = store.getSettings();
+    const enabled = isRemote() && isPaymentEnabled(settings) && payable > 0;
+    payOptionBox.classList.toggle("d-none", !enabled);
+    if (!enabled) return;
+    const percent = Number(settings.depositPercent) || 0;
+    payOptionDepositLabel.textContent = `Cọc ${percent}% — ${formatCurrency(computeDepositAmount(payable, percent))}`;
+    payOptionFullLabel.textContent = `Thanh toán toàn bộ — ${formatCurrency(payable)}`;
+    payOptionHint.textContent = `Mã thanh toán có hiệu lực ${Number(settings.holdMinutes) || 5} phút; quá hạn lịch tự hủy.`;
+    document.querySelectorAll('input[name="pay-option"]').forEach((radio) => {
+      radio.checked = radio.value === this.state.paymentOption;
+    });
+  }
+
   async openVoucherWalletModal() {
     const res = await voucherService.loadWallet();
     if (!res.success) {
@@ -402,7 +422,8 @@ export class BookingPageController {
       normalizePhone(this.state.phone),
       this.state.email.trim(),
       this.state.notes.trim(),
-      this.state.voucherCode || ""
+      this.state.voucherCode || "",
+      this.state.paymentOption
     ]);
   }
 
@@ -553,6 +574,10 @@ export class BookingPageController {
     this.dom.voucherBox = document.getElementById("voucher-box");
     this.dom.voucherSelect = document.getElementById("voucher-select");
     this.dom.voucherHint = document.getElementById("voucher-hint");
+    this.dom.payOptionBox = document.getElementById("pay-option-box");
+    this.dom.payOptionDepositLabel = document.getElementById("pay-option-deposit-label");
+    this.dom.payOptionFullLabel = document.getElementById("pay-option-full-label");
+    this.dom.payOptionHint = document.getElementById("pay-option-hint");
     this.dom.summarySubtotalRow = document.getElementById("summary-subtotal-row");
     this.dom.summarySubtotal = document.getElementById("summary-subtotal");
     this.dom.summaryDiscountRow = document.getElementById("summary-discount-row");
@@ -1172,6 +1197,7 @@ export class BookingPageController {
     const selectedVoucher = this.getUsableVoucher(totalPrice);
     const discount = selectedVoucher ? computeDiscount(selectedVoucher, totalPrice) : 0;
     this.renderVoucherPicker(totalPrice);
+    this.renderPayOptions(totalPrice - discount);
 
     // Cập nhật tổng thời lượng & giá Desktop (giá hiển thị là giá SAU giảm)
     if (this.dom.summaryDuration) {
@@ -1313,6 +1339,15 @@ export class BookingPageController {
       this.updateSummary();
     });
 
+    // Chọn hình thức thanh toán để giữ chỗ (cọc theo % hoặc trả đủ)
+    document.querySelectorAll('input[name="pay-option"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        if (!e.target.checked) return;
+        this.state.paymentOption = e.target.value === "full" ? "full" : "deposit";
+        this.updateSummary();
+      });
+    });
+
     // Submit booking button (Desktop)
     if (this.dom.submitBtn) {
       this.dom.submitBtn.addEventListener("click", () => this.handleBookingSubmit());
@@ -1423,7 +1458,8 @@ export class BookingPageController {
       phone: this.dom.inputPhone ? this.dom.inputPhone.value : "",
       email: this.dom.inputEmail ? this.dom.inputEmail.value : "",
       notes: this.dom.inputNotes ? this.dom.inputNotes.value : "",
-      voucherCode: this.state.voucherCode || ""
+      voucherCode: this.state.voucherCode || "",
+      paymentOption: this.state.paymentOption
     };
 
     // Khóa chống gửi trùng gắn với đúng nội dung đang gửi
@@ -1527,6 +1563,7 @@ export class BookingPageController {
   buildPaymentHtml(apt) {
     const settings = store.getSettings();
     const pay = describePayment(apt);
+    const isFull = pay.total > 0 && pay.deposit >= pay.total; // khách chọn trả đủ ngay
     const qrUrl = buildQrUrl({
       bankName: settings.bankName,
       bankAccount: settings.bankAccount,
@@ -1541,7 +1578,7 @@ export class BookingPageController {
 
     return `
       <div id="pay-box" style="background: var(--lux-surface-card); color: var(--lux-text-primary); border: 1px solid var(--lux-border); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4);">
-        <h4 style="margin: 0 0 var(--space-2); font-size: var(--font-size-base); color: var(--lux-text-primary);">💳 Đặt cọc để giữ chỗ</h4>
+        <h4 style="margin: 0 0 var(--space-2); font-size: var(--font-size-base); color: var(--lux-text-primary);">💳 ${isFull ? "Thanh toán để giữ chỗ" : "Đặt cọc để giữ chỗ"}</h4>
         <p id="pay-status" role="status" style="margin: 0 0 var(--space-3); font-size: var(--font-size-sm); color: var(--lux-text-secondary);"></p>
         <div id="pay-body">
           <div style="text-align: center; margin-bottom: var(--space-3);">
@@ -1552,7 +1589,7 @@ export class BookingPageController {
             ${row("Ngân hàng", escapeHtml(settings.bankName))}
             ${row("Số tài khoản", escapeHtml(settings.bankAccount))}
             ${settings.bankAccountName ? row("Chủ tài khoản", escapeHtml(settings.bankAccountName)) : ""}
-            ${row("Số tiền cọc", `<span style="color: var(--lux-gold);">${formatCurrency(pay.deposit)}</span>`)}
+            ${row(isFull ? "Số tiền thanh toán" : "Số tiền cọc",`<span style="color: var(--lux-gold);">${formatCurrency(pay.deposit)}</span>`)}
             ${row("Nội dung chuyển khoản", `<span style="font-family: monospace; letter-spacing: 0.06em;">${escapeHtml(apt.bookingCode)}</span> <button type="button" class="btn btn-sm btn-outline" id="btn-copy-pay-code" style="padding: 0 8px; color: var(--lux-text-primary); border-color: var(--lux-border-subtle);">Sao chép</button>`)}
           </div>
           <p class="text-muted" style="font-size: var(--font-size-xs); margin: var(--space-2) 0 0; color: var(--lux-text-muted);">Vui lòng nhập ĐÚNG nội dung chuyển khoản để hệ thống tự xác nhận lịch hẹn.</p>
