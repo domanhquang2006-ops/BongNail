@@ -232,7 +232,14 @@ export const vi = {
     loading: "Đang tải...",
     loadFailed: "Không tải được thông báo.",
     retry: "Thử lại",
-    unread: "chưa đọc"
+    unread: "chưa đọc",
+    reminder: {
+      customer: "Còn {minutes} phút nữa đến lịch hẹn lúc {time} của bạn. Mời bạn đến đúng giờ.",
+      customerNow: "Đã đến giờ hẹn {time} của bạn. Mời bạn đến salon.",
+      staff: "Chuẩn bị đón {name} lúc {time} (còn {minutes} phút).",
+      staffNow: "Đã đến giờ đón {name} lúc {time}.",
+      ok: "Đã biết"
+    }
   },
 
 

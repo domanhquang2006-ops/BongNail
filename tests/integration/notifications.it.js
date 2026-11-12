@@ -322,3 +322,96 @@ describe("THÔNG BÁO — quyền truy cập và đánh dấu đã đọc", () =
     expect(since).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe("THÔNG BÁO — nhắc lịch đến hạn (emit_due_reminders)", () => {
+  const resetThrottle = () => rest("reminder_state?id=eq.1", { method: "PATCH", body: { last_run: "1970-01-01T00:00:00Z" } });
+  const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+  let apt;
+
+  /** Đặt một lịch rồi dời sang "30 phút nữa" (giờ salon) và xác nhận. Trả null nếu quá muộn trong ngày (không dời được trong cùng ngày). */
+  async function bookStartingSoon() {
+    const soon = getSalonNow(new Date(Date.now() + 30 * 60000));
+    if (soon.minutes + 45 >= 24 * 60) return null;
+    const booked = await book();
+    expect(booked.status, JSON.stringify(booked.json)).toBe(200);
+    const patched = await rest(`appointments?id=eq.${booked.json.id}`, {
+      method: "PATCH",
+      body: { status: "confirmed", appointment_date: soon.date, start_time: hhmm(soon.minutes), end_time: hhmm(soon.minutes + 45) }
+    });
+    expect(patched.status, JSON.stringify(patched.json)).toBeLessThan(300);
+    return { id: booked.json.id, code: booked.json.bookingCode, soon };
+  }
+
+  beforeAll(async () => {
+    await rest("reminder_log?kind=in.(h1,today_c,today_s,today_a)", { method: "DELETE" });
+    await resetThrottle();
+    apt = await bookStartingSoon();
+  });
+
+  it("còn 30 phút: khách và thợ nhận nhắc 1 giờ kèm giờ bắt đầu; admin không nhận", async () => {
+    if (!apt) return;
+    const since = (await lastId()) - 1000; // lấy cả thông báo vừa tạo ở bước xác nhận
+    const made = await rpc("emit_due_reminders", {});
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    expect(made.json).toBeGreaterThanOrEqual(1); // số lần nhắc đã tạo (mỗi lịch tính một lần, gửi cho cả khách và thợ)
+
+    const mine = (await notesFor(CUSTOMER_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].data.audience).toBe("customer");
+    const aheadMin = (new Date(mine[0].data.startAt).getTime() - Date.now()) / 60000;
+    expect(aheadMin).toBeGreaterThan(25);
+    expect(aheadMin).toBeLessThan(35);
+
+    const theirs = (await notesFor(STAFF_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id);
+    expect(theirs).toHaveLength(1);
+    expect(theirs[0].data.audience).toBe("staff");
+    expect(theirs[0].data.customerName).toBe("Khách IT");
+
+    const admin = (await notesFor(ADMIN_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id);
+    expect(admin).toHaveLength(0);
+  });
+
+  it("gọi dồn bị chặn; sau khi hết chặn gọi lại cũng không tạo trùng", async () => {
+    if (!apt) return;
+    const blocked = await rpc("emit_due_reminders", {});
+    expect(blocked.json).toBe(0); // vừa chạy ở bước trước (chưa quá 20 giây)
+
+    await resetThrottle();
+    const since = (await lastId()) - 1000;
+    const before = (await notesFor(CUSTOMER_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id).length;
+    await rpc("emit_due_reminders", {});
+    const after = (await notesFor(CUSTOMER_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id).length;
+    expect(after).toBe(before);
+  });
+
+  it("hôm nay: thợ và admin nhận một bản tóm tắt; khách không nhận vì lịch đặt trong ngày (đã có thông báo giữ chỗ)", async () => {
+    if (!apt || getSalonNow().minutes < 7 * 60) return; // bản tóm tắt chỉ phát từ 07:00 giờ salon
+    const since = (await lastId()) - 1000;
+    await resetThrottle();
+    await rpc("emit_due_reminders", {});
+    const staffToday = (await notesFor(STAFF_KEY, since)).filter((n) => n.kind === "booking_today");
+    expect(staffToday).toHaveLength(1);
+    expect(staffToday[0].data.count).toBeGreaterThanOrEqual(1);
+    const adminToday = (await notesFor(ADMIN_KEY, since)).filter((n) => n.kind === "booking_today");
+    expect(adminToday).toHaveLength(1);
+    const customerToday = (await notesFor(CUSTOMER_KEY, since)).filter((n) => n.kind === "booking_today");
+    expect(customerToday).toHaveLength(0);
+
+    // Chạy lại trong cùng ngày không phát lại bản tóm tắt
+    await resetThrottle();
+    await rpc("emit_due_reminders", {});
+    expect((await notesFor(STAFF_KEY, since)).filter((n) => n.kind === "booking_today")).toHaveLength(1);
+  });
+
+  it("lịch bị hủy: nhắc 1 giờ chưa đọc của lịch đó được thu (đánh dấu đã đọc)", async () => {
+    if (!apt) return;
+    const cancelled = await rest(`appointments?id=eq.${apt.id}`, { method: "PATCH", body: { status: "cancelled", cancellation_reason: "dọn test" } });
+    expect(cancelled.status).toBeLessThan(300);
+    const since = (await lastId()) - 1000;
+    for (const token of [CUSTOMER_KEY, STAFF_KEY]) {
+      const rows = (await notesFor(token, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((n) => n.read_at !== null)).toBe(true);
+    }
+  });
+});

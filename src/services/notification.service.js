@@ -61,9 +61,25 @@ function emit() {
   subscribers.forEach((callback) => callback(state));
 }
 
+/**
+ * Nhờ server tạo các nhắc lịch đến hạn (hôm nay, còn 1 giờ) chạy song song với việc tải thông báo; server chặn gọi dồn và không tạo trùng.
+ * Có nhắc mới thì tải lại ngay để hiện sớm. Lỗi ở bước này không làm hỏng việc tải thông báo.
+ */
+function emitReminders() {
+  Promise.resolve()
+    .then(() => remoteApi.emitDueReminders())
+    .then(async (created) => {
+      if (!(Number(created) > 0) || subscribers.size === 0) return;
+      if (inflight) await inflight.catch(() => {});
+      poll();
+    })
+    .catch(() => {});
+}
+
 async function poll() {
   if (!isRemote() || subscribers.size === 0) return;
   if (inflight) return inflight;
+  emitReminders();
   const mine = generation;
   const startedAt = version;
   inflight = (async () => {

@@ -605,6 +605,8 @@ export const remoteApi = {
   staffDeletePost: (postId) => rpc("staff_delete_post", { p_id: postId }),
   // Đánh dấu đã đọc thông báo của chính mình (null = tất cả)
   markNotificationsRead: (ids) => rpc("mark_notifications_read", { p_ids: ids }),
+  // Tạo nhắc lịch đến hạn (hôm nay, còn 1 giờ). Idempotent và bị server chặn gọi dồn; ai đăng nhập cũng kích hoạt được cho tất cả
+  emitDueReminders: () => rpc("emit_due_reminders", {}),
   // Tim và bình luận bài đăng (đọc công khai; ghi cần đăng nhập, quyền do server kiểm tra)
   postStats: (postIds) => rpc("post_stats", { p_post_ids: postIds }),
   togglePostLike: (postId) => rpc("toggle_post_like", { p_post_id: postId }),

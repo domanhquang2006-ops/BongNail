@@ -27,6 +27,20 @@ import { bookingService } from "../../services/booking.service.js";
 import { availabilityEngine } from "../../services/availability.service.js";
 import { pricingService } from "../../services/pricing.service.js";
 import { validationService } from "../../services/validation.service.js";
+import { appointmentTiming, summarizeTimings } from "../../services/reminder.service.js";
+
+/** Dấu hiệu thời gian của lịch hôm nay trên bảng Admin: chip nhỏ + vạch trái mảnh (không tô cả dòng) để không rối mắt */
+const TIMING_STYLE = {
+  today: { chip: "background: var(--color-gray-100, #f3f4f6); color: var(--color-gray-600, #4b5563);", bar: "" },
+  soon: { chip: "background: #FEF3C7; color: #92400E;", bar: "#F59E0B" },
+  due: { chip: "background: #FEE2E2; color: #B91C1C;", bar: "#DC2626" }
+};
+
+function timingLabel(timing) {
+  if (timing.kind === "due") return timing.minutes > 0 ? `Quá ${timing.minutes} phút` : "Đã đến giờ";
+  if (timing.kind === "soon") return `Còn ${timing.minutes} phút`;
+  return "Hôm nay";
+}
 
 /**
  * Tóm tắt thanh toán của một lịch hẹn để hiển thị trong bảng và hộp chi tiết.
@@ -133,6 +147,40 @@ export class AppointmentsPageModule {
     this.populateStaffFilter();
     this.render();
     this.checkUrlParams();
+
+    // 7. Mỗi phút cập nhật chip/vạch thời gian tại chỗ (không vẽ lại bảng để không mất tiêu điểm khi đang thao tác)
+    this.timingTimer = setInterval(() => this._refreshTimings(), 60 * 1000);
+  }
+
+  /** Chip + vạch trái + dòng tóm tắt theo giờ salon hiện tại */
+  _refreshTimings() {
+    if (!this.dom.tableBody) return;
+    const now = new Date();
+    this.dom.tableBody.querySelectorAll("tr[data-appointment-id]").forEach((row) => {
+      const apt = this.state.appointments.find((a) => a.id === row.getAttribute("data-appointment-id"));
+      const chip = row.querySelector(".apt-timing");
+      const firstCell = row.querySelector("td");
+      const timing = apt ? appointmentTiming(apt, now) : null;
+      if (chip) {
+        chip.textContent = timing ? timingLabel(timing) : "";
+        chip.setAttribute("style", timing ? `display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; ${TIMING_STYLE[timing.kind].chip}` : "display: none;");
+      }
+      if (firstCell) firstCell.style.boxShadow = timing && TIMING_STYLE[timing.kind].bar ? `inset 3px 0 0 ${TIMING_STYLE[timing.kind].bar}` : "";
+    });
+    this._renderTodaySummary(now);
+  }
+
+  _renderTodaySummary(now = new Date()) {
+    const box = this.dom.todaySummary;
+    if (!box) return;
+    const s = summarizeTimings(this.state.appointments, now);
+    const total = s.today + s.soon + s.due;
+    box.hidden = total === 0;
+    if (total === 0) return;
+    const parts = [`Hôm nay: ${total} lịch`];
+    if (s.soon) parts.push(`${s.soon} sắp đến (trong 60 phút)`);
+    if (s.due) parts.push(`${s.due} đã đến giờ chưa đón khách`);
+    box.textContent = parts.join(" · ");
   }
 
   unmount() {
@@ -158,6 +206,9 @@ export class AppointmentsPageModule {
       clearTimeout(this.searchDebounceTimer);
       this.searchDebounceTimer = null;
     }
+
+    clearInterval(this.timingTimer);
+    this.timingTimer = null;
 
     // 4. Hủy toàn bộ event listeners
     if (this.abortController) {
@@ -215,6 +266,9 @@ export class AppointmentsPageModule {
           </div>
         </div>
       </div>
+
+      <!-- Tóm tắt lịch hôm nay (sắp đến / đến giờ); ẩn khi hôm nay không có lịch cần chú ý -->
+      <div id="appointments-today-summary" role="status" hidden style="margin: 0 0 var(--space-3); padding: 8px 14px; border-radius: 8px; background: var(--color-gray-100, #f3f4f6); color: var(--color-gray-700, #374151); font-size: var(--font-size-sm);"></div>
 
       <!-- Appointments Data Table Card -->
       <div class="admin-card" style="padding: 0; overflow: hidden;">
@@ -507,6 +561,7 @@ export class AppointmentsPageModule {
   _cacheDom() {
     this.dom = {
       tableBody: this.container.querySelector("#appointments-table-body"),
+      todaySummary: this.container.querySelector("#appointments-today-summary"),
       countText: this.container.querySelector("#appointments-count-text"),
       searchInput: this.container.querySelector("#appointment-search-input"),
       dateFilter: this.container.querySelector("#appointment-date-filter"),
@@ -961,6 +1016,8 @@ export class AppointmentsPageModule {
       this.dom.countText.textContent = `Hiển thị ${filtered.length} / ${this.state.appointments.length} lịch hẹn`;
     }
 
+    this._renderTodaySummary();
+
     const isFiltered = !!(this.state.searchKeyword || this.state.dateFilter || this.state.statusFilter !== "all" || this.state.staffFilter !== "all" || this.state.sortBy !== "date_asc");
     if (this.dom.btnClearFilters) {
       if (isFiltered) {
@@ -1007,6 +1064,7 @@ export class AppointmentsPageModule {
         const formattedDate = formatDate(apt.appointmentDate);
         const timeRange = `${apt.startTime} - ${apt.endTime}`;
 
+        const timing = appointmentTiming(apt);
         const safeCode = escapeHtml(apt.bookingCode || apt.id);
         const safeCustomer = escapeHtml(apt.customerName || "Khách");
         const safePhone = escapeHtml(apt.phone || "");
@@ -1039,7 +1097,7 @@ export class AppointmentsPageModule {
 
         return `
           <tr data-appointment-id="${escapeHtml(apt.id)}">
-            <td>
+            <td${timing && TIMING_STYLE[timing.kind].bar ? ` style="box-shadow: inset 3px 0 0 ${TIMING_STYLE[timing.kind].bar};"` : ""}>
               <strong style="color: var(--color-gold); font-family: monospace; font-size: var(--font-size-sm);">${safeCode}</strong>
             </td>
             <td>
@@ -1056,6 +1114,7 @@ export class AppointmentsPageModule {
             <td>
               <div style="font-weight: var(--font-weight-medium);">${safeDate}</div>
               <div style="font-size: var(--font-size-xs); color: var(--color-gold); font-weight: bold;">${safeTime}</div>
+              <span class="apt-timing" style="${timing ? `display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; ${TIMING_STYLE[timing.kind].chip}` : "display: none;"}">${timing ? escapeHtml(timingLabel(timing)) : ""}</span>
             </td>
             <td>
               <strong style="color: var(--color-success);">${formatCurrency(apt.totalPrice)}</strong>

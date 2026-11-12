@@ -127,3 +127,38 @@
 @media (prefers-reduced-motion: reduce) {
   .nb-btn, .nb-markall, .nb-retry, .nb-item { transition: none; }
 }
+
+/* Khung nổi "sắp đến giờ hẹn" (khách, thợ): cố định ở đầu trang, không tự đóng */
+.rb {
+  position: fixed;
+  top: 76px; /* ngay dưới thanh đầu để không che menu */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(560px, calc(100vw - 24px));
+  padding: 10px 12px 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--sh-border-strong, #d1d5db);
+  background: var(--sh-surface, #ffffff);
+  color: var(--sh-text, #1f2937);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  font: 500 14px/1.45 var(--sh-font, inherit);
+}
+.rb[hidden] { display: none; }
+.rb::before { content: ""; flex: none; align-self: stretch; width: 4px; border-radius: 2px; background: var(--sh-accent, #ff98a2); margin-left: -8px; }
+.rb-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rb-ok {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sh-border-strong, #d1d5db);
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1 var(--sh-font, inherit);
+  cursor: pointer;
+}
+.rb-ok:hover { background: var(--sh-surface-2, #f3f4f6); }
+.rb-ok:focus-visible { outline: 2px solid var(--sh-accent, #ff98a2); outline-offset: 2px; }

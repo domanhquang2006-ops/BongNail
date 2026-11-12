@@ -232,7 +232,14 @@ export const en = {
     loading: "Loading...",
     loadFailed: "Could not load notifications.",
     retry: "Try again",
-    unread: "unread"
+    unread: "unread",
+    reminder: {
+      customer: "Your appointment at {time} starts in {minutes} min. Please arrive on time.",
+      customerNow: "It is time for your {time} appointment. Please come to the salon.",
+      staff: "Get ready for {name} at {time} ({minutes} min left).",
+      staffNow: "Time to welcome {name} for the {time} appointment.",
+      ok: "Got it"
+    }
   },
 
 

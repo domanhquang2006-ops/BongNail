@@ -6,6 +6,7 @@
 
 import { t } from "../locales/i18n.js";
 import { notificationService, notificationTarget, timeAgo } from "../services/notification.service.js";
+import { createReminderBanner } from "./reminder-banner.js";
 
 const BELL_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>';
@@ -113,11 +114,14 @@ export function createNotificationBell() {
   document.addEventListener("keydown", onKey);
 
   const unsubscribe = notificationService.subscribe(render);
+  // Khung nổi "sắp đến giờ hẹn" (khách, thợ) dùng chung bộ thông báo; mọi nơi có chuông đều có khung này
+  const banner = createReminderBanner();
 
   return {
     root,
     destroy() {
       unsubscribe();
+      banner.destroy();
       document.removeEventListener("click", onDocClick);
       document.removeEventListener("keydown", onKey);
       root.remove();
