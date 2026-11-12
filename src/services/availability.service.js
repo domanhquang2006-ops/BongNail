@@ -62,7 +62,10 @@ export class AvailabilityEngine {
     const salonOpenMins = this.timeToMinutes(settings.openTime || "09:00");
     const salonCloseMins = this.timeToMinutes(settings.closeTime || "20:00");
     const interval = Number(settings.slotInterval) || 30;
-    const buffer = Number(settings.bufferTime) || 10;
+    // Đệm bằng 0 là giá trị hợp lệ (không được đổi thành 10 bằng toán tử ||)
+    const buffer = Number.isFinite(Number(settings.bufferTime)) ? Number(settings.bufferTime) : 10;
+    // Thời gian đặt trước tối thiểu (phút): hôm nay không cho đặt giờ gần hơn mốc này
+    const minLead = Number.isFinite(Number(settings.minLeadMinutes)) ? Number(settings.minLeadMinutes) : 60;
 
     const dayOfWeek = dayOfWeekOf(date); // 0 = Chủ nhật, 1 = Thứ hai... (độc lập múi giờ trình duyệt)
     const salonNow = getSalonNow();
@@ -121,6 +124,17 @@ export class AvailabilityEngine {
           endTime: endTimeStr,
           available: false,
           reason: "PAST_TIME"
+        });
+        continue;
+      }
+
+      // Còn quá sát giờ hẹn (chưa đủ thời gian đặt trước tối thiểu)
+      if (isToday && startMins < salonNow.minutes + minLead) {
+        slots.push({
+          time: timeStr,
+          endTime: endTimeStr,
+          available: false,
+          reason: "TOO_SOON"
         });
         continue;
       }
@@ -212,6 +226,8 @@ export class AvailabilityEngine {
       let msg = "Khung giờ này hiện không còn khả dụng.";
       if (targetSlot.reason === "PAST_TIME") {
         msg = "Khung giờ này đã trôi qua. Vui lòng chọn giờ khác.";
+      } else if (targetSlot.reason === "TOO_SOON") {
+        msg = "Khung giờ này quá sát giờ hẹn. Vui lòng chọn giờ muộn hơn.";
       } else if (targetSlot.reason === "ALREADY_BOOKED") {
         msg = "Khung giờ này vừa có khách đặt trước. Vui lòng chọn giờ khác.";
       } else if (targetSlot.reason === "STAFF_DAY_OFF") {

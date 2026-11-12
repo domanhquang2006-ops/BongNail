@@ -140,7 +140,7 @@ const ENTITIES = {
 
 const SETTINGS_FIELDS = {
   name: "name", hotline: "hotline", address: "address", openTime: "open_time", closeTime: "close_time",
-  slotInterval: "slot_interval", bufferTime: "buffer_time", depositPercent: "deposit_percent",
+  slotInterval: "slot_interval", bufferTime: "buffer_time", minLeadMinutes: "min_lead_minutes", depositPercent: "deposit_percent",
   holdMinutes: "hold_minutes", cancelCutoffHours: "cancel_cutoff_hours", bookingHorizonDays: "booking_horizon_days",
   bankName: "bank_name", bankAccount: "bank_account", bankAccountName: "bank_account_name"
 };

@@ -109,6 +109,7 @@ export const vi = {
     closeTime: "Giờ đóng cửa",
     slotInterval: "Khoảng cách khung giờ (phút)",
     bufferTime: "Thời gian đệm vệ sinh/chuẩn bị (phút)",
+    minLead: "Đặt trước tối thiểu (phút)",
     saveBtn: "Lưu Cấu Hình",
     saveSuccess: "Cập nhật cấu hình salon thành công!",
     errNameRequired: "Tên salon không được để trống.",

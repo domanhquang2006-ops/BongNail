@@ -109,6 +109,7 @@ export const en = {
     closeTime: "Closing Time",
     slotInterval: "Slot Interval (mins)",
     bufferTime: "Buffer / Turnaround Time (mins)",
+    minLead: "Minimum booking notice (mins)",
     saveBtn: "Save Settings",
     saveSuccess: "Salon settings updated successfully!",
     errNameRequired: "Salon name cannot be empty.",

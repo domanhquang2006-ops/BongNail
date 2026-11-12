@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = {
   closeTime: "20:00",
   slotInterval: 30,
   bufferTime: 10,
+  minLeadMinutes: 60,
   depositPercent: 30,
   holdMinutes: 15,
   cancelCutoffHours: 2,

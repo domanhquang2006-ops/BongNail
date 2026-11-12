@@ -60,6 +60,37 @@ describe("availabilityEngine", () => {
     expect(slots.find((s) => s.time === "13:00")?.available).toBe(true);
   });
 
+  it("đặt trước tối thiểu 60 phút: 12:30 (còn 30 phút) bị khóa TOO_SOON, 13:00 mở", () => {
+    const slots = availabilityEngine.generateSlots({ date: TODAY, totalDuration: 60, staffId: "stf_002", serviceIds: ["srv_001"] });
+    expect(slots.find((s) => s.time === "12:30")?.available).toBe(false);
+    expect(slots.find((s) => s.time === "12:30")?.reason).toBe("TOO_SOON");
+    expect(slots.find((s) => s.time === "13:00")?.available).toBe(true);
+  });
+
+  it("đặt trước tối thiểu bằng 0 thì chỉ còn chặn giờ đã qua (12:30 mở)", () => {
+    const base = store.getSettings();
+    const spy = vi.spyOn(store, "getSettings").mockReturnValue({ ...base, minLeadMinutes: 0 });
+    const slots = availabilityEngine.generateSlots({ date: TODAY, totalDuration: 60, staffId: "stf_002", serviceIds: ["srv_001"] });
+    spy.mockRestore();
+    expect(slots.find((s) => s.time === "12:30")?.available).toBe(true);
+  });
+
+  it("đệm 0 phút: lịch 10:00 đến 11:00 không khóa slot 11:00; đệm 10 phút thì khóa", async () => {
+    const first = await book({ serviceIds: ["srv_001"], staffId: "stf_002", startTime: "10:00" });
+    expect(first.success).toBe(true);
+    expect(first.appointment.endTime).toBe("11:00");
+    const params = { date: NEXT_WED, totalDuration: 60, staffId: "stf_002", serviceIds: ["srv_001"] };
+
+    const withBuffer = availabilityEngine.generateSlots(params).find((s) => s.time === "11:00");
+    expect(withBuffer.available).toBe(false);
+
+    const base = store.getSettings();
+    const spy = vi.spyOn(store, "getSettings").mockReturnValue({ ...base, bufferTime: 0 });
+    const noBuffer = availabilityEngine.generateSlots(params).find((s) => s.time === "11:00");
+    spy.mockRestore();
+    expect(noBuffer.available).toBe(true);
+  });
+
   it("ngày nghỉ của thợ (stf_003 nghỉ Chủ nhật) không có slot trống", () => {
     const slots = availabilityEngine.generateSlots({ date: "2026-11-08", totalDuration: 60, staffId: "stf_003", serviceIds: ["srv_004"] });
     expect(slots.every((s) => !s.available)).toBe(true);

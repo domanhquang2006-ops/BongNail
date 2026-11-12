@@ -337,6 +337,16 @@ export class AdminHeaderComponent {
                     <option value="20">20 phút</option>
                   </select>
                 </div>
+                <div class="form-group">
+                  <label class="form-label required" for="setting-min-lead" data-i18n="settings.minLead">Đặt trước tối thiểu (phút):</label>
+                  <select id="setting-min-lead" class="form-control">
+                    <option value="0">0 phút</option>
+                    <option value="30">30 phút</option>
+                    <option value="60">60 phút</option>
+                    <option value="90">90 phút</option>
+                    <option value="120">120 phút</option>
+                  </select>
+                </div>
               </div>
 
               <h4 style="font-size: var(--font-size-sm); margin: var(--space-4) 0 var(--space-2);">💳 Đặt cọc & chính sách hủy</h4>
@@ -461,6 +471,8 @@ export class AdminHeaderComponent {
     if (closeTimeInput) closeTimeInput.value = settings.closeTime || "20:00";
     if (intervalSelect) intervalSelect.value = String(settings.slotInterval || 30);
     if (bufferSelect) bufferSelect.value = String(settings.bufferTime !== undefined ? settings.bufferTime : 10);
+    const minLeadSelect = this.settingsModalEl.querySelector("#setting-min-lead");
+    if (minLeadSelect) minLeadSelect.value = String(settings.minLeadMinutes !== undefined ? settings.minLeadMinutes : 60);
 
     this.settingsModalEl.classList.remove("d-none");
     scrollLockManager.acquire("admin-salon-settings");
@@ -497,6 +509,7 @@ export class AdminHeaderComponent {
     const closeTime = closeTimeInput?.value || "20:00";
     const slotInterval = Number(intervalSelect?.value) || 30;
     const bufferTime = Number(bufferSelect?.value) || 0;
+    const minLeadMinutes = Number(this.settingsModalEl.querySelector("#setting-min-lead")?.value ?? 60);
 
     // 1. Validation Tên
     if (!name) {
@@ -518,7 +531,8 @@ export class AdminHeaderComponent {
     // 3. Validation Slot Interval & Buffer Time
     const allowedIntervals = [15, 30, 45, 60];
     const allowedBuffers = [0, 5, 10, 15, 20];
-    if (!allowedIntervals.includes(slotInterval) || !allowedBuffers.includes(bufferTime)) {
+    const allowedLeads = [0, 30, 60, 90, 120];
+    if (!allowedIntervals.includes(slotInterval) || !allowedBuffers.includes(bufferTime) || !allowedLeads.includes(minLeadMinutes)) {
       toast.error("Thông số khung giờ hoặc thời gian đệm không nằm trong danh mục hỗ trợ.");
       return;
     }
@@ -567,6 +581,7 @@ export class AdminHeaderComponent {
       closeTime,
       slotInterval,
       bufferTime,
+      minLeadMinutes,
       depositPercent,
       holdMinutes,
       cancelCutoffHours,

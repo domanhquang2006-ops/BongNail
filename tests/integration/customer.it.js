@@ -162,6 +162,23 @@ describe("KHÁCH — đặt lịch qua RPC (cần đăng nhập)", () => {
     const outside = await bookingService.createBooking(base({ startTime: "08:00", staffId: "stf_001", idempotencyKey: key() }));
     expect(outside.success).toBe(false);
   });
+
+  it("server chặn đặt sát giờ (TOO_SOON) theo min_lead_minutes", async () => {
+    // Ngày mai 09:00 chỉ "sát giờ" khi đặt trước tối thiểu 24 giờ và bây giờ đã qua 09:00 giờ salon; nếu chạy trước 09:00 thì bỏ qua
+    const now = getSalonNow();
+    if (now.minutes <= 9 * 60) return;
+    const [y, m, d] = now.date.split("-").map(Number);
+    const tomorrow = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+    const patch = (minutes) => rest("salon_settings?id=eq.salon_default", { method: "PATCH", body: { min_lead_minutes: minutes } });
+    expect((await patch(1440)).status).toBeLessThan(300);
+    try {
+      const res = await bookingService.createBooking(base({ date: tomorrow, startTime: "09:00", idempotencyKey: key() }));
+      expect(res.success).toBe(false);
+      expect(res.code).toBe("TOO_SOON");
+    } finally {
+      await patch(60);
+    }
+  });
 });
 
 describe("KHÁCH — Lịch của tôi, xem & hủy theo tài khoản", () => {
