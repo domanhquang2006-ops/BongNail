@@ -35,6 +35,7 @@ export class ChatPage {
     const params = new URLSearchParams(search);
     this.pending = { conversationId: params.get("c") || "", staffId: params.get("staff") || "" };
     this.userId = null;
+    this.startNotice = ""; // lỗi khi mở chat với thợ (?staff=): giữ lại qua các lần vẽ lại danh sách
     this.gate = "loading";
     this.conversations = [];
     this.activeId = "";
@@ -96,6 +97,7 @@ export class ChatPage {
     chatService.lock();
     this.conversations = [];
     this.activeId = "";
+    this.startNotice = "";
     this.thread?.destroy();
     this.thread = null;
   }
@@ -119,15 +121,21 @@ export class ChatPage {
     const { staffId, conversationId } = this.pending;
     this.pending = { conversationId: "", staffId: "" };
     let target = conversationId;
+    let startFailed = false;
     if (staffId && getAccount()?.role === ROLES.CUSTOMER) {
       const res = await chatService.start(staffId);
       if (res.success) {
         target = res.conversationId;
         await this.loadList();
-      } else this.showListNotice(res.message || t("chat.start.failed"));
+      } else {
+        // Giữ thông báo (renderList sẽ không xóa) và không tự mở cuộc trò chuyện của thợ khác
+        startFailed = true;
+        this.startNotice = res.message || t("chat.start.failed");
+        this.renderList();
+      }
     }
     if (target && this.conversations.some((c) => c.id === target)) await this.select(target);
-    else if (!target && window.matchMedia?.("(min-width: 860px)").matches && this.conversations.length) await this.select(this.conversations[0].id);
+    else if (!target && !startFailed && window.matchMedia?.("(min-width: 860px)").matches && this.conversations.length) await this.select(this.conversations[0].id);
   }
 
   /* ---------------------------------------------------------------- hỏi lại định kỳ */
@@ -384,7 +392,7 @@ export class ChatPage {
   renderList(errorMessage = "") {
     if (!this.layout) return;
     const { list, empty, layout } = this.layout;
-    this.showListNotice(errorMessage);
+    this.showListNotice(errorMessage || this.startNotice);
     list.textContent = "";
     this.conversations.forEach((c) => list.appendChild(this.itemNode(c)));
     empty.textContent = this.conversations.length ? "" : `${t("chat.list.empty")} ${getAccount()?.role === ROLES.STAFF ? t("chat.list.emptyStaff") : t("chat.list.emptyCustomer")}`;

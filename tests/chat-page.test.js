@@ -274,6 +274,24 @@ describe("liên kết từ thông báo / hồ sơ thợ", () => {
     expect(q(".ch-notice").textContent).toContain("chưa nhận tin nhắn");
   });
 
+  it("?staff= lỗi: thông báo KHÔNG bị xóa khi hỏi lại danh sách, và màn hình rộng không tự mở cuộc trò chuyện khác", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = () => ({ matches: true });
+    try {
+      chat.start.mockResolvedValue({ success: false, message: "Thợ này chưa nhận tin nhắn.", code: "NOT_AVAILABLE" });
+      await start({ search: "?staff=stf_9" });
+      expect(q(".ch-notice").textContent).toContain("chưa nhận tin nhắn");
+      expect(chat.loadMessages).not.toHaveBeenCalled(); // không mở nhầm cuộc trò chuyện đầu tiên
+      expect(q('.ch-item[aria-current="true"]')).toBeNull();
+
+      await page.pollList(); // vẽ lại danh sách như chu kỳ hỏi lại thật
+      expect(q(".ch-notice").hidden).toBe(false);
+      expect(q(".ch-notice").textContent).toContain("chưa nhận tin nhắn");
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("tài khoản thợ mở ?staff=: bỏ qua tham số, không gọi start và không hiện lỗi", async () => {
     await start({ acc: staffAcc, search: "?staff=stf_1" });
     expect(chat.start).not.toHaveBeenCalled();
