@@ -21,6 +21,20 @@ export function isPaymentEnabled(settings = {}) {
 }
 
 /**
+ * Lời nhắc cho Admin khi thanh toán cọc online chưa bật (khách vẫn đặt được nhưng KHÔNG bị yêu cầu cọc).
+ * @param {object} settings
+ * @returns {string} chuỗi rỗng khi đã bật đủ
+ */
+export function paymentSetupWarning(settings = {}) {
+  if (isPaymentEnabled(settings)) return "";
+  const missing = [];
+  if (!String(settings.bankName || "").trim()) missing.push("tên ngân hàng");
+  if (!String(settings.bankAccount || "").trim()) missing.push("số tài khoản");
+  if (!(Number(settings.depositPercent) > 0)) missing.push("tỷ lệ cọc lớn hơn 0");
+  return `Chưa bật thanh toán cọc online: thiếu ${missing.join(", ")} (Cấu hình Salon). Khách đang đặt lịch không bị yêu cầu cọc.`;
+}
+
+/**
  * Số tiền cọc theo phần trăm: làm tròn LÊN 1.000 ₫ và không vượt tổng (cùng công thức với create_booking ở server,
  * để giá hiển thị khớp giá server tính).
  * @param {number} total

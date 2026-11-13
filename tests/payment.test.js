@@ -1,5 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { buildQrUrl, computeDepositAmount, describePayment, formatCountdown, isPaymentEnabled } from "../src/services/payment.service.js";
+import { buildQrUrl, computeDepositAmount, describePayment, formatCountdown, isPaymentEnabled, paymentSetupWarning } from "../src/services/payment.service.js";
+
+describe("paymentSetupWarning (nhắc Admin)", () => {
+  it("đã bật đủ thì không nhắc", () => {
+    expect(paymentSetupWarning({ depositPercent: 50, bankName: "MBBank", bankAccount: "0123456789" })).toBe("");
+  });
+
+  it("thiếu ngân hàng/số tài khoản/tỷ lệ cọc thì nêu đúng phần còn thiếu", () => {
+    expect(paymentSetupWarning({ depositPercent: 50, bankName: "", bankAccount: "" })).toContain("thiếu tên ngân hàng, số tài khoản");
+    expect(paymentSetupWarning({ depositPercent: 50, bankName: "MBBank", bankAccount: "  " })).toContain("thiếu số tài khoản");
+    expect(paymentSetupWarning({ depositPercent: 0, bankName: "MBBank", bankAccount: "0123456789" })).toContain("tỷ lệ cọc lớn hơn 0");
+    expect(paymentSetupWarning({})).toContain("không bị yêu cầu cọc");
+  });
+});
 
 describe("computeDepositAmount (cùng công thức làm tròn với create_booking ở server)", () => {
   it("làm tròn LÊN 1.000 ₫ và không vượt tổng", () => {

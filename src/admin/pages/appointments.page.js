@@ -28,6 +28,8 @@ import { availabilityEngine } from "../../services/availability.service.js";
 import { pricingService } from "../../services/pricing.service.js";
 import { validationService } from "../../services/validation.service.js";
 import { appointmentTiming, summarizeTimings } from "../../services/reminder.service.js";
+import { paymentSetupWarning } from "../../services/payment.service.js";
+import { isRemote } from "../../core/config.js";
 
 /** Dấu hiệu thời gian của lịch hôm nay trên bảng Admin: chip nhỏ + vạch trái mảnh (không tô cả dòng) để không rối mắt */
 const TIMING_STYLE = {
@@ -170,6 +172,15 @@ export class AppointmentsPageModule {
     this._renderTodaySummary(now);
   }
 
+  /** Dòng nhắc khi thanh toán cọc online chưa bật (chỉ chế độ Supabase; chế độ local không có thanh toán online) */
+  _renderPaymentWarning() {
+    const box = this.dom.paymentWarning;
+    if (!box) return;
+    const message = isRemote() ? paymentSetupWarning(store.getSettings()) : "";
+    box.textContent = message;
+    box.hidden = !message;
+  }
+
   _renderTodaySummary(now = new Date()) {
     const box = this.dom.todaySummary;
     if (!box) return;
@@ -266,6 +277,9 @@ export class AppointmentsPageModule {
           </div>
         </div>
       </div>
+
+      <!-- Nhắc khi chưa bật thanh toán cọc online (thiếu ngân hàng/số tài khoản hoặc tỷ lệ cọc = 0) -->
+      <div id="appointments-payment-warning" role="status" hidden style="margin: 0 0 var(--space-3); padding: 8px 14px; border-left: 3px solid #F59E0B; border-radius: 6px; background: #FEF3C7; color: #92400E; font-size: var(--font-size-sm);"></div>
 
       <!-- Tóm tắt lịch hôm nay (sắp đến / đến giờ); ẩn khi hôm nay không có lịch cần chú ý -->
       <div id="appointments-today-summary" role="status" hidden style="margin: 0 0 var(--space-3); padding: 8px 14px; border-radius: 8px; background: var(--color-gray-100, #f3f4f6); color: var(--color-gray-700, #374151); font-size: var(--font-size-sm);"></div>
@@ -562,6 +576,7 @@ export class AppointmentsPageModule {
     this.dom = {
       tableBody: this.container.querySelector("#appointments-table-body"),
       todaySummary: this.container.querySelector("#appointments-today-summary"),
+      paymentWarning: this.container.querySelector("#appointments-payment-warning"),
       countText: this.container.querySelector("#appointments-count-text"),
       searchInput: this.container.querySelector("#appointment-search-input"),
       dateFilter: this.container.querySelector("#appointment-date-filter"),
@@ -1017,6 +1032,7 @@ export class AppointmentsPageModule {
     }
 
     this._renderTodaySummary();
+    this._renderPaymentWarning();
 
     const isFiltered = !!(this.state.searchKeyword || this.state.dateFilter || this.state.statusFilter !== "all" || this.state.staffFilter !== "all" || this.state.sortBy !== "date_asc");
     if (this.dom.btnClearFilters) {

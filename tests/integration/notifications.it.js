@@ -353,7 +353,7 @@ describe("THÔNG BÁO — nhắc lịch đến hạn (emit_due_reminders)", () =
     const since = (await lastId()) - 1000; // lấy cả thông báo vừa tạo ở bước xác nhận
     const made = await rpc("emit_due_reminders", {});
     expect(made.status, JSON.stringify(made.json)).toBe(200);
-    expect(made.json).toBeGreaterThanOrEqual(1); // số lần nhắc đã tạo (mỗi lịch tính một lần, gửi cho cả khách và thợ)
+    expect(typeof made.json).toBe("number"); // số nhắc vừa tạo; có thể là 0 nếu pg_cron (chạy mỗi phút) đã tạo trước, nên kiểm bằng thông báo bên dưới
 
     const mine = (await notesFor(CUSTOMER_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id);
     expect(mine).toHaveLength(1);
