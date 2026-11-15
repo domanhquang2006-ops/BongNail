@@ -24,6 +24,7 @@ import { getAccount, onAccountChange, startAccount, refreshAccount } from "../se
 import { ROLES } from "../lib/auth.js";
 import { AccountUI } from "./account.ui.js";
 import { voucherService, computeDiscount, stateForOrder, describeVoucher } from "../services/voucher.service.js";
+import { GATE_STEPS, getNextBookingStep } from "../services/booking-gate.js";
 import { ratingService } from "../services/rating.service.js";
 import { createRatingSummary } from "../components/star-rating.js";
 import { openVoucherWallet } from "./voucher-wallet.ui.js";
@@ -66,8 +67,13 @@ export class BookingPageController {
       idempotencyKey: null,
       // Voucher khách chọn từ ví (mã); không lưu vào bản nháp vì ví có thể đổi, server luôn tính lại mức giảm
       voucherCode: null,
-      // Hình thức thanh toán để giữ chỗ: "deposit" (cọc theo %) hoặc "full" (trả đủ); không lưu vào bản nháp
-      paymentOption: "deposit",
+      // Hình thức thanh toán để giữ chỗ: "deposit" (cọc theo %) hoặc "full" (trả đủ); KHÔNG chọn sẵn (null) để khách tự chọn; không lưu vào bản nháp
+      paymentOption: null,
+      // Salon bật thanh toán online nên khách bắt buộc phải chọn cọc hoặc trả đủ (do renderPayOptions cập nhật)
+      needsPaymentChoice: false,
+      // Khách đã nhìn thấy / đã đi tới phần chuyên viên và phần thông tin (xem services/booking-gate.js); không lưu vào bản nháp
+      seenStaff: false,
+      seenCustomer: false,
       // Khung giờ đang chọn thuộc thợ đang kín lịch liên tiếp: chỉ để hiện lưu ý (không chặn đặt)
       busyNote: false
     };
@@ -167,6 +173,7 @@ export class BookingPageController {
     this.renderStaffOptions();
     this.updateSummary();
     this.bindEvents();
+    this.setupSeenObservers();
     this.initAccount();
     this.initBookingLookup();
     this.bindOfflineBanner();
@@ -390,12 +397,15 @@ export class BookingPageController {
     if (!payOptionBox) return;
     const settings = store.getSettings();
     const enabled = isRemote() && isPaymentEnabled(settings) && payable > 0;
+    this.state.needsPaymentChoice = enabled;
     payOptionBox.classList.toggle("d-none", !enabled);
     if (!enabled) return;
     const percent = Number(settings.depositPercent) || 0;
+    const holdText = `Mã thanh toán có hiệu lực ${Number(settings.holdMinutes) || 5} phút; quá hạn lịch tự hủy.`;
     payOptionDepositLabel.textContent = `Cọc ${percent}% — ${formatCurrency(computeDepositAmount(payable, percent))}`;
     payOptionFullLabel.textContent = `Thanh toán toàn bộ — ${formatCurrency(payable)}`;
-    payOptionHint.textContent = `Mã thanh toán có hiệu lực ${Number(settings.holdMinutes) || 5} phút; quá hạn lịch tự hủy.`;
+    // Không chọn sẵn: nhắc khách tự chọn một trong hai
+    payOptionHint.textContent = this.state.paymentOption ? holdText : `Vui lòng chọn một hình thức để tiếp tục. ${holdText}`;
     document.querySelectorAll('input[name="pay-option"]').forEach((radio) => {
       radio.checked = radio.value === this.state.paymentOption;
     });
@@ -921,6 +931,7 @@ export class BookingPageController {
    * @param {string} staffId 
    */
   selectStaff(staffId) {
+    this.state.seenStaff = true; // khách đã chủ động chạm vào phần chuyên viên
     if (this.state.staffId === staffId && staffId !== "any") {
       this.state.staffId = "any";
     } else {
@@ -1294,27 +1305,37 @@ export class BookingPageController {
       this.dom.progSteps[3]?.classList.toggle("is-active", hasServices && hasDateTime && !hasCustomer);
     }
 
-    // Cập nhật trạng thái và nhãn nút Mobile
-    if (this.dom.mobileStepStatus && this.dom.mobileBtnText) {
-      if (!hasServices) {
-        this.dom.mobileStepStatus.textContent = "Bước 1: Chọn dịch vụ";
-        this.dom.mobileBtnText.textContent = "Chọn dịch vụ";
-      } else if (!hasDateTime) {
-        this.dom.mobileStepStatus.textContent = "Bước 2: Chọn thời gian hẹn";
-        this.dom.mobileBtnText.textContent = "Chọn thời gian hẹn";
-      } else if (!hasCustomer) {
-        this.dom.mobileStepStatus.textContent = "Bước 4: Nhập thông tin";
-        this.dom.mobileBtnText.textContent = "Nhập thông tin";
-      } else {
-        this.dom.mobileStepStatus.textContent = "✓ Sẵn sàng đặt lịch";
-        this.dom.mobileBtnText.textContent = "Xác nhận đặt lịch";
-      }
-    }
+    // Khóa nút xác nhận tới khi khách đi qua đủ các bước (chuyên viên, thông tin, hình thức thanh toán): xem services/booking-gate.js.
+    // Còn thiếu bước nào thì nút hiện tên bước đó và bấm vào sẽ cuộn tới đó (handleActionClick), chưa gửi đặt lịch.
+    const nextStep = getNextBookingStep({
+      hasServices,
+      hasDateTime,
+      seenStaff: this.state.seenStaff || this.state.staffId !== "any", // chọn sẵn thợ cụ thể (từ trang đội ngũ) cũng là đã chọn
+      seenCustomer: this.state.seenCustomer,
+      needsProfile: !isRemote() || Boolean(getAccount()), // khách chưa đăng nhập: họ tên/SĐT được điền sau khi đăng nhập
+      hasProfile: hasCustomer,
+      needsPaymentChoice: this.state.needsPaymentChoice,
+      paymentChosen: this.state.paymentOption !== null
+    });
+    this.currentGate = nextStep;
+    const gate = nextStep ? GATE_STEPS[nextStep] : null;
 
-    // Kích hoạt / Vô hiệu hóa nút Submit Desktop
-    if (this.dom.submitBtn) {
-      const isReadyToSubmit = hasServices && hasDateTime;
-      this.dom.submitBtn.disabled = !isReadyToSubmit || this.isSubmitting;
+    if (!this.isSubmitting) {
+      // Nhãn và trạng thái nút Mobile
+      if (this.dom.mobileStepStatus && this.dom.mobileBtnText) {
+        this.dom.mobileStepStatus.textContent = gate ? gate.status : "✓ Sẵn sàng đặt lịch";
+        this.dom.mobileBtnText.textContent = gate ? gate.label : "Xác nhận đặt lịch";
+      }
+      if (this.dom.mobileSubmitBtn) {
+        this.dom.mobileSubmitBtn.disabled = false;
+        this.dom.mobileSubmitBtn.dataset.gate = nextStep || "";
+      }
+      // Nút Submit Desktop: luôn bấm được; còn thiếu bước thì là nút "đi tới bước đó"
+      if (this.dom.submitBtn) {
+        this.dom.submitBtn.disabled = false;
+        this.dom.submitBtn.dataset.gate = nextStep || "";
+        this.dom.submitBtn.textContent = gate ? `${gate.label} ↓` : t("booking.confirmBooking") || "Xác nhận đặt lịch ngay";
+      }
     }
 
     this.scheduleDraftSave();
@@ -1373,51 +1394,17 @@ export class BookingPageController {
 
     // Submit booking button (Desktop)
     if (this.dom.submitBtn) {
-      this.dom.submitBtn.addEventListener("click", () => this.handleBookingSubmit());
+      this.dom.submitBtn.addEventListener("click", () => this.handleActionClick());
     }
 
-    // Mobile Action / Submit button
+    // Mobile Action / Submit button: cùng logic với nút Desktop (còn thiếu bước thì cuộn tới bước đó, đủ rồi mới đặt lịch)
     if (this.dom.mobileSubmitBtn) {
-      this.dom.mobileSubmitBtn.addEventListener("click", () => {
-        // Kiểm tra xem đã chọn dịch vụ chưa
-        if (this.state.selectedServiceIds.size === 0) {
-          toast.info("Quý khách vui lòng chọn ít nhất 1 dịch vụ.");
-          document.getElementById("step-services")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          return;
-        }
-
-        // Kiểm tra xem đã chọn giờ chưa
-        if (!this.state.date || !this.state.startTime) {
-          toast.info("Quý khách vui lòng chọn ngày và khung giờ hẹn.");
-          document.getElementById("step-datetime")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          return;
-        }
-
-        // Chưa đăng nhập: mở đăng nhập trước (đăng nhập xong họ tên/SĐT được điền sẵn), không bắt nhập tay trước
-        if (isRemote() && !getAccount()) {
-          this.handleBookingSubmit();
-          return;
-        }
-
-        // Kiểm tra thông tin khách hàng
-        const nameVal = this.dom.inputName ? this.dom.inputName.value.trim() : "";
-        const phoneVal = this.dom.inputPhone ? this.dom.inputPhone.value.trim() : "";
-
-        if (!nameVal || !phoneVal) {
-          toast.info("Quý khách vui lòng điền họ tên và số điện thoại liên hệ.");
-          document.getElementById("step-customer")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          if (!nameVal && this.dom.inputName) {
-            this.dom.inputName.focus();
-          } else if (!phoneVal && this.dom.inputPhone) {
-            this.dom.inputPhone.focus();
-          }
-          return;
-        }
-
-        // Đã đủ điều kiện -> Gọi hàm xử lý đặt lịch chung
-        this.handleBookingSubmit();
-      });
+      this.dom.mobileSubmitBtn.addEventListener("click", () => this.handleActionClick());
     }
+
+    // Khách chạm/nhập vào phần thông tin = đã thấy phần đó
+    document.getElementById("step-customer")?.addEventListener("focusin", () => this.markSeen("seenCustomer"));
+    document.getElementById("step-staff")?.addEventListener("click", () => this.markSeen("seenStaff"));
 
     // Tự động ẩn thanh Mobile Sticky Summary khi bàn phím ảo mở (focus vào form input)
     const formInputs = [this.dom.inputName, this.dom.inputPhone, this.dom.inputEmail, this.dom.inputNotes];
@@ -1459,12 +1446,91 @@ export class BookingPageController {
   }
 
   /**
+   * Nút xác nhận (Desktop và Mobile): còn thiếu bước thì cuộn tới bước đó, đủ rồi mới gửi đặt lịch.
+   * Giữ cả chốt chặn ở handleBookingSubmit để không có đường nào gửi khi chưa đủ bước.
+   */
+  handleActionClick() {
+    if (this.isSubmitting) return;
+    if (this.currentGate) {
+      this.goToGateStep(this.currentGate);
+      return;
+    }
+    this.handleBookingSubmit();
+  }
+
+  /** Đánh dấu khách đã nhìn thấy một phần ("seenStaff" | "seenCustomer") rồi cập nhật nút nếu có thay đổi */
+  markSeen(flag) {
+    if (this.state[flag]) return;
+    this.state[flag] = true;
+    this.updateSummary();
+  }
+
+  /** Cuộn tới bước còn thiếu, nhắc ngắn gọn; phần chuyên viên/thông tin coi là đã đưa khách tới tận nơi */
+  goToGateStep(step) {
+    const meta = GATE_STEPS[step];
+    if (!meta) return;
+    const el = document.getElementById(meta.target);
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    el?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: step === "payment" ? "center" : "start" });
+    toast.info(meta.hint);
+    if (step === "staff") this.state.seenStaff = true;
+    if (step === "customer") {
+      this.state.seenCustomer = true;
+      const empty = !this.dom.inputName?.value.trim() ? this.dom.inputName : !this.dom.inputPhone?.value.trim() ? this.dom.inputPhone : null;
+      if (empty) setTimeout(() => empty.focus({ preventScroll: true }), 450);
+    }
+    if (step === "payment" && el) {
+      el.classList.add("is-attention");
+      setTimeout(() => el.classList.remove("is-attention"), 1800);
+    }
+    this.updateSummary();
+  }
+
+  /** Khách đã cuộn tới phần chuyên viên / phần thông tin thì mở khóa bước đó (IntersectionObserver) */
+  setupSeenObservers() {
+    const targets = [["seenStaff", "step-staff"], ["seenCustomer", "step-customer"]];
+    if (typeof IntersectionObserver === "undefined") {
+      targets.forEach(([flag]) => (this.state[flag] = true)); // trình duyệt quá cũ: không khóa vĩnh viễn
+      this.updateSummary();
+      return;
+    }
+    const flagById = new Map(targets.map(([flag, id]) => [id, flag]));
+    this.seenObserver = new IntersectionObserver(
+      (entries) => {
+        let changed = false;
+        entries.forEach((entry) => {
+          const flag = flagById.get(entry.target.id);
+          if (!flag || this.state[flag]) return;
+          // Thấy đủ lớn: ít nhất 30% phần đó, hoặc 240px chiều cao (phần cao hơn màn hình vẫn tính)
+          if (entry.isIntersecting && (entry.intersectionRatio >= 0.3 || entry.intersectionRect.height >= 240)) {
+            this.state[flag] = true;
+            this.seenObserver.unobserve(entry.target);
+            changed = true;
+          }
+        });
+        if (changed) this.updateSummary();
+      },
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }
+    );
+    targets.forEach(([, id]) => {
+      const el = document.getElementById(id);
+      if (el) this.seenObserver.observe(el);
+    });
+  }
+
+  /**
    * Xử lý xác nhận đặt lịch (Submit Booking) — Kênh xử lý duy nhất & Chống Double Submit
    * Rớt mạng: giữ nguyên bản nháp + khóa chống gửi trùng để khách bấm gửi lại mà không tạo lịch trùng.
    */
   async handleBookingSubmit() {
     // Chống bấm đúp (Double click prevention)
     if (this.isSubmitting) return;
+
+    // Chốt chặn cuối: chưa đi qua đủ các bước thì đưa khách tới bước còn thiếu, không gửi
+    if (this.currentGate) {
+      this.goToGateStep(this.currentGate);
+      return;
+    }
 
     // Đặt lịch BẮT BUỘC đăng nhập (chế độ Supabase). Chưa đăng nhập => mở hộp thoại, giữ bản nháp, chưa gửi.
     if (isRemote() && !(await this.ensureCustomerSession())) return;
@@ -1516,16 +1582,8 @@ export class BookingPageController {
 
     this.isSubmitting = false;
 
-    if (this.dom.submitBtn) {
-      this.dom.submitBtn.disabled = false;
-      this.dom.submitBtn.textContent = t("booking.confirmBooking") || "Xác nhận đặt lịch ngay";
-    }
-    if (this.dom.mobileSubmitBtn) {
-      this.dom.mobileSubmitBtn.disabled = false;
-    }
-    if (this.dom.mobileBtnText) {
-      this.dom.mobileBtnText.textContent = "Xác nhận đặt lịch";
-    }
+    // Trả nút về đúng trạng thái theo các bước hiện tại (nhãn, khóa) thay vì gán cứng nhãn "Xác nhận"
+    this.updateSummary();
 
     if (!result.success) {
       if (result.isNetwork) {
@@ -2194,6 +2252,7 @@ export class BookingPageController {
     this.state.email = "";
     this.state.notes = "";
     this.state.voucherCode = null;
+    this.state.paymentOption = null; // mỗi lần đặt khách tự chọn lại cọc hoặc trả đủ
     this.state.idempotencyKey = null;
     this.keySignature = null;
     if (this.dom.inputName) this.dom.inputName.value = "";

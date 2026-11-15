@@ -1189,3 +1189,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   font-size: var(--font-size-xs, 12px);
   line-height: 1.5;
 }
+
+/* Nhấn mạnh hộp chọn cọc / trả đủ khi nút xác nhận đưa khách tới đó */
+#pay-option-box.is-attention {
+  outline: 2px solid var(--lux-gold);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
