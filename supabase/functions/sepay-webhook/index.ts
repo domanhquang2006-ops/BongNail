@@ -1,26 +1,18 @@
 // BONG BEAUTY — Edge Function nhận webhook SePay.
 // Triển khai:  npx supabase functions deploy sepay-webhook --no-verify-jwt
-// (--no-verify-jwt bắt buộc: SePay không gửi JWT của Supabase; hàm này TỰ xác thực bằng API key bên dưới.)
+// (--no-verify-jwt bắt buộc: SePay không gửi JWT của Supabase; hàm này TỰ xác thực, xem auth.ts.)
 //
-// Secrets cần đặt:  npx supabase secrets set SEPAY_WEBHOOK_KEY=<chuỗi bí mật bạn tự đặt>
+// Chọn MỘT kiểu chứng thực trong webhook của SePay và đặt secret tương ứng:
+//   * API Key:     npx supabase secrets set SEPAY_WEBHOOK_KEY=<chuỗi bí mật bạn tự đặt>
+//   * HMAC-SHA256: npx supabase secrets set SEPAY_WEBHOOK_SECRET=<Secret Key trong bước Bảo mật của webhook>
+//                  (SePay khuyến nghị HMAC vì còn bảo đảm nội dung không bị sửa; xem docs/SUPABASE_SETUP.md)
 // SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY được Supabase tự cấp cho Edge Function.
 //
 // Hợp đồng với SePay: trả HTTP 200/201 + {"success": true} trong 30 giây, nếu không SePay retry.
 // Toàn bộ logic nghiệp vụ nằm trong SQL (process_sepay_payment) để test được và idempotent theo id giao dịch.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const encoder = new TextEncoder();
-
-/** So sánh chuỗi thời gian-hằng-số (tránh rò rỉ qua thời gian phản hồi). */
-function safeEqual(a: string, b: string): boolean {
-  const x = encoder.encode(a);
-  const y = encoder.encode(b);
-  let diff = x.length ^ y.length;
-  const n = Math.max(x.length, y.length);
-  for (let i = 0; i < n; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
+import { verifyApiKey, verifyHmacSignature } from "./auth.ts";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -34,21 +26,37 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ success: false, message: "Method not allowed" }, 405);
   }
 
-  const expectedKey = Deno.env.get("SEPAY_WEBHOOK_KEY");
-  if (!expectedKey) {
-    console.error("[sepay-webhook] Thiếu secret SEPAY_WEBHOOK_KEY");
+  const apiKey = Deno.env.get("SEPAY_WEBHOOK_KEY");
+  const hmacSecret = Deno.env.get("SEPAY_WEBHOOK_SECRET");
+  if (!apiKey && !hmacSecret) {
+    console.error("[sepay-webhook] Thiếu secret SEPAY_WEBHOOK_KEY (API Key) hoặc SEPAY_WEBHOOK_SECRET (HMAC)");
     return json({ success: false, message: "Server not configured" }, 500);
   }
 
-  // SePay (chế độ API Key) gửi:  Authorization: Apikey <key>
-  const match = (req.headers.get("authorization") ?? "").match(/^Apikey\s+(.+)$/i);
-  if (!match || !safeEqual(match[1].trim(), expectedKey)) {
+  // Đọc thân THÔ một lần: HMAC ký trên chuỗi thô, rồi mới parse JSON
+  const rawBody = await req.text();
+
+  // API Key: Authorization: Apikey <khóa>. HMAC: X-SePay-Signature + X-SePay-Timestamp. Không có kiểu nào hợp lệ => 401.
+  const authorization = req.headers.get("authorization");
+  let authorized = false;
+  if (authorization && /^Apikey\s/i.test(authorization)) {
+    authorized = verifyApiKey(authorization, apiKey);
+  } else if (req.headers.get("x-sepay-signature")) {
+    authorized = await verifyHmacSignature({
+      signature: req.headers.get("x-sepay-signature"),
+      timestamp: req.headers.get("x-sepay-timestamp"),
+      rawBody,
+      secret: hmacSecret,
+      nowSeconds: Math.floor(Date.now() / 1000),
+    });
+  }
+  if (!authorized) {
     return json({ success: false, message: "Unauthorized" }, 401);
   }
 
   let payload: Record<string, unknown>;
   try {
-    payload = await req.json();
+    payload = JSON.parse(rawBody);
   } catch {
     return json({ success: false, message: "Invalid JSON" }, 400);
   }
