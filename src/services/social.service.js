@@ -93,6 +93,17 @@ export const socialService = {
     }
   },
 
+  /** Mã các thợ đang nhận tin nhắn (có tài khoản thợ). Lỗi thì trả null để giao diện không đoán (giữ nút như cũ, máy chủ vẫn kiểm tra). */
+  async chatReadyStaff() {
+    if (!isRemote()) return null;
+    try {
+      const ids = await remoteApi.staffChatReady();
+      return Array.isArray(ids) ? ids : null;
+    } catch (err) {
+      return null;
+    }
+  },
+
   async follow(staffId) {
     try {
       await remoteApi.followStaff(staffId);

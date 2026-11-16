@@ -607,6 +607,8 @@ export const remoteApi = {
   markNotificationsRead: (ids) => rpc("mark_notifications_read", { p_ids: ids }),
   // Tạo nhắc lịch đến hạn (hôm nay, còn 1 giờ). Idempotent và bị server chặn gọi dồn; ai đăng nhập cũng kích hoạt được cho tất cả
   emitDueReminders: () => rpc("emit_due_reminders", {}),
+  // Mã các thợ đang nhận tin nhắn (có tài khoản thợ); đọc công khai để ẩn nút "Nhắn tin" của thợ chưa nhận được
+  staffChatReady: () => rpc("staff_chat_ready", {}),
   // Tim và bình luận bài đăng (đọc công khai; ghi cần đăng nhập, quyền do server kiểm tra)
   postStats: (postIds) => rpc("post_stats", { p_post_ids: postIds }),
   togglePostLike: (postId) => rpc("toggle_post_like", { p_post_id: postId }),

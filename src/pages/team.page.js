@@ -49,6 +49,7 @@ export class TeamPage {
     this.directory = { stats: {}, previews: new Map() };
     this.profile = { loaded: false, posts: [], stats: { postCount: 0, followerCount: 0 }, error: false };
     this.follows = new Set();
+    this.chatReady = null; // Set mã thợ nhận được tin nhắn; null = chưa biết (giữ nút như cũ)
     this.pendingFollow = false;
     this.renderQueued = false;
     this.postStats = {}; // { [postId]: { likeCount, commentCount, likedByMe } }
@@ -101,8 +102,9 @@ export class TeamPage {
     if (!isRemote()) return;
     if (this.staffId) {
       // Danh sách theo dõi và hồ sơ công khai không phụ thuộc nhau: tải song song, rồi chỉ thay các khối liên quan (không vẽ lại cả trang)
-      const [follows, res] = await Promise.all([socialService.myFollows(), socialService.loadProfile(this.staffId)]);
+      const [follows, res, chatReady] = await Promise.all([socialService.myFollows(), socialService.loadProfile(this.staffId), socialService.chatReadyStaff()]);
       this.follows = new Set(follows);
+      this.chatReady = chatReady ? new Set(chatReady) : null;
       this.profile = res.success
         ? { loaded: true, posts: res.posts, stats: res.stats, error: false }
         : { loaded: true, posts: [], stats: this.profile.stats, error: true };
@@ -265,10 +267,14 @@ export class TeamPage {
         : `<button type="button" class="sh-pill sh-pill--ghost" data-follow="${escapeHtml(staff.id)}" aria-pressed="${following}"${this.pendingFollow ? " disabled" : ""}>${escapeHtml(t(following ? "team.following" : "team.follow"))}</button>`;
 
     // "Nhắn tin": chỉ khách (hoặc người chưa đăng nhập) thấy; máy chủ kiểm tra thêm các điều kiện khác
+    // Thợ chưa có tài khoản nhận tin thì nút mờ, không bấm được, kèm lý do (chưa biết thì giữ nút như cũ; máy chủ vẫn kiểm tra)
+    const canMessage = !this.chatReady || this.chatReady.has(staff.id);
     const messageBtn =
       !isRemote() || isMe || (account && account.role !== "customer")
         ? ""
-        : `<a class="sh-pill sh-pill--ghost" href="/chat?staff=${encodeURIComponent(staff.id)}" data-message>${escapeHtml(t("team.message"))}</a>`;
+        : canMessage
+          ? `<a class="sh-pill sh-pill--ghost" href="/chat?staff=${encodeURIComponent(staff.id)}" data-message>${escapeHtml(t("team.message"))}</a>`
+          : `<span class="sh-pill sh-pill--ghost" aria-disabled="true" data-message-off title="${escapeHtml(t("team.messageUnavailableHint"))}">${escapeHtml(t("team.messageUnavailable"))}</span>`;
 
     return `<a class="sh-pill" href="/booking.html?staff=${encodeURIComponent(staff.id)}">${escapeHtml(t("team.bookWith", { name: firstName }))}</a>
               ${followBtn}

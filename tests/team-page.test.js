@@ -19,6 +19,7 @@ const SERVICES = [
 const loadProfile = vi.fn();
 const loadDirectory = vi.fn();
 const myFollows = vi.fn();
+const chatReadyStaff = vi.fn();
 const follow = vi.fn();
 const unfollow = vi.fn();
 const generateSlots = vi.fn();
@@ -50,6 +51,7 @@ vi.mock("../src/services/social.service.js", async (importOriginal) => ({
     loadProfile: (...a) => loadProfile(...a),
     loadDirectory: (...a) => loadDirectory(...a),
     myFollows: (...a) => myFollows(...a),
+    chatReadyStaff: (...a) => chatReadyStaff(...a),
     follow: (...a) => follow(...a),
     unfollow: (...a) => unfollow(...a)
   }
@@ -84,7 +86,8 @@ function mount(search) {
 beforeEach(() => {
   account = null;
   remote = true;
-  [loadProfile, loadDirectory, myFollows, follow, unfollow, generateSlots, loadStats, toggleLike, loadComments].forEach((fn) => fn.mockReset());
+  [loadProfile, loadDirectory, myFollows, follow, unfollow, generateSlots, loadStats, toggleLike, loadComments, chatReadyStaff].forEach((fn) => fn.mockReset());
+  chatReadyStaff.mockResolvedValue(null); // chưa biết thợ nào nhận tin: giữ nút Nhắn tin như cũ
   loadStats.mockResolvedValue({ success: true, stats: {} });
   loadComments.mockResolvedValue({ success: true, comments: [], hasMore: false });
   myFollows.mockResolvedValue([]);
@@ -210,6 +213,36 @@ describe("hồ sơ công khai", () => {
     remote = false;
     page.render();
     expect(link()).toBeNull();
+  });
+
+  it("thợ chưa có tài khoản nhận tin: nút Nhắn tin mờ, không bấm được và có lý do; thợ nhận được vẫn có liên kết", async () => {
+    chatReadyStaff.mockResolvedValue(["stf_001"]);
+
+    const ready = mount("?s=stf_001");
+    ready.render();
+    await ready.loadSocial();
+    expect(document.querySelector("[data-message]").getAttribute("href")).toBe("/chat?staff=stf_001");
+    expect(document.querySelector("[data-message-off]")).toBeNull();
+
+    const notReady = mount("?s=stf_002");
+    notReady.render();
+    await notReady.loadSocial();
+    const off = document.querySelector("[data-message-off]");
+    expect(off).toBeTruthy();
+    expect(off.tagName).toBe("SPAN"); // không phải liên kết nên không điều hướng được
+    expect(off.getAttribute("aria-disabled")).toBe("true");
+    expect(off.textContent).toBe("Chưa nhận tin nhắn");
+    expect(off.getAttribute("title")).toContain("chưa có tài khoản");
+    expect(document.querySelector("[data-message]")).toBeNull();
+  });
+
+  it("không tải được danh sách thợ nhận tin: giữ nút Nhắn tin như cũ (máy chủ vẫn kiểm tra)", async () => {
+    chatReadyStaff.mockResolvedValue(null);
+    const page = mount("?s=stf_002");
+    page.render();
+    await page.loadSocial();
+    expect(document.querySelector("[data-message]")).toBeTruthy();
+    expect(document.querySelector("[data-message-off]")).toBeNull();
   });
 
   it("chế độ demo (không Supabase): không có nút theo dõi, không có mục tác phẩm", () => {

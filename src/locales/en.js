@@ -386,6 +386,8 @@ export const en = {
     bookWith: "Book with {name}",
     follow: "Follow",
     message: "Message",
+    messageUnavailable: "Not taking messages",
+    messageUnavailableHint: "This specialist does not have an account for messages yet. You can still book with them.",
     following: "Following",
     loginToFollow: "Sign in to follow {name}.",
     followFailed: "That did not work. Please try again.",

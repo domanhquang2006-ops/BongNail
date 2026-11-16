@@ -109,6 +109,32 @@ describe("quyền truy cập", () => {
   });
 });
 
+describe("staff_chat_ready — thợ nào nhắn được", () => {
+  it("công khai (cả khách vãng lai): chỉ trả mã thợ đang hoạt động có tài khoản thợ; thợ chưa có tài khoản thì không có", async () => {
+    const anon = await rpc("staff_chat_ready", {}, ANON_KEY);
+    expect(anon.status, JSON.stringify(anon.json)).toBe(200);
+    expect(Array.isArray(anon.json)).toBe(true);
+    expect(anon.json).toContain(staffId); // tài khoản thử đã được gắn vào thợ này ở beforeAll
+
+    const all = (await rest("staff?select=id&status=eq.active&is_deleted=eq.false")).json.map((s) => s.id);
+    const linked = new Set((await rest("user_profiles?select=staff_id&role=eq.staff&staff_id=not.is.null")).json.map((r) => r.staff_id));
+    const unlinked = all.find((id) => !linked.has(id));
+    if (unlinked) expect(anon.json).not.toContain(unlinked);
+    // chỉ là danh sách mã thợ (chuỗi), không kèm thông tin tài khoản
+    expect(anon.json.every((id) => typeof id === "string")).toBe(true);
+  });
+
+  it("thợ bị tắt hoạt động thì không còn trong danh sách", async () => {
+    await rest(`staff?id=eq.${staffId}`, { method: "PATCH", body: { status: "inactive" } });
+    try {
+      const res = await rpc("staff_chat_ready", {}, ANON_KEY);
+      expect(res.json).not.toContain(staffId);
+    } finally {
+      await rest(`staff?id=eq.${staffId}`, { method: "PATCH", body: { status: "active" } });
+    }
+  });
+});
+
 describe("start_conversation — điều kiện", () => {
   it("không cần lịch hẹn: khách bất kỳ mở được cuộc trò chuyện với thợ có tài khoản", async () => {
     const res = await rpc("start_conversation", { p_staff_id: staffId }, OUTSIDER_KEY);

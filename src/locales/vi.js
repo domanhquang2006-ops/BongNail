@@ -386,6 +386,8 @@ export const vi = {
     bookWith: "Đặt với {name}",
     follow: "Theo dõi",
     message: "Nhắn tin",
+    messageUnavailable: "Chưa nhận tin nhắn",
+    messageUnavailableHint: "Thợ này chưa có tài khoản nhận tin nhắn. Bạn vẫn có thể đặt lịch với thợ.",
     following: "Đang theo dõi",
     loginToFollow: "Đăng nhập để theo dõi {name}.",
     followFailed: "Chưa thực hiện được. Vui lòng thử lại.",
