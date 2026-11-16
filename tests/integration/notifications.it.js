@@ -138,17 +138,14 @@ describe("THÔNG BÁO — đặt lịch, xác nhận, hủy", () => {
     await cleanup();
   });
 
-  it("khách tự hủy: thợ và admin được báo, khách không tự nhận thêm", async () => {
+  it("khách không còn tự hủy qua RPC (bị thu hồi quyền): không đổi lịch, không phát thông báo", async () => {
     const booked = await book();
     const since = await lastId();
     const cancel = await rpc("cancel_my_booking", { p_code: booked.json.bookingCode, p_reason: "đổi kế hoạch" }, CUSTOMER_KEY);
-    expect(cancel.status, JSON.stringify(cancel.json)).toBe(200);
-
-    const staffNotes = await notesFor(STAFF_KEY, since);
-    expect(kinds(staffNotes)).toEqual(["booking_cancelled"]);
-    expect(staffNotes[0].title).toMatch(/Khách hủy/);
-    expect(kinds(await notesFor(ADMIN_KEY, since))).toEqual(["booking_cancelled"]);
-    expect(kinds(await notesFor(CUSTOMER_KEY, since))).toEqual([]);
+    expect(cancel.status).toBeGreaterThanOrEqual(400);
+    expect((await rest(`appointments?select=status&id=eq.${booked.json.id}`)).json[0].status).not.toBe("cancelled");
+    expect(kinds(await notesFor(STAFF_KEY, since))).toEqual([]);
+    expect(kinds(await notesFor(ADMIN_KEY, since))).toEqual([]);
   });
 
   it("salon hủy: khách và thợ được báo kèm lý do, admin không tự nhận", async () => {

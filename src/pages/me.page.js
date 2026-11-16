@@ -22,17 +22,19 @@ import { getAccount, onAccountChange, startAccount } from "../services/account.s
 import { ROLES } from "../lib/auth.js";
 import { AccountUI } from "./account.ui.js";
 import { mountAppHeader } from "../components/app-header.js";
+import { openSupportModal } from "../components/support-modal.js";
+import { openPostComposer } from "../components/customer-post-composer.js";
 
-const TABS = ["bookings", "vouchers", "following", "info"];
+const TABS = ["bookings", "vouchers", "posts", "following", "info"];
 /** Mục -> khóa trong this.data (mục Đang theo dõi lưu ở "follows") */
-const DATA_KEY = { bookings: "bookings", vouchers: "vouchers", following: "follows" };
+const DATA_KEY = { bookings: "bookings", vouchers: "vouchers", posts: "posts", following: "follows" };
 
 export class MePage {
   constructor(root, hash = window.location.hash) {
     this.root = root;
     const wanted = String(hash || "").replace("#", "");
     this.tab = TABS.includes(wanted) ? wanted : "bookings";
-    this.data = { bookings: null, vouchers: null, follows: null };
+    this.data = { bookings: null, vouchers: null, posts: null, follows: null };
     this.ratings = {}; // đánh giá sao của chính mình: { [lịch hẹn]: { [dịch vụ]: { halfStars, locked } } }
     this.ratingNotes = {}; // lời báo từng dòng đánh giá: { "<lịch>|<dịch vụ>": { text, error } }
     this.ratingBusy = new Set(); // các dòng đang lưu
@@ -58,7 +60,7 @@ export class MePage {
 
   /** Đổi tài khoản (đăng nhập/đăng xuất): xóa dữ liệu cũ rồi nạp lại mục đang mở */
   reset() {
-    this.data = { bookings: null, vouchers: null, follows: null };
+    this.data = { bookings: null, vouchers: null, posts: null, follows: null };
     this.ratings = {};
     this.ratingNotes = {};
     this.errors = {};
@@ -83,6 +85,12 @@ export class MePage {
         const res = await voucherService.loadWallet();
         if (!res.success) throw new Error(res.message);
         this.data.vouchers = res.vouchers;
+      }
+      if (key === "posts") {
+        // Dịch vụ đăng bài được và bài đã đăng của tôi
+        const [todo, mine] = await Promise.all([socialService.postableServices(), socialService.myCustomerPosts()]);
+        if (!todo.success || !mine.success) throw new Error(todo.message || mine.message);
+        this.data.posts = { items: todo.items, mine: mine.posts };
       }
       if (key === "following") this.data.follows = await socialService.myFollows();
       delete this.errors[key];
@@ -221,6 +229,7 @@ export class MePage {
     if (this.data[DATA_KEY[key]] === null) return this.loading();
     if (key === "bookings") return this.bookingsHtml();
     if (key === "vouchers") return this.vouchersHtml();
+    if (key === "posts") return this.postsHtml();
     return this.followingHtml();
   }
 
@@ -272,6 +281,40 @@ export class MePage {
           </article>`;
       })
       .join("")}</div>`;
+  }
+
+  /** Tab Bài đăng: dịch vụ đã hoàn thành chưa đăng bài (mỗi dịch vụ một bài, kèm sao) và các bài của tôi */
+  postsHtml() {
+    const { items, mine } = this.data.posts;
+    const stars = (h) => `${"★".repeat(Math.floor(h / 2))}${h % 2 ? "½" : ""}`;
+    const todo = items.length
+      ? `<div class="me-list">${items
+          .map(
+            (it, i) => `
+          <article class="sh-card me-item">
+            <div class="me-item-top"><strong>${escapeHtml(it.serviceName)}</strong><span class="sh-chip">${escapeHtml(formatDate(it.date))}</span></div>
+            <div class="me-meta">Lịch ${escapeHtml(it.bookingCode)}${it.staffName ? ` · Thợ ${escapeHtml(it.staffName)}` : ""}${it.halfStars ? ` · Bạn đã đánh giá ${escapeHtml(stars(it.halfStars))}` : ""}</div>
+            <button type="button" class="sh-pill" data-compose="${i}">Đăng bài</button>
+          </article>`
+          )
+          .join("")}</div>`
+      : `<div class="sh-empty">Chưa có dịch vụ nào để đăng bài. Bạn đăng được sau khi lịch hẹn hoàn thành, mỗi dịch vụ một bài kèm đánh giá.</div>`;
+    const posted = mine.length
+      ? `<p class="me-meta" style="margin:18px 0 8px"><strong>Bài của tôi</strong></p><div class="me-list">${mine
+          .map((p) => {
+            const url = resolveImageUrl(p.imagePath);
+            return `
+          <article class="sh-card me-item">
+            <div class="me-item-top"><strong>${escapeHtml(p.serviceName || "")}</strong><span class="sh-chip sh-chip--accent">${escapeHtml(stars(p.halfStars || 0))}</span></div>
+            ${url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" style="max-width:100%;max-height:200px;border-radius:10px;object-fit:cover">` : ""}
+            ${p.caption ? `<div class="me-meta">${escapeHtml(p.caption)}</div>` : ""}
+            <div class="me-meta">${p.staffName ? `Trên hồ sơ của ${escapeHtml(p.staffName)} · ` : ""}${escapeHtml(formatDate(String(p.createdAt).slice(0, 10)))}</div>
+            <button type="button" class="sh-pill sh-pill--quiet" data-delete-post="${escapeHtml(p.id)}">Xóa bài</button>
+          </article>`;
+          })
+          .join("")}</div>`
+      : "";
+    return `<p class="me-meta" style="margin:0 0 8px"><strong>Dịch vụ có thể đăng bài</strong></p>${todo}${posted}`;
   }
 
   followingHtml() {
@@ -336,6 +379,35 @@ export class MePage {
       this.accountUI.openAccountModal();
       return;
     }
+    const compose = e.target.closest("[data-compose]");
+    if (compose) {
+      const item = this.data.posts?.items?.[Number(compose.getAttribute("data-compose"))];
+      const profile = getAccount();
+      if (!item || !profile) return;
+      openPostComposer({
+        item,
+        userId: profile.userId || profile.id,
+        onPosted: () => {
+          this.data.posts = null;
+          this.render();
+          this.ensureTabData();
+        }
+      });
+      return;
+    }
+    const delPost = e.target.closest("[data-delete-post]");
+    if (delPost) {
+      delPost.disabled = true;
+      const res = await socialService.deleteMyPost(delPost.getAttribute("data-delete-post"));
+      if (res.success) {
+        this.data.posts = null;
+        this.render();
+        this.ensureTabData();
+      } else {
+        delPost.disabled = false;
+      }
+      return;
+    }
     const un = e.target.closest("[data-unfollow]");
     if (un) {
       const id = un.getAttribute("data-unfollow");
@@ -368,6 +440,7 @@ function boot() {
         page.tab = "vouchers";
         page.reset();
       },
+      onOpenSupport: () => openSupportModal(),
       onLoggedOut: () => page.reset()
     });
     page.accountUI.renderHeader();

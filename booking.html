@@ -267,6 +267,12 @@
               </label>
               <textarea id="cust-notes" class="form-textarea" rows="3" placeholder="Yêu cầu làm nhẹ tay, dị ứng da đầu hoặc sở thích riêng..."></textarea>
             </div>
+
+            <!-- Khách phải tự tích: thông tin được điền sẵn từ tài khoản nên không thể coi là đã kiểm tra -->
+            <label class="info-confirm" for="info-confirm">
+              <input type="checkbox" id="info-confirm">
+              <span>Tôi đã kiểm tra họ tên và số điện thoại liên hệ</span>
+            </label>
           </form>
         </article>
 
@@ -300,6 +306,11 @@
             <label class="summary-label" for="voucher-select">🎟 Voucher ưu đãi</label>
             <select id="voucher-select" class="form-input" style="margin-top: 4px;"></select>
             <p id="voucher-hint" class="text-muted" style="font-size: var(--font-size-xs); margin: 4px 0 0;"></p>
+            <!-- Khách đã đăng nhập tự nhập mã để thêm voucher vào ví -->
+            <div id="voucher-claim" class="voucher-claim d-none">
+              <input type="text" id="voucher-code-input" class="form-input" maxlength="20" placeholder="Nhập mã voucher" autocomplete="off" autocapitalize="characters" aria-label="Mã voucher">
+              <button type="button" id="voucher-claim-btn" class="btn btn-sm btn-outline">Thêm vào ví</button>
+            </div>
           </div>
 
           <!-- Hình thức thanh toán để giữ chỗ (chỉ khi salon bật thanh toán online; booking.page.js điền nội dung) -->

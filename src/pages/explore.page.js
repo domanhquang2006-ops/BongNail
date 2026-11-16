@@ -16,7 +16,7 @@ import { t, translatePage } from "../locales/i18n.js";
 import { SALON_EVENTS } from "../core/events.js";
 import { escapeHtml } from "../utils/helpers.js";
 import { resolveImageUrl } from "../services/media.service.js";
-import { socialService, initialsOf, postImageUrl } from "../services/social.service.js";
+import { socialService, initialsOf, postImageUrl, postReviewLabel } from "../services/social.service.js";
 import { interactionService } from "../services/interaction.service.js";
 import { ratingService, formatAverage } from "../services/rating.service.js";
 import { timeAgo } from "../services/notification.service.js";
@@ -301,6 +301,7 @@ export class ExplorePage {
           </div>
         </div>
       </header>
+      ${postReviewLabel(post) ? `<p class="ex-by">${escapeHtml(postReviewLabel(post))}</p>` : ""}
       ${post.caption ? `<div class="ex-text"><p class="ex-cap${long ? " is-clamped" : ""}">${escapeHtml(post.caption)}</p>${long ? `<button type="button" class="ex-expand" data-expand>${escapeHtml(t("explore.expand"))}</button>` : ""}</div>` : ""}
       <div class="ex-photo"><img src="${escapeHtml(postImageUrl(post))}" alt="${escapeHtml(post.caption)}" loading="lazy"></div>
       ${counts}

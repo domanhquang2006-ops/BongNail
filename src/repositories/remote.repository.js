@@ -317,14 +317,24 @@ export async function fetchBusySlots(fromDate, toDate) {
 
 /* ---- Hồ sơ công khai: bài đăng, theo dõi (migration 20261103000001) ---- */
 
-const postFromRow = (r) => ({ id: r.id, staffId: r.staff_id, imagePath: r.image_path, caption: r.caption || "", createdAt: r.created_at });
+// Bài của khách (migration 20261116000004) có thêm tên gọi người đăng, dịch vụ và số sao (nửa sao: 1 đến 10); bài của thợ để trống 3 trường này
+const postFromRow = (r) => ({
+  id: r.id,
+  staffId: r.staff_id,
+  imagePath: r.image_path,
+  caption: r.caption || "",
+  createdAt: r.created_at,
+  authorName: r.author_name || "",
+  serviceName: r.service_name || "",
+  halfStars: r.half_stars || 0
+});
 
 /** Bài đăng còn hiển thị của một thợ, mới nhất trước (khách đọc được, RLS giới hạn thợ đang hoạt động) */
 export async function fetchStaffPosts(staffId, limit = 60) {
   const rows = await run(
     getSupabase()
       .from("staff_posts")
-      .select("id,staff_id,image_path,caption,created_at")
+      .select("id,staff_id,image_path,caption,created_at,author_name,service_name,half_stars")
       .eq("staff_id", staffId)
       .eq("is_deleted", false)
       .order("created_at", { ascending: false })
@@ -338,7 +348,7 @@ export async function fetchRecentPosts(limit = 200) {
   const rows = await run(
     getSupabase()
       .from("staff_posts")
-      .select("id,staff_id,image_path,caption,created_at")
+      .select("id,staff_id,image_path,caption,created_at,author_name,service_name,half_stars")
       .eq("is_deleted", false)
       .order("created_at", { ascending: false })
       .limit(limit)
@@ -353,7 +363,7 @@ export async function fetchRecentPosts(limit = 200) {
 export async function fetchFeedPosts(before = null, limit = 12) {
   let query = getSupabase()
     .from("staff_posts")
-    .select("id,staff_id,image_path,caption,created_at")
+    .select("id,staff_id,image_path,caption,created_at,author_name,service_name,half_stars")
     .eq("is_deleted", false)
     .order("created_at", { ascending: false })
     .limit(limit + 1);
@@ -586,6 +596,25 @@ export const remoteApi = {
   getMyBooking: (code) => rpc("get_my_booking", { p_code: code }),
   cancelMyBooking: (code, reason) => rpc("cancel_my_booking", { p_code: code, p_reason: reason }),
   getMyVouchers: () => rpc("get_my_vouchers", {}),
+  // Khách tự nhập mã để đưa voucher vào ví (server kiểm hạn, lượt dùng và chống dò mã)
+  claimVoucher: (code) => rpc("claim_voucher", { p_code: code }),
+  // Liên hệ admin (khách/thợ) và hộp thư hỗ trợ + thư của admin; quyền do server kiểm tra
+  supportSend: ({ threadId = null, subject = null, body, appointmentCode = null }) =>
+    rpc("support_send", { p_thread_id: threadId, p_subject: subject, p_body: body, p_appointment_code: appointmentCode }),
+  supportMyThreads: () => rpc("support_my_threads", {}),
+  supportMarkRead: (threadId = null) => rpc("support_mark_read", { p_thread_id: threadId }),
+  supportAdminThreads: (status = null) => rpc("support_admin_threads", { p_status: status }),
+  supportAdminThread: (threadId) => rpc("support_admin_thread", { p_thread_id: threadId }),
+  supportAdminReply: (threadId, body) => rpc("support_admin_reply", { p_thread_id: threadId, p_body: body }),
+  supportAdminSetStatus: (threadId, status) => rpc("support_admin_set_status", { p_thread_id: threadId, p_status: status }),
+  adminSendMessage: ({ audience, email = null, title, body }) => rpc("admin_send_message", { p_audience: audience, p_email: email, p_title: title, p_body: body }),
+  adminSentMessages: () => rpc("admin_sent_messages", {}),
+  // Bài đăng của khách (chỉ dịch vụ trong lịch đã hoàn thành của mình, kèm số sao)
+  myPostableServices: () => rpc("my_postable_services", {}),
+  customerCreatePost: ({ appointmentId, serviceId, imagePath, caption, halfStars }) =>
+    rpc("customer_create_post", { p_appointment_id: appointmentId, p_service_id: serviceId, p_image_path: imagePath, p_caption: caption, p_half_stars: halfStars }),
+  myCustomerPosts: () => rpc("my_customer_posts", {}),
+  customerDeletePost: (postId) => rpc("customer_delete_post", { p_id: postId }),
   adminGrantVoucher: (voucherId, customerId) => rpc("admin_grant_voucher", { p_voucher_id: voucherId, p_customer_id: customerId }),
   adminGrantVoucherAll: (voucherId) => rpc("admin_grant_voucher_all", { p_voucher_id: voucherId }),
   // Phân vai trò (chỉ admin): gắn tài khoản có sẵn với hồ sơ thợ (role "staff") hoặc thu hồi (role "customer")

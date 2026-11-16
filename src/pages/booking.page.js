@@ -28,6 +28,7 @@ import { GATE_STEPS, getNextBookingStep } from "../services/booking-gate.js";
 import { ratingService } from "../services/rating.service.js";
 import { createRatingSummary } from "../components/star-rating.js";
 import { openVoucherWallet } from "./voucher-wallet.ui.js";
+import { openSupportModal } from "../components/support-modal.js";
 import {
   isPaymentEnabled,
   computeDepositAmount,
@@ -71,9 +72,9 @@ export class BookingPageController {
       paymentOption: null,
       // Salon bật thanh toán online nên khách bắt buộc phải chọn cọc hoặc trả đủ (do renderPayOptions cập nhật)
       needsPaymentChoice: false,
-      // Khách đã nhìn thấy / đã đi tới phần chuyên viên và phần thông tin (xem services/booking-gate.js); không lưu vào bản nháp
-      seenStaff: false,
-      seenCustomer: false,
+      // Khách phải TỰ chọn chuyên viên (kể cả thẻ linh hoạt) và TỰ tích xác nhận thông tin (xem services/booking-gate.js); không lưu vào bản nháp
+      staffChosen: false,
+      infoConfirmed: false,
       // Khung giờ đang chọn thuộc thợ đang kín lịch liên tiếp: chỉ để hiện lưu ý (không chặn đặt)
       busyNote: false
     };
@@ -173,7 +174,6 @@ export class BookingPageController {
     this.renderStaffOptions();
     this.updateSummary();
     this.bindEvents();
-    this.setupSeenObservers();
     this.initAccount();
     this.initBookingLookup();
     this.bindOfflineBanner();
@@ -220,6 +220,7 @@ export class BookingPageController {
     this.queryApplied.open = true;
     if (open === "bookings") document.getElementById("btn-open-lookup")?.click();
     if (open === "vouchers") this.openVoucherWalletModal?.();
+    if (open === "support") openSupportModal();
   }
 
   /** main.js báo dữ liệu đã sẵn sàng (đã nạp seed hoặc đã đồng bộ lần đầu) */
@@ -248,6 +249,7 @@ export class BookingPageController {
       mountEl: area,
       onOpenMyBookings: () => document.getElementById("btn-open-lookup")?.click(),
       onOpenVouchers: () => this.openVoucherWalletModal(),
+      onOpenSupport: () => openSupportModal(),
       onLoggedOut: () => {
         // Đăng xuất chủ động (có thể là máy dùng chung): xóa bản nháp chứa tên/SĐT của người vừa dùng
         clearTimeout(this.draftTimer);
@@ -356,6 +358,8 @@ export class BookingPageController {
     voucherBox.classList.remove("d-none");
 
     const profile = getAccount();
+    // Ô nhập mã chỉ cho tài khoản khách hàng (server cũng chặn vai trò khác)
+    this.dom.voucherClaim?.classList.toggle("d-none", !(profile && profile.role === ROLES.CUSTOMER));
     const candidates = profile ? this.vouchers.filter((v) => v.state === "usable") : [];
     const signature = JSON.stringify([
       Boolean(profile),
@@ -372,7 +376,7 @@ export class BookingPageController {
       return;
     }
     if (candidates.length === 0) {
-      voucherHint.textContent = "Bạn chưa có voucher nào dùng được lúc này.";
+      voucherHint.textContent = "Bạn chưa có voucher nào dùng được lúc này. Có mã thì nhập bên dưới.";
       return;
     }
     const none = document.createElement("option");
@@ -409,6 +413,32 @@ export class BookingPageController {
     document.querySelectorAll('input[name="pay-option"]').forEach((radio) => {
       radio.checked = radio.value === this.state.paymentOption;
     });
+  }
+
+  /** Khách nhập mã: server đưa phiếu vào ví; nạp lại ví rồi tự chọn phiếu vừa nhập nếu dùng được */
+  async claimVoucherFromInput() {
+    const { voucherCodeInput: input, voucherClaimBtn: btn } = this.dom;
+    if (!input || this.claimingVoucher) return;
+    if (!input.value.trim()) {
+      toast.info("Vui lòng nhập mã voucher.");
+      input.focus();
+      return;
+    }
+    this.claimingVoucher = true;
+    if (btn) btn.disabled = true;
+    const res = await voucherService.claim(input.value);
+    this.claimingVoucher = false;
+    if (btn) btn.disabled = false;
+    if (!res.success) {
+      toast.error(res.message || "Không thêm được voucher lúc này. Vui lòng thử lại.");
+      return;
+    }
+    input.value = "";
+    await this.loadVouchers();
+    const added = this.vouchers.find((v) => v.code === res.code);
+    if (added && added.state === "usable") this.state.voucherCode = added.code;
+    this.updateSummary();
+    toast[res.alreadyHad ? "info" : "success"](res.alreadyHad ? "Voucher này đã có trong ví của bạn." : `Đã thêm voucher ${res.code} vào ví.`);
   }
 
   async openVoucherWalletModal() {
@@ -577,6 +607,7 @@ export class BookingPageController {
     this.dom.inputPhone = document.getElementById("cust-phone");
     this.dom.inputEmail = document.getElementById("cust-email");
     this.dom.inputNotes = document.getElementById("cust-notes");
+    this.dom.infoConfirm = document.getElementById("info-confirm");
 
     // Summary Card (Desktop)
     this.dom.summaryServicesList = document.getElementById("summary-services-list");
@@ -588,6 +619,9 @@ export class BookingPageController {
     this.dom.voucherBox = document.getElementById("voucher-box");
     this.dom.voucherSelect = document.getElementById("voucher-select");
     this.dom.voucherHint = document.getElementById("voucher-hint");
+    this.dom.voucherClaim = document.getElementById("voucher-claim");
+    this.dom.voucherCodeInput = document.getElementById("voucher-code-input");
+    this.dom.voucherClaimBtn = document.getElementById("voucher-claim-btn");
     this.dom.payOptionBox = document.getElementById("pay-option-box");
     this.dom.payOptionDepositLabel = document.getElementById("pay-option-deposit-label");
     this.dom.payOptionFullLabel = document.getElementById("pay-option-full-label");
@@ -821,7 +855,8 @@ export class BookingPageController {
 
     // 1. Thẻ "Chuyên viên bất kỳ"
     const anyCard = document.createElement("div");
-    anyCard.className = `staff-card ${this.state.staffId === "any" ? "is-selected" : ""}`;
+    // Chỉ sáng khi khách tự bấm chọn: trước đó thẻ này không được trông như đã chọn sẵn
+    anyCard.className = `staff-card ${this.state.staffId === "any" && this.state.staffChosen ? "is-selected" : ""}`;
     anyCard.dataset.staffId = "any";
     const anySub = this.state.startTime
       ? `Tự động xếp chuyên viên rảnh lúc ${escapeHtml(this.state.startTime)}`
@@ -931,7 +966,7 @@ export class BookingPageController {
    * @param {string} staffId 
    */
   selectStaff(staffId) {
-    this.state.seenStaff = true; // khách đã chủ động chạm vào phần chuyên viên
+    this.state.staffChosen = true; // khách đã chủ động bấm chọn (kể cả thẻ linh hoạt)
     if (this.state.staffId === staffId && staffId !== "any") {
       this.state.staffId = "any";
     } else {
@@ -1310,8 +1345,8 @@ export class BookingPageController {
     const nextStep = getNextBookingStep({
       hasServices,
       hasDateTime,
-      seenStaff: this.state.seenStaff || this.state.staffId !== "any", // chọn sẵn thợ cụ thể (từ trang đội ngũ) cũng là đã chọn
-      seenCustomer: this.state.seenCustomer,
+      staffChosen: this.state.staffChosen || this.state.staffId !== "any", // chọn sẵn thợ cụ thể (từ trang đội ngũ) cũng là đã chọn
+      infoConfirmed: this.state.infoConfirmed,
       needsProfile: !isRemote() || Boolean(getAccount()), // khách chưa đăng nhập: họ tên/SĐT được điền sau khi đăng nhập
       hasProfile: hasCustomer,
       needsPaymentChoice: this.state.needsPaymentChoice,
@@ -1383,6 +1418,15 @@ export class BookingPageController {
       this.updateSummary();
     });
 
+    // Nhập mã voucher (Enter hoặc bấm nút) để thêm vào ví
+    this.dom.voucherClaimBtn?.addEventListener("click", () => this.claimVoucherFromInput());
+    this.dom.voucherCodeInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this.claimVoucherFromInput();
+      }
+    });
+
     // Chọn hình thức thanh toán để giữ chỗ (cọc theo % hoặc trả đủ)
     document.querySelectorAll('input[name="pay-option"]').forEach((radio) => {
       radio.addEventListener("change", (e) => {
@@ -1402,9 +1446,11 @@ export class BookingPageController {
       this.dom.mobileSubmitBtn.addEventListener("click", () => this.handleActionClick());
     }
 
-    // Khách chạm/nhập vào phần thông tin = đã thấy phần đó
-    document.getElementById("step-customer")?.addEventListener("focusin", () => this.markSeen("seenCustomer"));
-    document.getElementById("step-staff")?.addEventListener("click", () => this.markSeen("seenStaff"));
+    // Chỉ việc khách tự tích ô xác nhận mới tính là đã kiểm tra thông tin (không phải cuộn qua hay chạm vào ô)
+    this.dom.infoConfirm?.addEventListener("change", (e) => {
+      this.state.infoConfirmed = e.target.checked;
+      this.updateSummary();
+    });
 
     // Tự động ẩn thanh Mobile Sticky Summary khi bàn phím ảo mở (focus vào form input)
     const formInputs = [this.dom.inputName, this.dom.inputPhone, this.dom.inputEmail, this.dom.inputNotes];
@@ -1458,14 +1504,7 @@ export class BookingPageController {
     this.handleBookingSubmit();
   }
 
-  /** Đánh dấu khách đã nhìn thấy một phần ("seenStaff" | "seenCustomer") rồi cập nhật nút nếu có thay đổi */
-  markSeen(flag) {
-    if (this.state[flag]) return;
-    this.state[flag] = true;
-    this.updateSummary();
-  }
-
-  /** Cuộn tới bước còn thiếu, nhắc ngắn gọn; phần chuyên viên/thông tin coi là đã đưa khách tới tận nơi */
+  /** Cuộn tới bước còn thiếu và nhắc ngắn gọn. Chỉ cuộn: bước chưa được tính là xong cho tới khi khách tự làm */
   goToGateStep(step) {
     const meta = GATE_STEPS[step];
     if (!meta) return;
@@ -1473,10 +1512,8 @@ export class BookingPageController {
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     el?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: step === "payment" ? "center" : "start" });
     toast.info(meta.hint);
-    if (step === "staff") this.state.seenStaff = true;
     if (step === "customer") {
-      this.state.seenCustomer = true;
-      const empty = !this.dom.inputName?.value.trim() ? this.dom.inputName : !this.dom.inputPhone?.value.trim() ? this.dom.inputPhone : null;
+      const empty = !this.dom.inputName?.value.trim() ? this.dom.inputName : !this.dom.inputPhone?.value.trim() ? this.dom.inputPhone : this.dom.infoConfirm;
       if (empty) setTimeout(() => empty.focus({ preventScroll: true }), 450);
     }
     if (step === "payment" && el) {
@@ -1484,38 +1521,6 @@ export class BookingPageController {
       setTimeout(() => el.classList.remove("is-attention"), 1800);
     }
     this.updateSummary();
-  }
-
-  /** Khách đã cuộn tới phần chuyên viên / phần thông tin thì mở khóa bước đó (IntersectionObserver) */
-  setupSeenObservers() {
-    const targets = [["seenStaff", "step-staff"], ["seenCustomer", "step-customer"]];
-    if (typeof IntersectionObserver === "undefined") {
-      targets.forEach(([flag]) => (this.state[flag] = true)); // trình duyệt quá cũ: không khóa vĩnh viễn
-      this.updateSummary();
-      return;
-    }
-    const flagById = new Map(targets.map(([flag, id]) => [id, flag]));
-    this.seenObserver = new IntersectionObserver(
-      (entries) => {
-        let changed = false;
-        entries.forEach((entry) => {
-          const flag = flagById.get(entry.target.id);
-          if (!flag || this.state[flag]) return;
-          // Thấy đủ lớn: ít nhất 30% phần đó, hoặc 240px chiều cao (phần cao hơn màn hình vẫn tính)
-          if (entry.isIntersecting && (entry.intersectionRatio >= 0.3 || entry.intersectionRect.height >= 240)) {
-            this.state[flag] = true;
-            this.seenObserver.unobserve(entry.target);
-            changed = true;
-          }
-        });
-        if (changed) this.updateSummary();
-      },
-      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }
-    );
-    targets.forEach(([, id]) => {
-      const el = document.getElementById(id);
-      if (el) this.seenObserver.observe(el);
-    });
   }
 
   /**
@@ -2064,13 +2069,12 @@ export class BookingPageController {
         cancelled: "badge-cancelled"
       };
 
-      const cutoffHours = Number(store.getSettings().cancelCutoffHours);
-      const cutoffMinutes = (Number.isFinite(cutoffHours) ? cutoffHours : 2) * 60;
       const minutesLeft = bookingService.minutesUntilStart(apt);
       const isPast = () => minutesLeft <= 0;
-      const tooLate = () => minutesLeft < cutoffMinutes;
 
-      const canCancel = (apt.status === "pending" || apt.status === "confirmed") && !tooLate();
+      // Khách không tự hủy hoặc dời lịch (server cũng đã thu hồi quyền): muốn đổi thì liên hệ admin
+      const isOpenBooking = apt.status === "pending" || apt.status === "confirmed";
+      const canContact = isRemote() && isOpenBooking && !isPast();
 
       // Thanh toán đặt cọc
       const pay = describePayment(apt);
@@ -2095,12 +2099,15 @@ export class BookingPageController {
       }
 
       let actionHtml = "";
-      if (canCancel) {
+      if (canContact) {
         actionHtml = `
-          <div style="margin-top: var(--space-4); border-top: 1px dashed var(--color-gray-300); padding-top: var(--space-3); display: flex; justify-content: flex-end;">
-            <button type="button" class="btn btn-sm btn-danger" data-action="cancel" data-apt-id="${escapeHtml(apt.id)}">
-              ✕ ${t("booking.cancelBookingBtn") || "Hủy lịch hẹn này"}
-            </button>
+          <div style="margin-top: var(--space-4); border-top: 1px dashed var(--color-gray-300); padding-top: var(--space-3);">
+            <p style="margin: 0 0 var(--space-2); font-size: var(--font-size-xs); color: var(--color-gray-600);">Muốn hủy hoặc dời lịch? Gửi yêu cầu cho admin để được hỗ trợ (hoàn cọc do salon quyết định).</p>
+            <div style="display: flex; justify-content: flex-end;">
+              <button type="button" class="btn btn-sm btn-luxury-gold" data-action="contact" data-apt-id="${escapeHtml(apt.id)}">
+                ✉ Liên hệ admin
+              </button>
+            </div>
           </div>
         `;
       } else if (apt.status === "cancelled") {
@@ -2109,10 +2116,10 @@ export class BookingPageController {
             ℹ️ Lịch hẹn này đã bị hủy${apt.cancellationReason ? `: "${escapeHtml(apt.cancellationReason)}"` : "."}
           </div>
         `;
-      } else if (tooLate() && (apt.status === "pending" || apt.status === "confirmed")) {
+      } else if (isOpenBooking) {
         const tooLateText = isPast()
           ? (t("booking.cancelPastError") || "Không thể hủy lịch hẹn đã diễn ra trong quá khứ.")
-          : `Chỉ được tự hủy trước giờ hẹn tối thiểu ${cutoffMinutes / 60} giờ. Vui lòng liên hệ hotline để được hỗ trợ.`;
+          : "Muốn hủy hoặc dời lịch, vui lòng liên hệ hotline của salon để được hỗ trợ.";
         actionHtml = `
           <div style="margin-top: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--color-gray-100); border-radius: var(--radius-sm); font-size: var(--font-size-xs); color: var(--color-gray-600);">
             ℹ️ ${escapeHtml(tooLateText)}
@@ -2176,10 +2183,10 @@ export class BookingPageController {
           if (apt) this.openPaymentModal(apt);
         });
       });
-      resultContainer.querySelectorAll('[data-action="cancel"]').forEach((btn) => {
-        btn.addEventListener("click", (e) => {
+      resultContainer.querySelectorAll('[data-action="contact"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
           const apt = byId.get(btn.dataset.aptId);
-          if (apt) openCancelModal(apt, e.currentTarget);
+          if (apt) openSupportModal({ appointmentCode: apt.bookingCode, subject: `Yêu cầu hủy/dời lịch ${apt.bookingCode}` });
         });
       });
     };
@@ -2253,6 +2260,9 @@ export class BookingPageController {
     this.state.notes = "";
     this.state.voucherCode = null;
     this.state.paymentOption = null; // mỗi lần đặt khách tự chọn lại cọc hoặc trả đủ
+    this.state.staffChosen = false;
+    this.state.infoConfirmed = false;
+    if (this.dom.infoConfirm) this.dom.infoConfirm.checked = false;
     this.state.idempotencyKey = null;
     this.keySignature = null;
     if (this.dom.inputName) this.dom.inputName.value = "";

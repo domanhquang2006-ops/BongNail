@@ -52,6 +52,9 @@ async function rest(path, { method = "GET", apiKey = SERVICE_KEY, body } = {}) {
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
+/** Khách không còn tự hủy lịch (RPC bị thu hồi quyền): dọn lịch thử bằng quyền hệ thống, như admin hủy */
+const adminCancel = (bookingCode) => rest(`appointments?booking_code=eq.${bookingCode}`, { method: "PATCH", body: { status: "cancelled", cancellation_reason: "dọn test" } });
+
 const webhook = async (payload) => (await rest("rpc/process_sepay_payment", { method: "POST", body: { p: payload } })).json;
 
 describe("KHÁCH — đồng bộ catalog & quyền đọc (RLS)", () => {
@@ -134,7 +137,7 @@ describe("KHÁCH — đặt lịch qua RPC (cần đăng nhập)", () => {
     });
     expect(res.status).toBe(200);
     expect(res.json.depositAmount).toBeGreaterThan(0);
-    await bookingService.customerCancelAppointment({ bookingCode: res.json.bookingCode, reason: "dọn test" });
+    await adminCancel(res.json.bookingCode);
   });
 
   it("thợ 'bất kỳ' tự chuyển sang thợ còn trống; hết thợ thì báo SLOT_TAKEN", async () => {
@@ -209,12 +212,14 @@ describe("KHÁCH — Lịch của tôi, xem & hủy theo tài khoản", () => {
     expect(ok.appointment?.bookingCode).toBe(bookingCode);
     expect((await bookingService.lookupBooking("BB22222222")).appointment).toBeNull();
 
-    const cancelled = await bookingService.customerCancelAppointment({ bookingCode, reason: "Bận việc" });
-    expect(cancelled.success, cancelled.message).toBe(true);
-    expect(cancelled.appointment.status).toBe("cancelled");
+    // Khách không còn tự hủy: RPC bị thu hồi quyền ở server, lịch giữ nguyên (muốn hủy phải liên hệ admin)
+    const refused = await bookingService.customerCancelAppointment({ bookingCode, reason: "Bận việc" });
+    expect(refused.success).toBe(false);
+    expect((await bookingService.lookupBooking(bookingCode)).appointment.status).not.toBe("cancelled");
 
-    const again = await bookingService.customerCancelAppointment({ bookingCode, reason: "lần 2" });
-    expect(again.success).toBe(false);
+    // Admin hủy theo yêu cầu khách => slot được nhả
+    const adminCancel = await rest(`appointments?booking_code=eq.${bookingCode}`, { method: "PATCH", body: { status: "cancelled", cancellation_reason: "Admin hủy theo yêu cầu khách" } });
+    expect(adminCancel.status, JSON.stringify(adminCancel.json)).toBeLessThan(300);
 
     // slot đã nhả: đặt lại đúng giờ đó được
     const rebook = await bookingService.createBooking(base({ startTime: "15:00", idempotencyKey: key() }));
@@ -229,7 +234,6 @@ describe("KHÁCH — Lịch của tôi, xem & hủy theo tài khoản", () => {
     expect((await bookingService.lookupBooking(code)).appointment).toBeNull();
     const cancel = await bookingService.customerCancelAppointment({ bookingCode: code, reason: "thử hủy lịch người khác" });
     expect(cancel.success).toBe(false);
-    expect(cancel.message).toMatch(/không tìm thấy/i);
     const after = await rest(`appointments?select=status&booking_code=eq.${code}`);
     expect(after.json[0].status).toBe(others.json[0].status);
   });
@@ -304,7 +308,7 @@ describe("KHÁCH — chọn hình thức thanh toán để giữ chỗ (cọc % 
       expect(look.paymentStatus).toBe("paid");
       expect(look.paidAmount).toBe(250000);
     } finally {
-      for (const code of created) await bookingService.customerCancelAppointment({ bookingCode: code, reason: "dọn test" });
+      for (const code of created) await adminCancel(code);
       await patchSettings({ deposit_percent: 30, hold_minutes: 15 });
     }
   });
@@ -318,6 +322,6 @@ describe("KHÁCH — chọn hình thức thanh toán để giữ chỗ (cọc % 
     expect(retry.success).toBe(true);
     expect(retry.appointment.id).toBe(first.appointment.id);
     expect(retry.appointment.depositAmount).toBe(first.appointment.depositAmount);
-    await bookingService.customerCancelAppointment({ bookingCode: first.appointment.bookingCode, reason: "dọn test" });
+    await adminCancel(first.appointment.bookingCode);
   });
 });

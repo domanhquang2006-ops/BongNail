@@ -69,5 +69,22 @@ export const voucherService = {
       const error = toRemoteError(err);
       return { success: false, vouchers: [], message: error.message, isNetwork: error.isNetwork, code: error.detail };
     }
+  },
+
+  /** Nhập mã để đưa voucher vào ví. Mã sai/hết hạn đều trả cùng một thông báo (server không để lộ mã nào tồn tại) */
+  async claim(rawCode) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) {
+      return { success: false, message: "Mã voucher gồm 3 đến 20 ký tự chữ, số, gạch ngang hoặc gạch dưới.", code: "VOUCHER_INVALID" };
+    }
+    try {
+      const res = await remoteApi.claimVoucher(code);
+      // Mã sai trả { ok: false } (server không ném lỗi để còn ghi nhận số lần dò mã)
+      if (res && res.ok === false) return { success: false, message: res.message || "Mã voucher không hợp lệ hoặc đã hết hạn.", code: res.error || "VOUCHER_INVALID" };
+      return { success: true, code: res?.code || code, name: res?.name || "", alreadyHad: Boolean(res?.alreadyHad) };
+    } catch (err) {
+      const error = toRemoteError(err);
+      return { success: false, message: error.message, isNetwork: error.isNetwork, code: error.detail };
+    }
   }
 };

@@ -108,3 +108,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ex-name, .ex-dots, .ex-menu-item, .ex-act, .ex-contact { transition: none; }
 }
+
+/* Bài của khách: dòng sao, dịch vụ và tên người đăng phía trên chú thích */
+.ex-by { margin: 0 0 6px; padding: 0 16px; font-size: 13px; line-height: 1.4; color: var(--sh-accent); overflow-wrap: anywhere; }

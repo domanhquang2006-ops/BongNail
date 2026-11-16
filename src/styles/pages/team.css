@@ -108,3 +108,6 @@
 .tm-lightbox[hidden] { display: none; }
 .tm-stats:empty { display: none; }
 /* Bố cục bên trong khung (hai cột, ảnh, chú thích) nằm ở styles/components/comments.css */
+
+/* Bài của khách: dòng sao, dịch vụ và tên người đăng phía trên chú thích */
+.tm-post-by { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--sh-accent); overflow-wrap: anywhere; }

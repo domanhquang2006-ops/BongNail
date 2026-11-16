@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const remoteApi = { getMyVouchers: vi.fn(), adminGrantVoucher: vi.fn(), adminGrantVoucherAll: vi.fn(), adminSetRole: vi.fn() };
+const remoteApi = { getMyVouchers: vi.fn(), claimVoucher: vi.fn(), adminGrantVoucher: vi.fn(), adminGrantVoucherAll: vi.fn(), adminSetRole: vi.fn() };
 const repo = { fetchVouchers: vi.fn(), insertVoucher: vi.fn(), updateVoucher: vi.fn(), deleteVoucher: vi.fn(), fetchAccounts: vi.fn() };
 let remote = true;
 
@@ -171,5 +171,37 @@ describe("accountsAdminService (trang Tài khoản)", () => {
     expect(await accountsAdminService.list()).toMatchObject({ success: false, isNetwork: true });
     remote = false;
     expect(await accountsAdminService.list()).toEqual({ success: true, accounts: [] });
+  });
+});
+
+describe("voucherService.claim — khách nhập mã", () => {
+  it("chuẩn hóa mã (cắt khoảng trắng, chữ hoa) rồi gọi server; trả tên và cờ đã có", async () => {
+    remoteApi.claimVoucher.mockResolvedValue({ code: "WELCOME10", name: "Chào mừng", alreadyHad: false });
+    const res = await voucherService.claim("  welcome10 ");
+    expect(remoteApi.claimVoucher).toHaveBeenCalledWith("WELCOME10");
+    expect(res).toEqual({ success: true, code: "WELCOME10", name: "Chào mừng", alreadyHad: false });
+  });
+
+  it("server trả { ok: false } cho mã sai: giao diện nhận thông báo chung, không có thông tin về mã", async () => {
+    remoteApi.claimVoucher.mockResolvedValue({ ok: false, error: "VOUCHER_INVALID", message: "Mã voucher không hợp lệ hoặc đã hết hạn." });
+    const res = await voucherService.claim("NOPE123");
+    expect(res).toEqual({ success: false, message: "Mã voucher không hợp lệ hoặc đã hết hạn.", code: "VOUCHER_INVALID" });
+  });
+
+  it("mã sai định dạng bị chặn ngay ở client, không gọi server", async () => {
+    for (const bad of ["", "ab", "a b c", "mã-có-dấu", "X".repeat(21)]) {
+      const res = await voucherService.claim(bad);
+      expect(res.success).toBe(false);
+      expect(res.code).toBe("VOUCHER_INVALID");
+    }
+    expect(remoteApi.claimVoucher).not.toHaveBeenCalled();
+  });
+
+  it("lỗi từ server (mã hết hạn, bị giới hạn lượt thử) được trả về cho giao diện", async () => {
+    remoteApi.claimVoucher.mockRejectedValue({ code: "P0001", message: "Mã voucher không hợp lệ hoặc đã hết hạn.", details: "VOUCHER_INVALID" });
+    const res = await voucherService.claim("OLDCODE");
+    expect(res.success).toBe(false);
+    expect(res.code).toBe("VOUCHER_INVALID");
+    expect(res.message).toMatch(/không hợp lệ/);
   });
 });

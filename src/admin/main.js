@@ -23,6 +23,7 @@ import { customersPageModule } from "./pages/customers.page.js";
 import { appointmentsPageModule } from "./pages/appointments.page.js";
 import { accountsPageModule } from "./pages/accounts.page.js";
 import { vouchersPageModule } from "./pages/vouchers.page.js";
+import { supportPageModule } from "./pages/support.page.js";
 
 async function bootstrapAdminSPA() {
   // 1. Khởi tạo i18n từ LocalStorage / mặc định 'vi'
@@ -74,6 +75,8 @@ async function bootstrapAdminSPA() {
         layout.setTitle("Voucher & Ưu đãi", "nav.vouchers");
       } else if (currentPath.includes("accounts")) {
         layout.setTitle("Tài khoản & Vai trò", "nav.accounts");
+      } else if (currentPath.includes("support")) {
+        layout.setTitle("Hộp thư hỗ trợ", "nav.support");
       }
     }
   });
@@ -87,6 +90,7 @@ async function bootstrapAdminSPA() {
   router.register(["/admin/customers", "/admin/customers.html"], customersPageModule);
   router.register(["/admin/vouchers", "/admin/vouchers.html"], vouchersPageModule);
   router.register(["/admin/accounts", "/admin/accounts.html"], accountsPageModule);
+  router.register(["/admin/support"], supportPageModule);
 
   // 6. Kích hoạt Router điều hướng lần đầu theo URL hiện tại
   router.init();

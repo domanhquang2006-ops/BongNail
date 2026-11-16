@@ -14,7 +14,7 @@ import { escapeHtml, getSalonNow, dayOfWeekOf } from "../utils/helpers.js";
 import { formatCurrency } from "../utils/formatters.js";
 import { resolveImageUrl } from "../services/media.service.js";
 import { availabilityEngine } from "../services/availability.service.js";
-import { socialService, initialsOf, postImageUrl } from "../services/social.service.js";
+import { socialService, initialsOf, postImageUrl, postReviewLabel } from "../services/social.service.js";
 import { interactionService } from "../services/interaction.service.js";
 import { createCommentPanel } from "../components/comment-panel.js";
 import { getAccount, onAccountChange, startAccount } from "../services/account.service.js";
@@ -293,6 +293,7 @@ export class TeamPage {
         (p, i) =>
           `<article class="tm-post-card">
               <button type="button" class="tm-post" data-post="${i}" aria-label="${escapeHtml(p.caption || staff.fullName)}"><img src="${escapeHtml(postImageUrl(p))}" alt="${escapeHtml(p.caption)}" loading="lazy"></button>
+              ${postReviewLabel(p) ? `<p class="tm-post-by">${escapeHtml(postReviewLabel(p))}</p>` : ""}
               ${p.caption ? `<p class="tm-post-cap">${escapeHtml(p.caption)}</p>` : ""}
               ${postDate(p.createdAt) ? `<time class="tm-post-date" datetime="${escapeHtml(p.createdAt)}">${escapeHtml(postDate(p.createdAt))}</time>` : ""}
               ${this.postActionsHtml(p, i)}
@@ -550,7 +551,7 @@ export class TeamPage {
     const box = this.ensureLightbox();
     this.lightboxIndex = index;
     document.getElementById("tm-lightbox-img").src = postImageUrl(post);
-    document.getElementById("tm-lightbox-caption").textContent = post.caption || "";
+    document.getElementById("tm-lightbox-caption").textContent = [postReviewLabel(post), post.caption].filter(Boolean).join("\n");
     this.syncLightboxLike();
 
     // Bình luận chỉ có khi kết nối Supabase; mỗi lần mở dựng lại bảng cho đúng bài

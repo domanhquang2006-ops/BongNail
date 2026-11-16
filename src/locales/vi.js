@@ -40,6 +40,7 @@ export const vi = {
     customers: "Khách hàng",
     accounts: "Tài khoản",
     vouchers: "Voucher",
+    support: "Hộp thư",
     settings: "Cài đặt"
   },
   booking: {
@@ -412,7 +413,7 @@ export const vi = {
     title: "Trang của tôi",
     loginNeeded: "Đăng nhập để xem lịch hẹn, voucher và thợ bạn theo dõi.",
     login: "Đăng nhập",
-    tabs: { bookings: "Lịch của tôi", vouchers: "Voucher", following: "Đang theo dõi", info: "Thông tin" },
+    tabs: { bookings: "Lịch của tôi", vouchers: "Voucher", posts: "Bài đăng", following: "Đang theo dõi", info: "Thông tin" },
     noBookings: "Bạn chưa có lịch hẹn nào.",
     bookNow: "Đặt lịch ngay",
     openDetails: "Xem chi tiết và thanh toán",

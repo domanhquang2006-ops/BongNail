@@ -40,6 +40,7 @@ export const en = {
     customers: "Customers",
     accounts: "Accounts",
     vouchers: "Vouchers",
+    support: "Inbox",
     settings: "Settings"
   },
   booking: {
@@ -412,7 +413,7 @@ export const en = {
     title: "My page",
     loginNeeded: "Sign in to see your bookings, vouchers and the specialists you follow.",
     login: "Sign in",
-    tabs: { bookings: "My bookings", vouchers: "Vouchers", following: "Following", info: "Details" },
+    tabs: { bookings: "My bookings", vouchers: "Vouchers", posts: "Posts", following: "Following", info: "Details" },
     noBookings: "You have no bookings yet.",
     bookNow: "Book now",
     openDetails: "View details and pay",

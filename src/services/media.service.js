@@ -48,6 +48,12 @@ export function staffPostPath(staffId, now = Date.now()) {
   return `staff/${staffId}/posts/${now}.webp`;
 }
 
+/** Đường dẫn ảnh bài đăng của khách (thư mục customers/<mã người dùng>/posts/; khách chỉ ghi được vào thư mục của mình). */
+export function customerPostPath(userId, now = Date.now()) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(userId || ""))) throw new Error("Mã tài khoản không hợp lệ.");
+  return `customers/${userId}/posts/${now}.webp`;
+}
+
 /** Giá trị trong cột image/avatar có phải đường dẫn trong bucket không (không phải URL, không phải file tĩnh assets/). */
 export function isStoragePath(value) {
   const v = String(value || "").trim();

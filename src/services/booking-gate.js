@@ -3,6 +3,7 @@
  * Phạm vi: Tầng Dịch vụ, hàm thuần (không đụng DOM) để trang đặt lịch và test dùng chung.
  * Mục đích: tránh khách bỏ quên phần chọn nhân viên, nhập thông tin và chọn hình thức thanh toán nằm bên dưới.
  * Nút xác nhận chỉ "sẵn sàng" khi getNextBookingStep trả về null; ngược lại nút hiện tên bước còn thiếu và bấm vào sẽ cuộn tới đó.
+ * Cuộn tới hoặc bấm nút KHÔNG tính là xong một bước: khách phải tự chọn chuyên viên (kể cả thẻ "linh hoạt") và tự tích xác nhận thông tin.
  */
 
 /** Nhãn nút, dòng trạng thái (thanh di động), mục tiêu cuộn và lời nhắc cho từng bước còn thiếu */
@@ -23,13 +24,13 @@ export const GATE_STEPS = {
     label: "Chọn nhân viên",
     status: "Bước 3: Chọn nhân viên",
     target: "step-staff",
-    hint: "Quý khách vui lòng xem và chọn chuyên viên (hoặc để chuyên viên linh hoạt)."
+    hint: "Quý khách vui lòng bấm chọn một chuyên viên, hoặc thẻ \"Chuyên viên linh hoạt\"."
   },
   customer: {
     label: "Nhập thông tin",
     status: "Bước 4: Nhập thông tin",
     target: "step-customer",
-    hint: "Quý khách vui lòng kiểm tra họ tên và số điện thoại liên hệ."
+    hint: "Quý khách vui lòng kiểm tra họ tên, số điện thoại rồi tích \"Tôi đã kiểm tra thông tin\"."
   },
   payment: {
     label: "Chọn hình thức thanh toán",
@@ -44,8 +45,8 @@ export const GATE_STEPS = {
  * @param {object} s
  * @param {boolean} s.hasServices Đã chọn ít nhất 1 dịch vụ
  * @param {boolean} s.hasDateTime Đã chọn ngày và giờ
- * @param {boolean} s.seenStaff Khách đã nhìn thấy (hoặc đã chọn) phần chuyên viên
- * @param {boolean} s.seenCustomer Khách đã nhìn thấy (hoặc đã nhập) phần thông tin
+ * @param {boolean} s.staffChosen Khách đã tự bấm chọn một chuyên viên hoặc thẻ "chuyên viên linh hoạt" (hoặc đi từ trang đội ngũ với thợ chọn sẵn)
+ * @param {boolean} s.infoConfirmed Khách đã tự tích "Tôi đã kiểm tra thông tin"
  * @param {boolean} s.needsProfile Cần kiểm tra họ tên và SĐT ngay (đã đăng nhập hoặc chế độ local); khách chưa đăng nhập được điền sau khi đăng nhập
  * @param {boolean} s.hasProfile Họ tên và SĐT đủ độ dài
  * @param {boolean} s.needsPaymentChoice Salon bật thanh toán online nên khách phải chọn cọc hoặc trả đủ
@@ -55,8 +56,8 @@ export const GATE_STEPS = {
 export function getNextBookingStep(s) {
   if (!s.hasServices) return "services";
   if (!s.hasDateTime) return "datetime";
-  if (!s.seenStaff) return "staff";
-  if (!s.seenCustomer || (s.needsProfile && !s.hasProfile)) return "customer";
+  if (!s.staffChosen) return "staff";
+  if (!s.infoConfirmed || (s.needsProfile && !s.hasProfile)) return "customer";
   if (s.needsPaymentChoice && !s.paymentChosen) return "payment";
   return null;
 }

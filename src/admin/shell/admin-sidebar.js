@@ -19,7 +19,8 @@ const NAV_ITEMS = [
   { href: "/admin/staff", aliases: ["/admin/staff.html"], icon: "👩‍💼", key: "nav.staff", defaultText: "Nhân viên" },
   { href: "/admin/customers", aliases: ["/admin/customers.html"], icon: "👥", key: "nav.customers", defaultText: "Khách hàng" },
   { href: "/admin/vouchers", aliases: ["/admin/vouchers.html"], icon: "🎟️", key: "nav.vouchers", defaultText: "Voucher" },
-  { href: "/admin/accounts", aliases: ["/admin/accounts.html"], icon: "🔑", key: "nav.accounts", defaultText: "Tài khoản" }
+  { href: "/admin/accounts", aliases: ["/admin/accounts.html"], icon: "🔑", key: "nav.accounts", defaultText: "Tài khoản" },
+  { href: "/admin/support", aliases: [], icon: "✉️", key: "nav.support", defaultText: "Hộp thư" }
 ];
 
 export class AdminSidebarComponent {

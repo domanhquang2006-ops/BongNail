@@ -263,15 +263,16 @@ describe("VOUCHER — áp khi đặt lịch", () => {
 });
 
 describe("VOUCHER — trả phiếu khi hủy", () => {
-  it("khách tự hủy lịch chưa trả tiền => phiếu về ví, lượt dùng giảm lại", async () => {
+  it("admin hủy lịch chưa trả tiền => phiếu về ví, lượt dùng giảm lại (khách không còn tự hủy)", async () => {
     const v = await makeVoucher({ usage_limit: 3 });
     await grant(v.id);
     const booked = await book({ voucherCode: v.code });
     expect(booked.status).toBe(200);
     expect((await wallet()).find((w) => w.code === v.code).state).toBe("used");
 
-    const cancel = await rpc("cancel_my_booking", { p_code: booked.json.bookingCode, p_reason: "đổi kế hoạch" }, CUSTOMER_KEY);
-    expect(cancel.status, JSON.stringify(cancel.json)).toBe(200);
+    expect((await rpc("cancel_my_booking", { p_code: booked.json.bookingCode, p_reason: "đổi kế hoạch" }, CUSTOMER_KEY)).status).toBeGreaterThanOrEqual(400);
+    const cancel = await rest(`appointments?id=eq.${booked.json.id}`, { method: "PATCH", body: { status: "cancelled", cancellation_reason: "Admin hủy theo yêu cầu khách" } });
+    expect(cancel.status, JSON.stringify(cancel.json)).toBeLessThan(300);
     expect((await wallet()).find((w) => w.code === v.code).state).toBe("usable");
     expect((await rest(`vouchers?select=used_count&id=eq.${v.id}`)).json[0].used_count).toBe(0);
 
@@ -332,3 +333,63 @@ describe("VOUCHER — chào mừng tự động", () => {
     expect((await rpc("get_my_vouchers", {}, session.access_token)).json.filter((w) => w.code === welcome.code)).toHaveLength(1);
   });
 });
+
+describe("VOUCHER — khách tự nhập mã (claim_voucher)", () => {
+  const claim = (code, apiKey = CUSTOMER_KEY) => rpc("claim_voucher", { p_code: code }, apiKey);
+
+  it("nhập đúng mã (không phân biệt hoa thường, dư khoảng trắng) thì phiếu vào ví; nhập lại không nhân đôi", async () => {
+    const v = await makeVoucher({ discount_value: 12 });
+    const first = await claim(`  ${v.code.toLowerCase()} `);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(first.json).toMatchObject({ ok: true, code: v.code, alreadyHad: false });
+    const again = await claim(v.code);
+    expect(again.json.alreadyHad).toBe(true);
+    expect((await wallet()).filter((w) => w.code === v.code)).toHaveLength(1);
+  });
+
+  it("mã không có, tạm ngưng, hết hạn, chưa đến ngày, hết lượt đều trả CÙNG một lỗi (không lộ mã nào tồn tại)", async () => {
+    const today = getSalonNow().date;
+    const inactive = await makeVoucher({ status: "inactive" });
+    const expired = await makeVoucher({ valid_from: addDays(today, -30), valid_to: addDays(today, -1) });
+    const future = await makeVoucher({ valid_from: addDays(today, 10) });
+    const used = await makeVoucher({ usage_limit: 1, used_count: 1 });
+    const messages = new Set();
+    for (const code of ["KHONGTONTAI9", inactive.code, expired.code, future.code, used.code]) {
+      const res = await claim(code);
+      expect(res.status, JSON.stringify(res.json)).toBe(200);
+      expect(res.json).toMatchObject({ ok: false, error: "VOUCHER_INVALID" });
+      messages.add(res.json.message);
+      expect((await wallet()).some((w) => w.code === code)).toBe(false);
+    }
+    expect(messages.size).toBe(1);
+  });
+
+  it("anon không gọi được; admin (không phải khách) bị từ chối", async () => {
+    const v = await makeVoucher();
+    if (ANON_KEY) expect((await claim(v.code, ANON_KEY)).status).toBeGreaterThanOrEqual(400);
+    const asAdmin = await claim(v.code, ADMIN_KEY);
+    expect(asAdmin.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("chống dò mã: nhập sai quá 8 lần trong 10 phút thì bị RATE_LIMITED (kể cả khi sau đó nhập mã đúng)", async () => {
+    const email = `it-claim-${unique().toLowerCase()}@test.local`;
+    const signup = await fetch(`${URL_}/auth/v1/signup`, {
+      method: "POST",
+      headers: { apikey: ANON_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "it-pass-12345", data: { full_name: "Khách Dò Mã" } })
+    });
+    const session = await signup.json();
+    expect(session.access_token, JSON.stringify(session)).toBeTruthy();
+    const linked = await rpc("update_my_profile", { p_full_name: "Khách Dò Mã", p_phone: `09${String(Date.now()).slice(-8)}` }, session.access_token);
+    expect(linked.status, JSON.stringify(linked.json)).toBe(200);
+
+    for (let i = 0; i < 8; i++) {
+      expect((await claim(`SAI${i}XYZ`, session.access_token)).json.error).toBe("VOUCHER_INVALID");
+    }
+    const good = await makeVoucher();
+    const blocked = await claim(good.code, session.access_token);
+    expect(blocked.status).toBeGreaterThanOrEqual(400);
+    expect(blocked.json.details).toBe("RATE_LIMITED");
+  });
+});
+

@@ -16,7 +16,7 @@ import {
   remoteApi,
   toRemoteError
 } from "../repositories/remote.repository.js";
-import { validateImageFile, compressToWebp, staffPostPath, uploadMedia, resolveImageUrl } from "./media.service.js";
+import { validateImageFile, compressToWebp, staffPostPath, customerPostPath, uploadMedia, resolveImageUrl } from "./media.service.js";
 
 export const CAPTION_MAX = 300;
 export const MAX_POSTS = 60;
@@ -25,6 +25,17 @@ export const FEED_PAGE = 12;
 function failure(err) {
   const error = toRemoteError(err);
   return { success: false, message: error.message, code: error.detail, isNetwork: error.isNetwork };
+}
+
+/**
+ * Dòng giới thiệu bài đăng của KHÁCH: "★★★★½ · Gội đầu dưỡng sinh · bởi Quang". Bài của thợ (không có tên người đăng) trả "".
+ * @param {{ authorName?: string, serviceName?: string, halfStars?: number }} post
+ */
+export function postReviewLabel(post) {
+  if (!post?.authorName) return "";
+  const h = Number(post.halfStars) || 0;
+  const stars = h > 0 ? `${"★".repeat(Math.floor(h / 2))}${h % 2 ? "½" : ""}` : "";
+  return [stars, post.serviceName, `bởi ${post.authorName}`].filter(Boolean).join(" · ");
 }
 
 /** Chú thích hợp lệ? Trả thông báo lỗi hoặc "" */
@@ -135,6 +146,61 @@ export const socialService = {
       if (!uploaded.success) return uploaded;
       const row = await remoteApi.staffCreatePost(path, String(caption || "").trim());
       return { success: true, post: { id: row.id, staffId: row.staffId, imagePath: row.imagePath, caption: row.caption, createdAt: row.createdAt } };
+    } catch (err) {
+      return failure(err);
+    }
+  },
+
+  /** Dịch vụ khách đăng bài được (lịch đã hoàn thành, chưa có bài còn hiển thị) */
+  async postableServices() {
+    if (!isRemote()) return { success: true, items: [] };
+    try {
+      const items = await remoteApi.myPostableServices();
+      return { success: true, items: Array.isArray(items) ? items : [] };
+    } catch (err) {
+      return { ...failure(err), items: [] };
+    }
+  },
+
+  /** Bài của tôi (khách) */
+  async myCustomerPosts() {
+    if (!isRemote()) return { success: true, posts: [] };
+    try {
+      const posts = await remoteApi.myCustomerPosts();
+      return { success: true, posts: Array.isArray(posts) ? posts : [] };
+    } catch (err) {
+      return { ...failure(err), posts: [] };
+    }
+  },
+
+  /**
+   * Khách đăng bài về một dịch vụ đã dùng: bắt buộc có ảnh và số sao (1 đến 10 nửa sao). Ảnh nén WebP rồi tải lên
+   * customers/<mã tài khoản>/posts/ trước khi gọi RPC (server kiểm tra lịch đã hoàn thành, mỗi dịch vụ một bài).
+   */
+  async createCustomerPost({ userId, appointmentId, serviceId, file, caption, halfStars }) {
+    if (!file) return { success: false, message: "Hãy chọn một ảnh để đăng.", code: "INVALID_IMAGE" };
+    const fileError = validateImageFile(file);
+    if (fileError) return { success: false, message: fileError };
+    const captionError = validateCaption(caption);
+    if (captionError) return { success: false, message: captionError };
+    const stars = Number(halfStars);
+    if (!Number.isInteger(stars) || stars < 1 || stars > 10) return { success: false, message: "Vui lòng chọn số sao từ 0,5 đến 5.", code: "INVALID_RATING" };
+    try {
+      const path = customerPostPath(userId);
+      const blob = await compressToWebp(file);
+      const uploaded = await uploadMedia(path, blob);
+      if (!uploaded.success) return uploaded;
+      const post = await remoteApi.customerCreatePost({ appointmentId, serviceId, imagePath: path, caption: String(caption || "").trim(), halfStars: stars });
+      return { success: true, post };
+    } catch (err) {
+      return failure(err);
+    }
+  },
+
+  async deleteMyPost(postId) {
+    try {
+      await remoteApi.customerDeletePost(postId);
+      return { success: true };
     } catch (err) {
       return failure(err);
     }

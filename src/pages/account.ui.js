@@ -69,9 +69,10 @@ export class AccountUI {
    * @param {{ mountEl: HTMLElement|null, onOpenMyBookings?: () => void, onLoggedOut?: () => void, navigate?: (url: string) => void }} options
    *   navigate: chuyển trang sau khi admin/nhân viên đăng nhập (mặc định window.location.assign; test truyền hàm giả)
    */
-  constructor({ mountEl, onOpenMyBookings, onOpenVouchers, onLoggedOut, navigate } = {}) {
+  constructor({ mountEl, onOpenMyBookings, onOpenVouchers, onOpenSupport, onLoggedOut, navigate } = {}) {
     this.navigate = navigate || ((url) => window.location.assign(url));
     this.onOpenVouchers = onOpenVouchers || (() => {});
+    this.onOpenSupport = onOpenSupport || null; // không truyền thì không hiện nút Liên hệ admin
     this.mountEl = mountEl;
     this.onOpenMyBookings = onOpenMyBookings || (() => {});
     this.onLoggedOut = onLoggedOut || (() => {});
@@ -354,6 +355,14 @@ export class AccountUI {
         modal.close(backdrop);
         this.onOpenVouchers();
       });
+      if (this.onOpenSupport) {
+        const support = el("button", { type: "button", class: "btn btn-sm btn-outline", id: "profile-open-support", text: "✉ Liên hệ admin" });
+        links.appendChild(support);
+        support.addEventListener("click", () => {
+          modal.close(backdrop);
+          this.onOpenSupport();
+        });
+      }
     }
     if (profile.role === ROLES.ADMIN) {
       links.appendChild(el("a", { href: "/admin", class: "btn btn-luxury-gold btn-block", text: "Vào trang quản trị" }));
