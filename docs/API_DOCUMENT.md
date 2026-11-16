@@ -76,7 +76,7 @@ Client lấy `message` (tiếng Việt, hiển thị thẳng) và `details` (mã
 |---|---|
 | Đăng nhập/quyền | `AUTH_REQUIRED`, `FORBIDDEN`, `FORBIDDEN_STATUS`, `SELF_CHANGE`, `INVALID_ROLE`, `STAFF_NOT_FOUND`, `STAFF_TAKEN`, `CUSTOMER_NOT_FOUND` |
 | Dữ liệu đầu vào | `INVALID_NAME`, `INVALID_PHONE`, `PHONE_IN_USE`, `INVALID_EMAIL`, `INVALID_NOTES`, `INVALID_DATE`, `INVALID_TIME`, `INVALID_SERVICES`, `INVALID_AMOUNT`, `INVALID_METHOD`, `INVALID_COMMENT`, `INVALID_CAPTION`, `INVALID_BIO`, `INVALID_AVATAR`, `INVALID_IMAGE` |
-| Đặt lịch | `DATE_TOO_FAR`, `PAST_TIME`, `SERVICE_UNAVAILABLE`, `SERVICE_NOT_FOUND`, `OUTSIDE_SALON_HOURS`, `NO_STAFF`, `STAFF_UNAVAILABLE`, `SLOT_TAKEN`, `RANGE_TOO_LARGE` |
+| Đặt lịch | `DATE_TOO_FAR`, `PAST_TIME`, `TOO_SOON`, `SERVICE_UNAVAILABLE`, `SERVICE_NOT_FOUND`, `OUTSIDE_SALON_HOURS`, `NO_STAFF`, `STAFF_UNAVAILABLE`, `SLOT_TAKEN`, `RANGE_TOO_LARGE` |
 | Chống lạm dụng | `TOO_MANY_HOLDS`, `RATE_LIMITED`, `DUPLICATE`, `TOO_MANY_POSTS` |
 | Hủy / trạng thái | `NOT_FOUND`, `REASON_REQUIRED`, `NOT_CANCELLABLE`, `TOO_LATE`, `INVALID_TRANSITION` |
 | Voucher | `VOUCHER_NOT_FOUND`, `VOUCHER_UNUSABLE`, `VOUCHER_INACTIVE`, `VOUCHER_NOT_STARTED`, `VOUCHER_EXPIRED`, `VOUCHER_EXHAUSTED`, `VOUCHER_MIN_ORDER` |
@@ -114,7 +114,7 @@ Trả về: mảng `[{ staff_id, appointment_date, start_time, end_time }]` — 
 | `voucherCode` | string | | Mã voucher có trong ví khách; server kiểm tra và tính lại mức giảm (`booking.service.js`) |
 | `skipDeposit` | boolean | | Chỉ admin; khách bị bỏ qua tham số này |
 
-Trả về: JSON lịch hẹn (xem [mục 8](#8-mô-hình-lịch-hẹn-trả-về)). Lỗi: `AUTH_REQUIRED`, `FORBIDDEN`, `INVALID_*`, `DATE_TOO_FAR`, `PAST_TIME`, `SERVICE_UNAVAILABLE`, `OUTSIDE_SALON_HOURS`, `TOO_MANY_HOLDS`, `RATE_LIMITED`, `NO_STAFF`, `STAFF_UNAVAILABLE`, `SLOT_TAKEN`, `VOUCHER_*`.
+Trả về: JSON lịch hẹn (xem [mục 8](#8-mô-hình-lịch-hẹn-trả-về)). Lỗi: `AUTH_REQUIRED`, `FORBIDDEN`, `INVALID_*`, `DATE_TOO_FAR`, `PAST_TIME`, `TOO_SOON`, `SERVICE_UNAVAILABLE`, `OUTSIDE_SALON_HOURS`, `TOO_MANY_HOLDS`, `RATE_LIMITED`, `NO_STAFF`, `STAFF_UNAVAILABLE`, `SLOT_TAKEN`, `VOUCHER_*`.
 
 Ví dụ:
 
@@ -174,6 +174,14 @@ Không tham số. Hủy lịch `pending|unpaid` quá `payment_expires_at`. Trả
 
 ---
 
+### 4.10 `staff_chat_ready` 🌐👤🧑‍🔧🛡️
+
+Không tham số. Trả mảng mã thợ đang hoạt động có tài khoản thợ (nhắn tin được). Trang công khai dùng để làm mờ nút "Nhắn tin" của thợ chưa nhận được; chỉ trả mã thợ, không lộ tài khoản.
+
+### 4.11 `emit_due_reminders` 👤🧑‍🔧🛡️ (và `service_role`, `pg_cron`)
+
+Không tham số. Tạo nhắc lịch đến hạn: còn tối đa 60 phút (khách và thợ, `reminder_1h`) và từ 07:00 giờ salon (khách theo từng lịch, thợ và admin một bản tóm tắt mỗi ngày, `booking_today`). Idempotent (bảng `reminder_log`), tự chặn gọi dồn (20 giây). Trả số nhắc vừa tạo. `anon` không gọi được.
+
 ## 5. RPC — Nhân viên (`staff`)
 
 | RPC | Tham số | Mô tả & ràng buộc |
@@ -195,12 +203,13 @@ Không tham số. Hủy lịch `pending|unpaid` quá `payment_expires_at`. Trả
 
 ## 7. Edge Function — Webhook SePay
 
-`POST /functions/v1/sepay-webhook` (triển khai với `--no-verify-jwt` vì SePay không gửi JWT Supabase; hàm **tự xác thực** bằng API key).
+`POST /functions/v1/sepay-webhook` (triển khai với `--no-verify-jwt` vì SePay không gửi JWT Supabase; hàm **tự xác thực** bằng API Key hoặc HMAC-SHA256).
 
 | Mục | Giá trị |
 |---|---|
-| Header | `Authorization: Apikey <SEPAY_WEBHOOK_KEY>`; so sánh hằng thời gian (`safeEqual`) |
-| Secret cần đặt | `SEPAY_WEBHOOK_KEY` (tự đặt); `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` do Supabase cấp |
+| Header (API Key) | `Authorization: Apikey <SEPAY_WEBHOOK_KEY>`; so sánh hằng thời gian (`safeEqual`) |
+| Header (HMAC-SHA256) | `X-SePay-Signature: sha256=<hex>` và `X-SePay-Timestamp: <giây Unix>`; chuỗi được ký là `<timestamp>.<thân thô>`, khóa `SEPAY_WEBHOOK_SECRET`; timestamp lệch quá 300 giây bị từ chối |
+| Secret cần đặt | `SEPAY_WEBHOOK_KEY` (API Key) hoặc `SEPAY_WEBHOOK_SECRET` (HMAC), chọn một; `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` do Supabase cấp |
 | Body (các trường hệ thống dùng) | `id` (bigint, khóa chống trùng), `transferType` (`in`/`out`), `transferAmount`, `content`, `code`, `description`, `accountNumber` |
 | Xử lý | Gọi `rpc("process_sepay_payment", { p: payload })` bằng `service_role` |
 

@@ -110,8 +110,9 @@ BongBeauty/
 | Hạng mục | Trạng thái |
 |---|---|
 | Đặt lịch, thanh toán SePay, voucher, vai trò, cổng thợ, hồ sơ thợ, thông báo | Đã làm, có test |
-| Tim/bình luận/báo cáo bài đăng | Đang làm (file migration và service chưa commit) |
-| Triển khai frontend lên hosting + cấu hình Supabase Site URL | Chưa làm |
-| Deploy Edge Function SePay + nhập thông tin ngân hàng thật | Chưa làm |
+| Tim/bình luận/báo cáo bài đăng, đánh giá sao theo dịch vụ, chat mã hóa đầu cuối | Đã làm, có test |
+| Triển khai frontend lên hosting (Cloudflare Pages, nhánh `staging`) | Đã làm |
+| Cấu hình Supabase Site URL | Chưa xác minh |
+| Deploy Edge Function SePay + nhập thông tin ngân hàng thật | Đã làm; đã thử 1 giao dịch thật (15/11/2026) |
 | Đánh giá (review) thợ sau khi hoàn thành lịch | Chưa làm (dự kiến Pha 6, xem `software_architechure_design.md` mục 11) |
 | Landing page giới thiệu | Nằm ở project riêng, repo này chỉ có app Đặt lịch + Quản trị |

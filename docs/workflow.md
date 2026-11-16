@@ -93,7 +93,7 @@ sequenceDiagram
 | 5 | Trong giờ mở cửa, đúng lưới slot (`slot_interval`) | `OUTSIDE_SALON_HOURS` |
 | 6 | Chống spam: ≤ 3 lịch chờ cọc / SĐT; ≤ 20 lần đặt / IP / 10 phút | `TOO_MANY_HOLDS`, `RATE_LIMITED` |
 | 7 | Tạo/tái dùng hồ sơ khách theo `phone_normalized` | — |
-| 8 | Tính cọc = `ceil(total × deposit_percent / 100 / 1000) × 1000` (chỉ khi salon đã cấu hình tài khoản ngân hàng); đặt hạn giữ chỗ `hold_minutes` | — |
+| 8 | Tính cọc = `ceil(total × deposit_percent / 100 / 1000) × 1000` (chỉ khi salon đã cấu hình tài khoản ngân hàng; khách chọn trả đủ thì cọc = tổng sau voucher); đặt hạn giữ chỗ `hold_minutes` | — |
 | 9 | Duyệt từng thợ đủ điều kiện (đủ dịch vụ, không ngày nghỉ, trong ca, ngoài giờ nghỉ) rồi INSERT; **ràng buộc `EXCLUDE` là lớp chống trùng cuối** | `NO_STAFF`, `STAFF_UNAVAILABLE`, `SLOT_TAKEN` |
 | 10 | Áp voucher trong **cùng transaction** (mục 4) | `VOUCHER_*` |
 | 11 | Trigger sinh thông báo (mục 14) | — |

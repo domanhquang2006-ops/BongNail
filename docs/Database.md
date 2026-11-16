@@ -70,9 +70,10 @@ erDiagram
 | `name`, `hotline`, `address` | text | `'BongBeauty Spa & Salon'`, `''`, `''` |
 | `open_time`, `close_time` | text | `'09:00'`, `'20:00'`; dạng `HH:mm` (close cho phép `24:00`) |
 | `slot_interval` | int | 30; 5–240 phút |
-| `buffer_time` | int | 10; 0–120 phút (đệm dọn dẹp giữa hai khách) |
-| `deposit_percent` | int | 30; 0–100 |
-| `hold_minutes` | int | 15; 5–1440 (thời gian giữ chỗ chờ cọc) |
+| `buffer_time` | int | 10 (cấu hình đang chạy đặt 0); 0–120 phút (đệm dọn dẹp giữa hai khách) |
+| `min_lead_minutes` | int | 60; 0–1440 (đặt trước tối thiểu, phút; trigger chặn `TOO_SOON`, không áp cho admin) |
+| `deposit_percent` | int | 50; 0–100 |
+| `hold_minutes` | int | 5; 5–1440 (thời gian giữ chỗ chờ cọc) |
 | `cancel_cutoff_hours` | int | 2; 0–72 |
 | `booking_horizon_days` | int | 60; 1–365 |
 | `bank_name`, `bank_account`, `bank_account_name` | text null | Tài khoản nhận cọc; **không có `bank_account` ⇒ không bắt cọc** |
@@ -305,7 +306,7 @@ Index: `(user_id, id desc)`, `(user_id)` phần chưa đọc.
 
 ### 5.3 Job
 
-`pg_cron` job `expire-unpaid-bookings` chạy `select public.expire_unpaid_bookings()` mỗi phút (`20261027000005_cron.sql`, **cần bật extension `pg_cron`**; bỏ qua vẫn an toàn vì các hàm khác tự gọi dọn hạn).
+`pg_cron` (migration `20261113000002_cron_jobs.sql`, **cần bật extension `pg_cron`**) hẹn hai job mỗi phút: `expire-unpaid-bookings` (`select public.expire_unpaid_bookings()`, hủy lịch chờ cọc quá hạn và nhả slot) và `emit-due-reminders` (`select public.emit_due_reminders()`, tạo nhắc lịch). Bỏ qua vẫn an toàn vì client và các hàm đặt/tra cứu cũng tự gọi hai hàm này, nhưng khi đó chỉ chạy lúc có người dùng app.
 
 ### 5.4 RPC công khai ra ngoài
 
@@ -345,7 +346,7 @@ Ghi dữ liệu nghiệp vụ (đặt lịch, thanh toán, hủy, check-in, đă
 | 2 | `20261027000002_functions.sql` | `create_booking`, thanh toán, hủy, chống spam |
 | 3 | `20261027000003_rls.sql` | Bật RLS, policy, GRANT |
 | 4 | `20261027000004_seed.sql` | Dữ liệu mẫu |
-| 5 | `20261027000005_cron.sql` | Lịch `pg_cron` dọn hết hạn |
+| 5 | `20261027000005_cron.sql` | Lịch `pg_cron` dọn hết hạn (chưa từng áp lên bản thật; thay bằng #23) |
 | 6 | `20261029000001_accounts_roles.sql` | `user_profiles`, vai trò, `staff_contacts`, `get_my_booking`, `cancel_my_booking`, `admin_set_role` |
 | 7 | `20261030000001_vouchers.sql` | Voucher, ví, áp giảm giá |
 | 8 | `20261031000001_staff_self_setup.sql` | Thợ tự thiết lập hồ sơ |
@@ -353,6 +354,17 @@ Ghi dữ liệu nghiệp vụ (đặt lịch, thanh toán, hủy, check-in, đă
 | 10 | `20261102000001_expire_underpaid.sql` | Hết hạn cả lịch thiếu cọc |
 | 11 | `20261103000001_social_profiles.sql` | Bài đăng, theo dõi |
 | 12 | `20261104000001_notifications.sql` | Thông báo |
-| 13 | `20261105000001_post_interactions.sql` | Tim, bình luận, báo cáo *(chưa commit)* |
+| 13 | `20261105000001_post_interactions.sql` | Tim, bình luận, báo cáo |
+| 14 | `20261106000001_user_keys.sql` | Khóa người dùng cho chat mã hóa đầu cuối |
+| 15 | `20261107000001_chat.sql` | Cuộc trò chuyện và tin nhắn (bản mã) |
+| 16 | `20261108000001_user_keys_reset.sql` | Tạo khóa chat mới khi mật khẩu bị đặt lại |
+| 17 | `20261109000001_chat_open_to_customers.sql` | Khách nhắn được mọi thợ có tài khoản |
+| 18 | `20261110000001_comment_replies.sql` | Trả lời bình luận một cấp |
+| 19 | `20261111000001_service_ratings.sql` | Đánh giá sao theo dịch vụ (nửa sao) |
+| 20 | `20261112000001_booking_rules.sql` | Đặt trước tối thiểu `min_lead_minutes`, đệm 0 |
+| 21 | `20261112000002_payment_options.sql` | Cọc mặc định 50%, giữ chỗ 5 phút, khách chọn cọc hoặc trả đủ |
+| 22 | `20261113000001_appointment_reminders.sql` | Nhắc lịch: `emit_due_reminders`, `reminder_log` |
+| 23 | `20261113000002_cron_jobs.sql` | `pg_cron`: hủy lịch quá hạn và tạo nhắc, mỗi phút |
+| 24 | `20261116000001_staff_chat_ready.sql` | `staff_chat_ready()`: thợ nào nhận được tin nhắn |
 
 Migration chỉ đi **tiến** (forward-only — không sửa file cũ), viết dạng idempotent (chạy lại không lỗi). Trạng thái áp dụng lên Supabase thật: kiểm bằng `list_migrations` trước khi triển khai.

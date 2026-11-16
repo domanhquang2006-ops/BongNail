@@ -52,7 +52,7 @@ Mỗi file phải báo **Success**. Chạy lại chính file đó không gây l�
 ### Bật dọn giữ chỗ tự động (khuyến nghị)
 
 1. Dashboard → **Database → Extensions** → bật **pg_cron**.
-2. SQL Editor → chạy `20261027000005_cron.sql`.
+2. SQL Editor → chạy `20261113000002_cron_jobs.sql` (hẹn hai job mỗi phút: hủy lịch chờ cọc quá hạn và tạo nhắc lịch; thay file `20261027000005_cron.sql` cũ).
 
 Bỏ qua bước này vẫn an toàn (hệ thống tự dọn khi có người đặt/tra cứu), nhưng bảng admin sẽ "sạch" hơn khi có cron.
 
@@ -147,6 +147,10 @@ npx supabase functions deploy sepay-webhook --no-verify-jwt
 
 - `--no-verify-jwt` là bắt buộc: SePay không gửi JWT của Supabase. Hàm tự xác thực bằng API key ở trên.
 - URL webhook của bạn: `https://<ref>.supabase.co/functions/v1/sepay-webhook`
+- **Chọn MỘT kiểu chứng thực** (hàm hỗ trợ cả hai, xem `supabase/functions/sepay-webhook/auth.ts`):
+  - **API Key:** secret `SEPAY_WEBHOOK_KEY` như trên; SePay gửi `Authorization: Apikey <khóa>`.
+  - **HMAC-SHA256** (SePay khuyến nghị: bảo đảm cả người gửi lẫn nội dung không bị sửa): `npx supabase secrets set SEPAY_WEBHOOK_SECRET=<Secret Key của webhook>`; SePay gửi `X-SePay-Signature: sha256=<hex>` và `X-SePay-Timestamp`; chữ ký là HMAC-SHA256 của `<timestamp>.<thân thô>`, timestamp lệch quá 5 phút bị từ chối.
+  - Đổi mã hàm xong phải triển khai lại: `npx supabase functions deploy sepay-webhook --no-verify-jwt`.
 
 **Kiểm tra bằng curl (phải ra 401 khi sai khóa, 200 khi đúng):**
 
@@ -164,7 +168,7 @@ Trong my.sepay.vn (tên mục có thể khác đôi chút):
 1. Liên kết tài khoản ngân hàng nhận tiền cọc.
 2. **Tích hợp Webhooks → Thêm webhook**:
    - **URL:** URL ở bước 5.
-   - **Kiểu chứng thực:** API Key → nhập đúng chuỗi `SEPAY_WEBHOOK_KEY`.
+   - **Kiểu chứng thực:** API Key → nhập đúng chuỗi `SEPAY_WEBHOOK_KEY`; hoặc **HMAC-SHA256** → đặt secret `SEPAY_WEBHOOK_SECRET` bằng đúng Secret Key của webhook (xem bước 5).
    - **Sự kiện:** chỉ khi **có tiền vào** (hệ thống cũng tự bỏ qua tiền ra).
    - (Tùy chọn) giới hạn theo đúng tài khoản ngân hàng nhận cọc.
 3. Bấm **Gửi thử** → kiểm tra trong Supabase SQL Editor:
@@ -188,11 +192,11 @@ SePay yêu cầu phản hồi HTTP 200/201 kèm `{"success": true}` trong 30 gi�
 | Ngân hàng | Tên **đúng** theo danh sách ngân hàng SePay hỗ trợ khi tạo QR (ví dụ `MBBank`, `Vietcombank`, `ACB`). Xem [tài liệu tạo QR của SePay](https://developer.sepay.vn/en/tien-ich-khac/tao-qr-code) |
 | Số tài khoản | Chỉ chữ số (6–20 ký tự), đúng tài khoản đã liên kết SePay |
 | Tên chủ tài khoản | Hiển thị cho khách đối chiếu |
-| Cọc (%) | Mặc định 30. Đặt 0 để tắt thanh toán online |
-| Giữ chỗ (phút) | Mặc định 15. Quá hạn chưa thấy tiền → tự hủy, nhả slot |
+| Cọc (%) | Mặc định 50. Đặt 0 để tắt thanh toán online |
+| Giữ chỗ (phút) | Mặc định 5. Quá hạn chưa thấy tiền → tự hủy, nhả slot |
 | Hủy trước (giờ) | Mặc định 2. Khách chỉ tự hủy được trước giờ hẹn ít nhất ngần này giờ |
 
-> Chưa nhập ngân hàng + số tài khoản ⇒ hệ thống **tự tắt cọc online** (khách đặt bình thường, trả tại quầy).
+> Chưa nhập ngân hàng + số tài khoản ⇒ hệ thống **tự tắt cọc online** (khách đặt bình thường, trả tại quầy; Admin thấy khung nhắc vàng ở trang Lịch hẹn). Khi đã bật, khách tự chọn **Cọc theo %** hoặc **Thanh toán toàn bộ** (không chọn sẵn) trước khi xác nhận đặt lịch.
 
 **Sau khi lưu, hãy tự đặt thử một lịch**: phải thấy mã QR, đúng số tiền cọc, đúng nội dung chuyển khoản.
 

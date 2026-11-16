@@ -61,7 +61,7 @@ Chế độ **Supabase**: "Lịch của tôi" theo tài khoản (không còn tra
 
 | ID | Kịch bản | Kết quả mong đợi | Phủ bởi | Kết quả |
 |---|---|---|---|---|
-| PY-01 | Đặt lịch khi salon đã cấu hình ngân hàng | Có cọc 30% (làm tròn nghìn), hạn giữ chỗ, QR đúng số tiền/nội dung | `customer.it`, trình duyệt | PASSED |
+| PY-01 | Đặt lịch khi salon đã cấu hình ngân hàng | Có cọc theo `deposit_percent` (bộ test ghim 30%; mặc định thật 50%) làm tròn lên nghìn, hạn giữ chỗ, QR đúng số tiền/nội dung | `customer.it`, trình duyệt | PASSED |
 | PY-02 | Webhook thiếu tiền | `underpaid`, lịch vẫn chờ | `customer.it`, SQL | PASSED |
 | PY-03 | Webhook đủ cọc (mã viết thường, chèn "MBBank", dấu `-`) | `applied`, lịch → Đã xác nhận, màn hình khách tự cập nhật | `customer.it`, SQL, trình duyệt | PASSED |
 | PY-04 | Webhook trùng `id` | `duplicate`, không cộng thêm | `customer.it`, SQL, Edge Function | PASSED |

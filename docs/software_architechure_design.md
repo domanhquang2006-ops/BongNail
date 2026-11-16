@@ -343,7 +343,7 @@ flowchart LR
 | Webhook | `supabase functions deploy sepay-webhook --no-verify-jwt` + `supabase secrets set SEPAY_WEBHOOK_KEY=…` |
 | Auth | Đặt **Site URL** và redirect URL trong Supabase Auth cho domain thật |
 | Cron | Bật extension `pg_cron` rồi áp migration 5 |
-| Ghi chú tiến độ | Triển khai frontend, Site URL, deploy hàm SePay + thông tin ngân hàng thật **chưa làm** (xem README §8) |
+| Ghi chú tiến độ | Frontend (Cloudflare Pages, nhánh staging), hàm SePay và thông tin ngân hàng thật **đã làm** (đã thử 1 giao dịch thật 15/11/2026); Supabase Site URL chưa xác minh (xem README §6) |
 
 ## 9. Môi trường phát triển & kiểm thử
 

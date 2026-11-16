@@ -114,7 +114,7 @@ BongBeauty/
 
 - **Chế độ demo:** dữ liệu LocalStorage nằm dưới các khóa có phiên bản (`salon_*_v1`); nút "Đặt lại dữ liệu mẫu" có xác nhận.
 - **Chế độ chạy thật:** nút đặt lại dữ liệu mẫu bị gỡ khỏi giao diện và bị chặn ở tầng store; cache nhạy cảm (khách, lịch hẹn) bị xóa khi admin đăng xuất.
-- **Server là lớp chặn cuối:** RLS cho mọi bảng, ghi qua RPC `SECURITY DEFINER`, giá do server tính, chống trùng lịch bằng ràng buộc DB, webhook xác thực API key. Chi tiết: [docs/Database.md](docs/Database.md), [docs/API_DOCUMENT.md](docs/API_DOCUMENT.md).
+- **Server là lớp chặn cuối:** RLS cho mọi bảng, ghi qua RPC `SECURITY DEFINER`, giá do server tính, chống trùng lịch bằng ràng buộc DB, webhook xác thực API Key hoặc HMAC-SHA256. Chi tiết: [docs/Database.md](docs/Database.md), [docs/API_DOCUMENT.md](docs/API_DOCUMENT.md).
 - Không commit `.env*`; chỉ `env.example` là mẫu.
 
 ## 6. Tình trạng
@@ -122,6 +122,8 @@ BongBeauty/
 | Hạng mục | Trạng thái |
 |---|---|
 | Đặt lịch, SePay, voucher, vai trò, cổng thợ, hồ sơ thợ, thông báo | Đã làm, có test |
-| Tim/bình luận/báo cáo bài đăng | Đang làm (chưa commit) |
-| Deploy frontend, cấu hình Supabase Site URL, deploy Edge Function SePay + thông tin ngân hàng thật | Chưa làm |
+| Cọc 50% hoặc trả đủ (giữ chỗ 5 phút), đặt trước tối thiểu 60 phút, nhắc lịch (hôm nay, còn 1 giờ), cảnh báo thợ kín lịch, khóa nút xác nhận tới khi khách đi đủ các bước, `pg_cron` | Đã làm, có test |
+| Tim/bình luận/báo cáo bài đăng, đánh giá sao theo dịch vụ, chat mã hóa đầu cuối | Đã làm, có test |
+| Deploy frontend (Cloudflare Pages, nhánh `staging`), Edge Function SePay, thông tin ngân hàng thật | Đã làm; đã thử 1 giao dịch SePay thật (15/11/2026) |
+| Cấu hình Supabase Site URL | Chưa xác minh |
 | Đánh giá (review) thợ sau lịch hoàn thành | Chưa làm (dự kiến Pha 6) |
