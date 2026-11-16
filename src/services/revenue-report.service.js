@@ -97,6 +97,34 @@ export function defaultGroup(range) {
   return days <= 62 ? "day" : days <= 800 ? "month" : "year";
 }
 
+export const VIEW_MODES = { day: "Ngày", month: "Tháng", year: "Năm", custom: "Tùy chọn" };
+
+/**
+ * Khoảng và cách gộp theo kiểu xem admin chọn.
+ *   day:    một tháng, mỗi cột một ngày
+ *   month:  một năm, mỗi cột một tháng
+ *   year:   mọi năm (toàn thời gian), mỗi cột một năm
+ *   custom: từ ngày – đến ngày, cách gộp tự chọn theo độ dài khoảng (defaultGroup)
+ * @param {"day"|"month"|"year"|"custom"} mode
+ * @param {string} today Ngày hôm nay (YYYY-MM-DD) theo giờ salon
+ * @param {{ month?: string, year?: string, custom?: { from?: string, to?: string } }} [pick]
+ * @returns {{ from: string|null, to: string|null, group: "day"|"month"|"year" }}
+ */
+export function resolveView(mode, today, pick = {}) {
+  if (mode === "year") return { from: null, to: null, group: "year" };
+  if (mode === "month") {
+    const y = /^\d{4}$/.test(pick.year || "") ? pick.year : today.slice(0, 4);
+    return { from: `${y}-01-01`, to: `${y}-12-31`, group: "month" };
+  }
+  if (mode === "custom") {
+    const range = { from: pick.custom?.from || null, to: pick.custom?.to || null };
+    return { ...range, group: defaultGroup(range) };
+  }
+  const ym = /^\d{4}-(0[1-9]|1[0-2])$/.test(pick.month || "") ? pick.month : today.slice(0, 7);
+  const [y, m] = ym.split("-").map(Number);
+  return { from: `${ym}-01`, to: `${ym}-${String(lastDayOfMonth(y, m)).padStart(2, "0")}`, group: "day" };
+}
+
 /** "2022-03-25" -> "25/03/2022", "2022-03" -> "03/2022", "2022" -> "2022" */
 export function formatPeriod(period) {
   const p = String(period || "");

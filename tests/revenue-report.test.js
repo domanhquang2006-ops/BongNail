@@ -41,6 +41,19 @@ describe("resolveRange / validateRange / defaultGroup", () => {
     expect(svc.validateRange({ from: "2010-01-01", to: "2026-01-01" })).toMatch(/10 năm/);
   });
 
+  it("resolveView: Ngày = một tháng theo ngày, Tháng = một năm theo tháng, Năm = mọi năm, Tùy chọn = từ–đến", () => {
+    expect(svc.resolveView("day", "2026-11-16")).toEqual({ from: "2026-11-01", to: "2026-11-30", group: "day" });
+    expect(svc.resolveView("day", "2026-11-16", { month: "2028-02" })).toEqual({ from: "2028-02-01", to: "2028-02-29", group: "day" }); // năm nhuận
+    expect(svc.resolveView("day", "2026-11-16", { month: "2026-13" })).toEqual({ from: "2026-11-01", to: "2026-11-30", group: "day" }); // mốc sai: dùng tháng hiện tại
+    expect(svc.resolveView("month", "2026-11-16")).toEqual({ from: "2026-01-01", to: "2026-12-31", group: "month" });
+    expect(svc.resolveView("month", "2026-11-16", { year: "2025" })).toEqual({ from: "2025-01-01", to: "2025-12-31", group: "month" });
+    expect(svc.resolveView("month", "2026-11-16", { year: "25" })).toEqual({ from: "2026-01-01", to: "2026-12-31", group: "month" }); // năm sai: dùng năm hiện tại
+    expect(svc.resolveView("year", "2026-11-16")).toEqual({ from: null, to: null, group: "year" });
+    expect(svc.resolveView("custom", "2026-11-16", { custom: { from: "2022-03-25", to: "2022-03-27" } })).toEqual({ from: "2022-03-25", to: "2022-03-27", group: "day" });
+    expect(svc.resolveView("custom", "2026-11-16", { custom: { from: "2020-01-01", to: "2026-12-31" } }).group).toBe("year");
+    expect(Object.keys(svc.VIEW_MODES)).toEqual(["day", "month", "year", "custom"]);
+  });
+
   it("nhóm mặc định theo độ dài khoảng", () => {
     expect(svc.defaultGroup({ from: "2022-03-25", to: "2022-03-27" })).toBe("day");
     expect(svc.defaultGroup({ from: "2026-01-01", to: "2026-12-31" })).toBe("month");

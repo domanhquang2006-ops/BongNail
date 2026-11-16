@@ -3,7 +3,8 @@
  * Phạm vi: Khu vực Quản trị Admin
  * Mục đích:
  *   - Triển khai chuẩn vòng đời Page Module (mount / unmount), hủy sự kiện bằng AbortController, chống race condition khi nạp báo cáo.
- *   - Báo cáo doanh thu: chọn khoảng (hôm nay, tuần, tháng, năm, toàn thời gian hoặc từ ngày–đến ngày), nhóm theo ngày/tháng/năm,
+ *   - Báo cáo doanh thu: chọn kiểu xem Ngày (một tháng, mỗi cột một ngày) / Tháng (một năm, mỗi cột một tháng) / Năm (mọi năm)
+ *     hoặc khoảng tùy chọn từ ngày–đến ngày,
  *     hai cách xem do admin chọn: "Tổng quan" (biểu đồ + bảng) và "Kế toán" (bảng chi tiết theo kỳ, thợ, dịch vụ, từng khoản thu),
  *     và xuất Excel (.xlsx) đúng khoảng đang xem.
  *   - Chỉ số vận hành theo cùng khoảng, nguồn lực, lịch hẹn sắp tới và top dịch vụ.
@@ -15,13 +16,11 @@ import { statisticsService } from "../../services/statistics.service.js";
 import {
   revenueReportService,
   exportRevenueXlsx,
-  resolveRange,
+  resolveView,
   validateRange,
-  defaultGroup,
   describeRange,
   formatPeriod,
-  PRESETS,
-  PRESET_LABELS,
+  VIEW_MODES,
   GROUP_LABELS,
   METHOD_LABELS,
   STATUS_LABELS
@@ -57,10 +56,10 @@ function readPrefs() {
     const raw = JSON.parse(window.localStorage.getItem(PREF_KEY) || "{}");
     return {
       view: Object.hasOwn(VIEWS, raw.view) ? raw.view : "overview",
-      preset: PRESETS.includes(raw.preset) && raw.preset !== "custom" ? raw.preset : "month"
+      mode: Object.hasOwn(VIEW_MODES, raw.mode) && raw.mode !== "custom" ? raw.mode : "day"
     };
   } catch (err) {
-    return { view: "overview", preset: "month" };
+    return { view: "overview", mode: "day" };
   }
 }
 function writePrefs(prefs) {
@@ -78,10 +77,11 @@ export class DashboardPageModule {
   constructor() {
     const prefs = readPrefs();
     this.state = {
-      preset: prefs.preset,
+      mode: prefs.mode,
+      month: "",
+      year: "",
       custom: { from: "", to: "" },
       group: "day",
-      groupTouched: false,
       view: prefs.view,
       tab: "period",
       detailLimit: DETAIL_PAGE,
@@ -117,8 +117,7 @@ export class DashboardPageModule {
     this._cacheDom();
     this._bindEvents(signal);
 
-    this.state.groupTouched = false;
-    this.state.group = defaultGroup(this._currentRange());
+    this.state.group = this._view().group;
     this.loadData();
     this.render();
     this.loadReport();
@@ -138,30 +137,38 @@ export class DashboardPageModule {
 
   /* ---------------------------------------------------------------- khoảng thời gian */
 
+  /** Khoảng và cách gộp theo kiểu xem đang chọn (nguồn duy nhất cho cả hai) */
+  _view() {
+    const { mode, month, year, custom } = this.state;
+    return resolveView(mode, getSalonNow().date, { month, year, custom });
+  }
+
   _currentRange() {
-    const today = getSalonNow().date;
-    return resolveRange(this.state.preset, today, this.state.custom);
+    const { from, to } = this._view();
+    return { from, to };
   }
 
   /* ---------------------------------------------------------------- khung giao diện */
 
   _getTemplateHtml() {
-    const presetButtons = PRESETS.map(
-      (p) => `<button type="button" class="btn btn-sm btn-outline rv-preset" data-preset="${p}" aria-pressed="false">${escapeHtml(PRESET_LABELS[p])}</button>`
-    ).join("");
+    const modeButtons = Object.entries(VIEW_MODES)
+      .map(([k, label]) => `<button type="button" class="btn btn-sm btn-outline rv-preset" data-mode="${k}" aria-pressed="false">${escapeHtml(label)}</button>`)
+      .join("");
     const viewButtons = Object.entries(VIEWS)
       .map(([k, label]) => `<button type="button" class="rv-seg" data-view="${k}" role="tab" aria-selected="false">${escapeHtml(label)}</button>`)
       .join("");
-    const groupOptions = Object.entries(GROUP_LABELS).map(([k, label]) => `<option value="${k}">${escapeHtml(label)}</option>`).join("");
 
     return `
-      <!-- Báo cáo doanh thu: bộ chọn khoảng, nhóm, cách xem, xuất Excel -->
+      <!-- Báo cáo doanh thu: kiểu xem Ngày/Tháng/Năm/Tùy chọn, mốc, cách xem, xuất Excel -->
       <section class="rv-toolbar admin-card" aria-label="Bộ lọc báo cáo doanh thu">
         <div class="rv-toolbar-row">
-          <div class="rv-presets" role="group" aria-label="Khoảng thời gian">${presetButtons}</div>
+          <div class="rv-presets" role="group" aria-label="Xem theo">${modeButtons}</div>
           <div class="rv-controls">
-            <label class="rv-field"><span>Nhóm theo</span>
-              <select id="rv-group" class="form-control">${groupOptions}</select>
+            <label class="rv-field" id="rv-pick-month"><span>Tháng</span>
+              <input type="month" id="rv-month" class="form-control">
+            </label>
+            <label class="rv-field" id="rv-pick-year"><span>Năm</span>
+              <input type="number" id="rv-year" class="form-control" min="2000" max="2100" step="1">
             </label>
             <div class="rv-views" role="tablist" aria-label="Cách xem thống kê">${viewButtons}</div>
             <button type="button" class="btn btn-primary" id="rv-export" disabled>⬇ Xuất Excel</button>
@@ -335,9 +342,12 @@ export class DashboardPageModule {
   _cacheDom() {
     const q = (s) => this.container.querySelector(s);
     this.dom = {
-      presetButtons: this.container.querySelectorAll("[data-preset]"),
+      modeButtons: this.container.querySelectorAll("[data-mode]"),
       viewButtons: this.container.querySelectorAll("[data-view]"),
-      group: q("#rv-group"),
+      month: q("#rv-month"),
+      year: q("#rv-year"),
+      pickMonth: q("#rv-pick-month"),
+      pickYear: q("#rv-pick-year"),
       custom: q("#rv-custom"),
       from: q("#rv-from"),
       to: q("#rv-to"),
@@ -372,17 +382,14 @@ export class DashboardPageModule {
   }
 
   _bindEvents(signal) {
-    this.dom.presetButtons.forEach((btn) => {
-      btn.addEventListener("click", () => this.setPreset(btn.dataset.preset), { signal });
+    this.dom.modeButtons.forEach((btn) => {
+      btn.addEventListener("click", () => this.setMode(btn.dataset.mode), { signal });
     });
     this.dom.viewButtons.forEach((btn) => {
       btn.addEventListener("click", () => this.setView(btn.dataset.view), { signal });
     });
-    this.dom.group.addEventListener("change", () => {
-      this.state.group = this.dom.group.value;
-      this.state.groupTouched = true;
-      this.loadReport();
-    }, { signal });
+    this.dom.month.addEventListener("change", () => this.setMonth(this.dom.month.value), { signal });
+    this.dom.year.addEventListener("change", () => this.setYear(this.dom.year.value), { signal });
     this.dom.apply.addEventListener("click", () => this.applyCustom(), { signal });
     this.dom.exportBtn.addEventListener("click", () => this.exportExcel(), { signal });
 
@@ -423,22 +430,44 @@ export class DashboardPageModule {
 
   /* ---------------------------------------------------------------- thao tác */
 
-  setPreset(preset) {
-    if (!PRESETS.includes(preset)) return;
-    this.state.preset = preset;
-    if (preset !== "custom") {
-      writePrefs({ view: this.state.view, preset });
+  setMode(mode) {
+    if (!Object.hasOwn(VIEW_MODES, mode)) return;
+    this.state.mode = mode;
+    if (mode !== "custom") {
+      writePrefs({ view: this.state.view, mode });
       this.dom.rangeError.textContent = "";
     } else if (!this.state.custom.from && !this.state.custom.to) {
       // Gợi ý ban đầu: 30 ngày gần nhất
       const today = getSalonNow().date;
-      const from = resolveRange("today", today).from;
-      this.state.custom = { from: shiftDate(from, -29), to: today };
+      this.state.custom = { from: shiftDate(today, -29), to: today };
     }
-    if (!this.state.groupTouched) this.state.group = defaultGroup(this._currentRange());
+    this.state.group = this._view().group;
     this.renderToolbar();
-    if (preset !== "custom") this.loadReport();
+    if (mode !== "custom") this.loadReport();
     else this.dom.from.focus();
+  }
+
+  /** Chọn tháng cho kiểu "Ngày" (giá trị không hợp lệ: giữ lại tháng đang chọn) */
+  setMonth(value) {
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+      this.state.month = value;
+      this.state.group = this._view().group;
+      this.loadReport();
+    } else {
+      this.renderToolbar();
+    }
+  }
+
+  /** Chọn năm cho kiểu "Tháng" (giá trị không hợp lệ: giữ lại năm đang chọn) */
+  setYear(value) {
+    const y = Number(value);
+    if (/^\d{4}$/.test(value) && y >= 2000 && y <= 2100) {
+      this.state.year = value;
+      this.state.group = this._view().group;
+      this.loadReport();
+    } else {
+      this.renderToolbar();
+    }
   }
 
   applyCustom() {
@@ -449,7 +478,7 @@ export class DashboardPageModule {
     this.dom.rangeError.textContent = error;
     if (error) return;
     this.state.custom = { from, to };
-    if (!this.state.groupTouched) this.state.group = defaultGroup(range);
+    this.state.group = this._view().group;
     this.renderToolbar();
     this.loadReport();
   }
@@ -457,7 +486,7 @@ export class DashboardPageModule {
   setView(view) {
     if (!Object.hasOwn(VIEWS, view) || view === this.state.view) return;
     this.state.view = view;
-    writePrefs({ view, preset: this.state.preset === "custom" ? "month" : this.state.preset });
+    writePrefs({ view, mode: this.state.mode === "custom" ? "day" : this.state.mode });
     this.renderToolbar();
     this.renderBody();
   }
@@ -544,9 +573,10 @@ export class DashboardPageModule {
   }
 
   renderToolbar() {
-    const { preset, view, group, custom, report } = this.state;
-    this.dom.presetButtons.forEach((btn) => {
-      const on = btn.dataset.preset === preset;
+    const { mode, view, month, year, custom, report } = this.state;
+    const today = getSalonNow().date;
+    this.dom.modeButtons.forEach((btn) => {
+      const on = btn.dataset.mode === mode;
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-pressed", String(on));
     });
@@ -555,9 +585,15 @@ export class DashboardPageModule {
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-selected", String(on));
     });
-    this.dom.group.value = group;
-    this.dom.custom.classList.toggle("d-none", preset !== "custom");
-    if (preset === "custom") {
+    // Ô chọn mốc chỉ hiện đúng cái cần: Ngày -> tháng, Tháng -> năm; Năm và Tùy chọn không cần
+    this.dom.pickMonth.classList.toggle("d-none", mode !== "day");
+    this.dom.pickYear.classList.toggle("d-none", mode !== "month");
+    const monthValue = month || today.slice(0, 7);
+    const yearValue = year || today.slice(0, 4);
+    if (this.dom.month.value !== monthValue) this.dom.month.value = monthValue;
+    if (this.dom.year.value !== yearValue) this.dom.year.value = yearValue;
+    this.dom.custom.classList.toggle("d-none", mode !== "custom");
+    if (mode === "custom") {
       if (this.dom.from.value !== custom.from) this.dom.from.value = custom.from;
       if (this.dom.to.value !== custom.to) this.dom.to.value = custom.to;
     }
@@ -623,8 +659,12 @@ export class DashboardPageModule {
       <div class="admin-card rv-card">
         <div class="rv-card-head">
           <h2>Doanh thu theo ${escapeHtml(groupLabel)}</h2>
-          <div class="rv-legend"><span><i class="rv-dot rv-dot--collected"></i>Thực thu</span><span><i class="rv-dot rv-dot--value"></i>Giá trị hoàn thành</span></div>
+          <div class="rv-legend">
+            <span><i class="rv-dot rv-dot--collected"></i>Thực thu: tiền đã vào trong kỳ</span>
+            <span><i class="rv-dot rv-dot--value"></i>Dịch vụ làm xong: giá trị lịch hoàn thành trong kỳ</span>
+          </div>
         </div>
+        <p class="rv-hint">Tiền tính theo ngày tiền về; dịch vụ tính theo ngày hẹn, nên hai thanh có thể nằm ở hai ngày khác nhau.</p>
         ${chart || this._emptyHtml("Chưa có dữ liệu doanh thu trong khoảng này.")}
       </div>
       <div class="admin-card rv-card">
