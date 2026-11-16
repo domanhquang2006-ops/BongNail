@@ -609,6 +609,8 @@ export const remoteApi = {
   supportAdminSetStatus: (threadId, status) => rpc("support_admin_set_status", { p_thread_id: threadId, p_status: status }),
   adminSendMessage: ({ audience, email = null, title, body }) => rpc("admin_send_message", { p_audience: audience, p_email: email, p_title: title, p_body: body }),
   adminSentMessages: () => rpc("admin_sent_messages", {}),
+  // Báo cáo doanh thu (chỉ admin; from/to null = không giới hạn; group: day | month | year)
+  revenueReport: ({ from = null, to = null, group = "day" } = {}) => rpc("revenue_report", { p_from: from, p_to: to, p_group: group }),
   // Bài đăng của khách (chỉ dịch vụ trong lịch đã hoàn thành của mình, kèm số sao)
   myPostableServices: () => rpc("my_postable_services", {}),
   customerCreatePost: ({ appointmentId, serviceId, imagePath, caption, halfStars }) =>

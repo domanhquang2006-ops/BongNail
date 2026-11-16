@@ -8,7 +8,7 @@
 import { spawn } from "node:child_process";
 import { MANUAL_ACCOUNTS, localStatus, ensureUser, login, service, setRole, ensureBankSettings, pinTestPolicy } from "./local-env.mjs";
 
-const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions", "ratings", "chat", "e2ee-keys", "support", "posts"];
+const ALL = ["admin", "customer", "staff", "voucher", "social", "notifications", "interactions", "ratings", "chat", "e2ee-keys", "support", "posts", "revenue"];
 const wanted = process.argv.slice(2);
 const suites = wanted.length ? wanted : ALL;
 for (const name of suites) if (!ALL.includes(name)) throw new Error(`Không có bộ test "${name}". Có: ${ALL.join(", ")}`);

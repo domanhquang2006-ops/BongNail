@@ -75,6 +75,7 @@ pnpm test           # test đơn vị (không cần backend)
 | D | **Voucher** | Admin tạo và tặng, hoặc khách tự nhập mã vào ví; khách dùng tối đa 1 voucher/lịch; cọc tính trên giá đã giảm; hủy lịch chưa nhận cọc thì trả phiếu |
 | E | **Khách xem lịch và liên hệ admin** | Khách không tự hủy/dời lịch; bấm "Liên hệ admin" gửi yêu cầu vào hộp thư của admin, admin trả lời và hủy lịch ở trang Lịch hẹn (hoàn cọc do salon quyết định, xử lý tay) |
 | E2 | **Hộp thư admin** | Admin xem/trả lời yêu cầu của khách; gửi thư (thông báo chuông) tới tất cả tài khoản, mọi khách, mọi thợ hoặc một email |
+| E4 | **Dashboard doanh thu** | Admin chọn khoảng (hôm nay, tuần, tháng, năm, toàn thời gian hoặc từ ngày–đến ngày) và nhóm theo ngày/tháng/năm; hai cách xem: *Tổng quan* (biểu đồ + bảng) và *Kế toán* (bảng theo kỳ, thợ, dịch vụ, từng khoản thu); xuất Excel (.xlsx, 4 sheet) đúng khoảng đang xem. Doanh thu tính theo ngày thu tiền (`revenue_report`) |
 | E3 | **Bài đăng của khách** | Khách đăng bài kèm ảnh và số sao về dịch vụ trong lịch đã hoàn thành, mỗi dịch vụ một bài; hiện trên hồ sơ thợ |
 | F | **Admin tạo lịch trực tiếp** | Cho khách vãng lai/hotline, không bắt cọc; cùng đường `createBooking` nên giữ nguyên mọi quy tắc toàn vẹn |
 | G | **Cấu hình salon** | Tên, hotline, giờ mở/đóng, `slot_interval`, `buffer_time`, `% cọc`, thời gian giữ chỗ, cửa sổ hủy, tài khoản ngân hàng |

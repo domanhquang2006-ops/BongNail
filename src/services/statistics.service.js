@@ -77,6 +77,23 @@ class StatisticsService {
   }
 
   /**
+   * Lọc lịch hẹn theo khoảng ngày hẹn (YYYY-MM-DD, gồm cả hai đầu). from/to null = không giới hạn đầu/cuối.
+   * Không lấy lịch bị xóa mềm.
+   * @param {Array<object>} appointments
+   * @param {string|null} from
+   * @param {string|null} to
+   * @returns {Array<object>}
+   */
+  filterAppointmentsByRange(appointments = [], from = null, to = null) {
+    if (!Array.isArray(appointments)) return [];
+    return appointments.filter((apt) => {
+      if (!apt || apt.isDeleted) return false;
+      const d = apt.appointmentDate || "";
+      return (!from || d >= from) && (!to || d <= to);
+    });
+  }
+
+  /**
    * Tính toán các chỉ số vận hành lịch hẹn
    * @param {Array<object>} filteredAppointments Danh sách lịch hẹn đã lọc theo mốc thời gian
    * @param {Array<object>} allAppointments Toàn bộ lịch hẹn để tính chỉ số hôm nay chuẩn

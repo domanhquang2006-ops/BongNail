@@ -233,6 +233,7 @@ Không tham số. Tạo nhắc lịch đến hạn: còn tối đa 60 phút (kh�
 | `support_admin_set_status` | `p_thread_id`, `p_status` | Đóng hoặc mở lại |
 | `admin_send_message` | `p_audience` (`all`\|`customer`\|`staff`\|`email`), `p_email?`, `p_title` ≤ 120, `p_body` ≤ 300 | Gửi thư (thông báo trong chuông) tới tất cả tài khoản, mọi khách, mọi thợ hoặc một email; trả số người nhận; ghi nhật ký. Lỗi `INVALID_AUDIENCE`, `INVALID_EMAIL`, `INVALID_TITLE`, `INVALID_BODY`, `NOT_FOUND` |
 | `admin_sent_messages` | — | Nhật ký 50 thư gần nhất |
+| `revenue_report` | `p_from date?`, `p_to date?`, `p_group` (`day`\|`month`\|`year`, mặc định `day`) | Báo cáo doanh thu (ngày theo giờ salon; `null` = không giới hạn đầu/cuối). Trả `{summary, rows, byStaff, byService, details, truncated}`. **Thực thu** = tiền nhận theo NGÀY THU trong `payments` (SePay, tiền mặt, ghi tay) của lịch không thuộc diện hoàn tiền; **Cần hoàn** = tiền của lịch `refund_status = required`; **Giá trị hoàn thành** theo ngày hẹn; **Còn phải thu** = phần chưa thu của lịch chưa hủy. `details` tối đa 5000 khoản mới nhất (`truncated`). Lỗi `INVALID_GROUP`, `INVALID_RANGE`, `42501` (không phải admin) |
 
 ## 7. Edge Function — Webhook SePay
 

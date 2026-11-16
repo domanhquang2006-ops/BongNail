@@ -24,6 +24,7 @@
     "vitest": "^2.1.9"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0"
+    "@supabase/supabase-js": "^2.118.0",
+    "exceljs": "^4.4.0"
   }
 }
