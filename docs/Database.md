@@ -366,5 +366,8 @@ Ghi dữ liệu nghiệp vụ (đặt lịch, thanh toán, hủy, check-in, đă
 | 22 | `20261113000001_appointment_reminders.sql` | Nhắc lịch: `emit_due_reminders`, `reminder_log` |
 | 23 | `20261113000002_cron_jobs.sql` | `pg_cron`: hủy lịch quá hạn và tạo nhắc, mỗi phút |
 | 24 | `20261116000001_staff_chat_ready.sql` | `staff_chat_ready()`: thợ nào nhận được tin nhắn |
+| 25 | `20261116000002_claim_voucher.sql` | `claim_voucher(mã)`, bảng `voucher_claim_failures` (chống dò mã) |
+| 26 | `20261116000003_support_inbox.sql` | `support_threads`, `support_messages`, `admin_messages` và các RPC hộp thư/thư admin; thu hồi `cancel_my_booking`/`cancel_booking` của khách; trigger gắn `refund_status = required` khi lịch đã nhận tiền bị hủy |
+| 27 | `20261116000004_customer_posts.sql` | Bài đăng của khách: thêm cột `author_user_id`, `author_name`, `appointment_id`, `service_id`, `service_name`, `half_stars` vào `staff_posts`; RPC đăng/xóa/liệt kê; quyền ghi ảnh `customers/<user_id>/…`; che cột nội bộ khỏi `anon`/`authenticated` |
 
 Migration chỉ đi **tiến** (forward-only — không sửa file cũ), viết dạng idempotent (chạy lại không lỗi). Trạng thái áp dụng lên Supabase thật: kiểm bằng `list_migrations` trước khi triển khai.

@@ -24,7 +24,7 @@
 | Vai trò | Là ai | Vào ở đâu | Làm được gì (tóm tắt) |
 |---|---|---|---|
 | **Khách vãng lai** (`anon`) | Chưa đăng nhập | `/booking.html`, `/team` | Xem dịch vụ, thợ, giờ trống; xem hồ sơ thợ. **Không** hoàn tất đặt lịch được |
-| **Khách hàng** (`customer`) | Đã đăng ký | `/booking.html`, `/me` | Đặt lịch, xem/hủy lịch của mình, ví voucher, theo dõi thợ, thích/bình luận bài đăng |
+| **Khách hàng** (`customer`) | Đã đăng ký | `/booking.html`, `/me` | Đặt lịch, xem lịch và liên hệ admin, ví voucher (nhập mã), theo dõi thợ, thích/bình luận, đăng bài kèm đánh giá |
 | **Nhân viên** (`staff`) | Thợ | `/staff/` | Xem lịch được giao, check-in/hoàn thành, sửa hồ sơ công khai, đăng bài ảnh |
 | **Quản trị** (`admin`) | Chủ/lễ tân | `/admin/` | Toàn quyền: lịch hẹn, thu tiền mặt, danh mục, dịch vụ, nhân viên, khách, voucher, phân vai trò, cấu hình salon |
 | **SePay** (hệ thống ngoài) | Cổng báo tiền ngân hàng | Webhook | Báo tiền về → hệ thống tự xác nhận cọc |
@@ -35,7 +35,7 @@
 2. **Tính giờ trống (Availability Engine):** xét giờ mở cửa, ca/giờ nghỉ/ngày nghỉ của thợ, thời gian đệm (buffer) giữa hai khách.
 3. **Đặt cọc & thanh toán tự động:** QR VietQR + đồng hồ giữ chỗ + webhook SePay.
 4. **Voucher:** admin tạo và tặng; khách dùng tối đa 1 voucher/lịch; cọc tính trên giá đã giảm.
-5. **Hủy lịch:** khách tự hủy trước giờ hẹn tối thiểu N giờ (mặc định 2).
+5. **Hủy lịch:** khách không tự hủy/dời lịch; gửi yêu cầu cho admin qua "Liên hệ admin", admin xử lý (hoàn cọc thủ công).
 6. **Quản trị Salon:** SPA (Single Page Application — ứng dụng một trang) gồm Dashboard, Lịch hẹn, Danh mục, Dịch vụ, Nhân viên, Khách hàng, Voucher, Tài khoản.
 7. **Cổng nhân viên:** lịch được giao, hồ sơ, ảnh đại diện, bài đăng.
 8. **Mạng xã hội thu nhỏ:** theo dõi thợ, thích và bình luận bài đăng, báo cáo bình luận *(tính năng bình luận/tim đang phát triển — migration `20261105000001_post_interactions.sql` chưa commit)*.

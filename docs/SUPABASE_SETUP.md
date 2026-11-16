@@ -42,6 +42,7 @@ Vào **SQL Editor → New query**. Mở lần lượt từng file trong thư m�
 | 5 | `20261029000001_accounts_roles.sql` | **Tài khoản & vai trò** (admin / staff / customer): `user_profiles`, **đặt lịch bắt buộc đăng nhập**, Lịch của tôi (`get_my_booking`, `cancel_my_booking`), SĐT nhân viên sang `staff_contacts` |
 | 6 | `20261030000001_vouchers.sql` | **Voucher**: bảng `vouchers` + ví `customer_vouchers`, áp voucher khi đặt lịch (cọc tính trên giá đã giảm), trả phiếu khi hủy, tặng voucher, voucher chào mừng mẫu `WELCOME10` (đang **tạm ngưng**) |
 | 7 | `20261031000001_staff_self_setup.sql` | **Thợ tự thiết lập hồ sơ**: cấp vai trò Nhân viên không cần chọn hồ sơ thợ (hệ thống tự tạo hồ sơ **ẩn**), thợ tự đặt tên + chọn dịch vụ mình làm (`staff_update_my_profile`) |
+| 8 trở đi | `20261101000001_…` đến `20261116000004_customer_posts.sql` | Các file còn lại trong `supabase/migrations/`: chạy tiếp **lần lượt theo thứ tự tên file** (ảnh và hồ sơ thợ, thông báo, chat, đánh giá, quy tắc đặt lịch, cọc, nhắc lịch, `pg_cron`, hộp thư hỗ trợ, bài đăng của khách…). Danh sách đầy đủ ở `docs/Database.md` (bảng migration) |
 
 Mỗi file phải báo **Success**. Chạy lại chính file đó không gây lỗi (idempotent).
 
@@ -194,7 +195,7 @@ SePay yêu cầu phản hồi HTTP 200/201 kèm `{"success": true}` trong 30 gi�
 | Tên chủ tài khoản | Hiển thị cho khách đối chiếu |
 | Cọc (%) | Mặc định 50. Đặt 0 để tắt thanh toán online |
 | Giữ chỗ (phút) | Mặc định 5. Quá hạn chưa thấy tiền → tự hủy, nhả slot |
-| Hủy trước (giờ) | Mặc định 2. Khách chỉ tự hủy được trước giờ hẹn ít nhất ngần này giờ |
+| Hủy trước (giờ) | Mặc định 2. *Không còn tác dụng với khách:* khách không tự hủy nữa (liên hệ admin); giá trị này giữ lại trong cấu hình cũ |
 
 > Chưa nhập ngân hàng + số tài khoản ⇒ hệ thống **tự tắt cọc online** (khách đặt bình thường, trả tại quầy; Admin thấy khung nhắc vàng ở trang Lịch hẹn). Khi đã bật, khách tự chọn **Cọc theo %** hoặc **Thanh toán toàn bộ** (không chọn sẵn) trước khi xác nhận đặt lịch.
 

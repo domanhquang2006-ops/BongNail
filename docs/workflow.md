@@ -206,6 +206,8 @@ sequenceDiagram
 
 ## 6. Khách xem & hủy lịch
 
+> **Đã đổi (migration `20261116000003_support_inbox.sql`):** khách không còn tự hủy hoặc dời lịch. Khách bấm "Liên hệ admin" (`support_send`), admin trả lời trong Hộp thư và hủy lịch ở trang Lịch hẹn; lịch đã nhận tiền bị hủy được gắn `refund_status = required` để hoàn tiền thủ công. Sơ đồ dưới đây là luồng tự hủy cũ, giữ để tham khảo.
+
 ```mermaid
 flowchart TD
     A[Khách vào /me hoặc mục Lịch của tôi] --> B[Đọc lịch của chính mình: RLS appointments_customer_read]
@@ -247,7 +249,7 @@ stateDiagram-v2
 |---|---|
 | Admin | Mọi bước hợp lệ theo sơ đồ |
 | Thợ (qua `staff_set_appointment_status`) | Chỉ `checked_in`, `completed` và chỉ lịch được giao |
-| Khách (qua `cancel_my_booking`) | Chỉ `cancelled` từ `pending`/`confirmed`, trước giờ hẹn N giờ |
+| Khách | Không đổi trạng thái lịch (đã thu hồi `cancel_my_booking`); gửi yêu cầu cho admin qua `support_send` |
 | Hệ thống | `cancelled` khi quá hạn giữ chỗ; `confirmed` khi webhook đủ cọc |
 
 ---

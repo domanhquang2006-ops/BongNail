@@ -72,8 +72,10 @@ pnpm test           # test đơn vị (không cần backend)
 | A | **Availability Engine** (động cơ tính giờ trống) | Chống trùng: `newStart < existingEnd + buffer ∧ newEnd > existingStart`; xét giờ salon, ca/giờ nghỉ/ngày nghỉ của thợ, dịch vụ thợ nhận; kiểm tra lại lúc gửi. DB chốt chặn bằng `EXCLUDE USING gist` |
 | B | **Đặt lịch & chống trùng gửi** | 4 bước; server tính lại giá/thời lượng; `idempotencyKey` để gửi lại khi rớt mạng không tạo lịch hai lần |
 | C | **Đặt cọc SePay** | QR VietQR đúng số cọc, nội dung = mã booking; webhook → `process_sepay_payment` (idempotent) → lịch tự `confirmed`; quá hạn giữ chỗ tự hủy và nhả giờ; tiền về muộn/thiếu/dư được gắn nhãn cho admin |
-| D | **Voucher** | Admin tạo và tặng; khách dùng tối đa 1 voucher/lịch; cọc tính trên giá đã giảm; hủy lịch chưa nhận cọc thì trả phiếu |
-| E | **Khách xem & tự hủy lịch** | Chỉ lịch `pending`/`confirmed` và trước giờ hẹn tối thiểu N giờ (mặc định 2, chỉnh ở Cấu hình Salon); nhập lý do; slot được nhả ngay |
+| D | **Voucher** | Admin tạo và tặng, hoặc khách tự nhập mã vào ví; khách dùng tối đa 1 voucher/lịch; cọc tính trên giá đã giảm; hủy lịch chưa nhận cọc thì trả phiếu |
+| E | **Khách xem lịch và liên hệ admin** | Khách không tự hủy/dời lịch; bấm "Liên hệ admin" gửi yêu cầu vào hộp thư của admin, admin trả lời và hủy lịch ở trang Lịch hẹn (hoàn cọc do salon quyết định, xử lý tay) |
+| E2 | **Hộp thư admin** | Admin xem/trả lời yêu cầu của khách; gửi thư (thông báo chuông) tới tất cả tài khoản, mọi khách, mọi thợ hoặc một email |
+| E3 | **Bài đăng của khách** | Khách đăng bài kèm ảnh và số sao về dịch vụ trong lịch đã hoàn thành, mỗi dịch vụ một bài; hiện trên hồ sơ thợ |
 | F | **Admin tạo lịch trực tiếp** | Cho khách vãng lai/hotline, không bắt cọc; cùng đường `createBooking` nên giữ nguyên mọi quy tắc toàn vẹn |
 | G | **Cấu hình salon** | Tên, hotline, giờ mở/đóng, `slot_interval`, `buffer_time`, `% cọc`, thời gian giữ chỗ, cửa sổ hủy, tài khoản ngân hàng |
 | H | **Hồ sơ thợ & mạng xã hội thu nhỏ** | Ảnh đại diện, giới thiệu, bài đăng ảnh, theo dõi thợ; tim/bình luận/báo cáo *(đang phát triển, chưa commit)* |

@@ -132,13 +132,9 @@ curl -X POST "$URL/rest/v1/rpc/create_booking" \
 
 Trả về lịch hẹn nếu là **của mình** (khách) / được giao (thợ) / bất kỳ (admin); ngược lại `null`. Dùng để poll xác nhận cọc (4 giây/lần).
 
-### 4.4 `cancel_my_booking` 👤
-| Tham số | Mô tả |
-|---|---|
-| `p_code` | Mã booking |
-| `p_reason` | Lý do (bắt buộc) |
+### 4.4 `cancel_my_booking` ⛔ *(đã thu hồi quyền execute từ `20261116000003_support_inbox.sql`)*
 
-Điều kiện: lịch của chính khách, `pending|confirmed`, còn ≥ `cancel_cutoff_hours` trước giờ hẹn. Lỗi: `NOT_FOUND`, `REASON_REQUIRED`, `NOT_CANCELLABLE`, `TOO_LATE`. Đã có tiền ⇒ `refund_status = required`.
+Khách **không còn tự hủy hoặc dời lịch**: gọi hàm này (và `cancel_booking` cũ của khách vãng lai) sẽ bị từ chối ở server. Khách gửi yêu cầu cho admin qua [`support_send`](#412-hộp-thư-hỗ-trợ-support_) (nút "Liên hệ admin"); admin hủy ở trang Lịch hẹn. Lịch đã nhận tiền bị admin hủy ⇒ trigger đặt `refund_status = required` (hoàn tiền thủ công, salon quyết định). Thân hàm giữ nguyên trong DB để tham khảo.
 
 ### 4.5 `get_my_vouchers` 👤
 Không tham số. Trả mảng ví voucher: `{ id, code, name, description, discountType, discountValue, maxDiscount, minOrder, validFrom, validTo, state, grantedAt, usedAt }`; `state` do server tính (ví dụ `usable`, đã dùng, hết hạn).
@@ -174,6 +170,37 @@ Không tham số. Hủy lịch `pending|unpaid` quá `payment_expires_at`. Trả
 
 ---
 
+### 4.12 Hộp thư hỗ trợ (`support_*`) 👤🧑‍🔧
+
+Khách hoặc thợ liên hệ admin; nội dung là văn bản thường (không mã hóa đầu cuối) để admin xử lý. Admin dùng nhóm hàm ở mục 6.
+
+| RPC | Tham số | Mô tả |
+|---|---|---|
+| `support_send` | `p_thread_id?`, `p_subject?`, `p_body`, `p_appointment_code?` | Không có `p_thread_id` ⇒ mở cuộc mới (cần tiêu đề; mã lịch phải là của chính mình). Có ⇒ nối vào cuộc của mình, mở lại nếu đã đóng. Báo admin qua chuông. Trả `{threadId}`. Lỗi `INVALID_BODY` (1–2000 ký tự), `INVALID_SUBJECT`, `NOT_FOUND`, `RATE_LIMITED` (10 tin/10 phút), `FORBIDDEN` (admin) |
+| `support_my_threads` | — | Tối đa 20 cuộc gần nhất, mỗi cuộc 50 tin gần nhất theo thứ tự thời gian |
+| `support_mark_read` | `p_thread_id?` | Đánh dấu đã đọc (null = tất cả cuộc của mình) |
+
+### 4.13 `claim_voucher` 👤
+
+| Tham số | Mô tả |
+|---|---|
+| `p_code` | Mã voucher khách nhập (không phân biệt hoa thường) |
+
+Voucher đang hoạt động, còn hạn và còn lượt ⇒ phiếu vào ví khách (mỗi voucher một phiếu). Trả `{ok: true, code, name, alreadyHad}`. Mã sai/hết hạn/hết lượt/tạm ngưng đều trả CÙNG `{ok: false, error: "VOUCHER_INVALID", message}` (không ném lỗi để còn ghi nhận lần sai) nhằm không lộ mã nào tồn tại. Nhập sai quá 8 lần trong 10 phút ⇒ lỗi `RATE_LIMITED`. Chỉ vai trò khách (`FORBIDDEN` với vai trò khác). Mọi voucher đang hoạt động đều nhận được bằng mã, kể cả voucher admin định tặng riêng.
+
+### 4.14 Bài đăng của khách 👤
+
+Bài của khách dùng chung bảng `staff_posts` (hiện trên hồ sơ của thợ đã làm dịch vụ đó; tim, bình luận, Khám phá hoạt động như bài của thợ). Cột `author_name` khác rỗng ⇒ bài của khách.
+
+| RPC | Tham số | Mô tả |
+|---|---|---|
+| `my_postable_services` | — | Dịch vụ đăng được: lịch `completed` của mình, dịch vụ chưa có bài còn hiển thị, kèm số sao hiện có |
+| `customer_create_post` | `p_appointment_id`, `p_service_id`, `p_image_path`, `p_caption`, `p_half_stars` | Bắt buộc ảnh (`customers/<user_id>/posts/…`) và sao 1–10 (nửa sao). Ghi cả đánh giá sao (qua `rate_service`). Mỗi (lịch, dịch vụ) một bài. Lỗi `INVALID_RATING`, `INVALID_IMAGE`, `INVALID_CAPTION`, `NOT_FOUND`, `NOT_COMPLETED`, `SERVICE_NOT_IN_APPOINTMENT`, `NO_STAFF`, `ALREADY_POSTED`, `TOO_MANY_POSTS` (30 bài), `FORBIDDEN` |
+| `my_customer_posts` | — | Bài của tôi |
+| `customer_delete_post` | `p_id` | Xóa mềm bài của mình (mở lại quyền đăng cho dịch vụ đó). Lỗi `NOT_FOUND` |
+
+Công khai chỉ có tên gọi (từ cuối của họ tên), tên dịch vụ, số sao; `author_user_id` và `appointment_id` bị che bằng quyền cột.
+
 ### 4.10 `staff_chat_ready` 🌐👤🧑‍🔧🛡️
 
 Không tham số. Trả mảng mã thợ đang hoạt động có tài khoản thợ (nhắn tin được). Trang công khai dùng để làm mờ nút "Nhắn tin" của thợ chưa nhận được; chỉ trả mã thợ, không lộ tài khoản.
@@ -200,6 +227,12 @@ Không tham số. Tạo nhắc lịch đến hạn: còn tối đa 60 phút (kh�
 | `admin_set_role` | `p_email`, `p_role` (`admin`\|`staff`\|`customer`), `p_staff_id?` | Đổi vai trò. `staff` không kèm `p_staff_id` ⇒ tự tạo hồ sơ thợ ẩn (`inactive`). Trả `{userId, email, role, staffId, staffCreated}`. Lỗi `NOT_FOUND`, `SELF_CHANGE`, `STAFF_NOT_FOUND`, `STAFF_TAKEN`, `INVALID_ROLE` |
 | `admin_grant_voucher` | `p_voucher_id`, `p_customer_id` | Tặng voucher cho một khách. Lỗi `VOUCHER_NOT_FOUND`, `CUSTOMER_NOT_FOUND` |
 | `admin_grant_voucher_all` | `p_voucher_id` | Tặng cho mọi khách |
+| `support_admin_threads` | `p_status?` (`open`\|`closed`) | Danh sách cuộc trao đổi (tối đa 200) kèm người gửi và tin cuối |
+| `support_admin_thread` | `p_thread_id` | Mở một cuộc (tối đa 200 tin) và đánh dấu admin đã đọc |
+| `support_admin_reply` | `p_thread_id`, `p_body` | Trả lời; người dùng nhận thông báo (link `/booking.html?open=support`) |
+| `support_admin_set_status` | `p_thread_id`, `p_status` | Đóng hoặc mở lại |
+| `admin_send_message` | `p_audience` (`all`\|`customer`\|`staff`\|`email`), `p_email?`, `p_title` ≤ 120, `p_body` ≤ 300 | Gửi thư (thông báo trong chuông) tới tất cả tài khoản, mọi khách, mọi thợ hoặc một email; trả số người nhận; ghi nhật ký. Lỗi `INVALID_AUDIENCE`, `INVALID_EMAIL`, `INVALID_TITLE`, `INVALID_BODY`, `NOT_FOUND` |
+| `admin_sent_messages` | — | Nhật ký 50 thư gần nhất |
 
 ## 7. Edge Function — Webhook SePay
 
@@ -282,16 +315,16 @@ Phân trang: `fetchAllRows` dùng `range` 1000 dòng/lần.
 | Thao tác | Endpoint (qua SDK `supabase.storage.from("media")`) | Quyền |
 |---|---|---|
 | Xem ảnh | `GET /storage/v1/object/public/media/<path>` | 🌐 |
-| Upload | `upload(path, blob)` | 🛡️ mọi đường dẫn · 🧑‍🔧 chỉ `staff/<staff_id>/…` |
+| Upload | `upload(path, blob)` | 🛡️ mọi đường dẫn · 🧑‍🔧 chỉ `staff/<staff_id>/…` · 👤 chỉ `customers/<user_id>/…` |
 
-Đường dẫn do `media.service.js` sinh: `servicePath`, `staffAvatarPath`, `staffPostPath`. Ảnh nén WebP trước khi upload (cạnh dài ≤ 800px).
+Đường dẫn do `media.service.js` sinh: `servicePath`, `staffAvatarPath`, `staffPostPath`, `customerPostPath`. Ảnh nén WebP trước khi upload (cạnh dài ≤ 800px).
 
 ## 11. Ánh xạ nhanh: hàm frontend ↔ API
 
 | `remoteApi` (frontend) | RPC |
 |---|---|
 | `createBooking` | `create_booking` |
-| `getMyBooking`, `cancelMyBooking` | `get_my_booking`, `cancel_my_booking` |
+| `getMyBooking` (và `cancelMyBooking`, đã thu hồi quyền) | `get_my_booking` (`cancel_my_booking`) |
 | `getMyVouchers`, `adminGrantVoucher(All)` | `get_my_vouchers`, `admin_grant_voucher(_all)` |
 | `adminSetRole` | `admin_set_role` |
 | `staffSetAppointmentStatus` | `staff_set_appointment_status` |
