@@ -793,9 +793,16 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     padding-bottom: calc(85px + env(safe-area-inset-bottom, 16px));
   }
 
-  /* Hide Desktop Summary Card when on Mobile */
-  .booking-summary-column {
-    display: none;
+  /* Thẻ tóm tắt vẫn hiện trên di động, nằm dưới các bước: để khách xem lại đơn, chọn voucher và hình thức thanh toán */
+  .booking-summary-card {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: var(--space-4);
+  }
+
+  .booking-summary-card .btn-block {
+    position: static;
   }
 
   .booking-step {
