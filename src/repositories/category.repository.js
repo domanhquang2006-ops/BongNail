@@ -2,11 +2,14 @@
  * BONG BEAUTY SALON — CATEGORY REPOSITORY
  * Phạm vi: Tầng Truy xuất Dữ liệu Danh mục (Category Repository)
  * Mục đích: Quản lý danh mục dịch vụ động cho tiệm salon, hỗ trợ sắp xếp thứ tự (order),
- *           kiểm tra toàn vẹn tham chiếu (chặn xóa/tắt khi còn dịch vụ) và chuẩn bị salon_id đa tiệm.
+ *           tắt/bật lại/xóa danh mục kèm các dịch vụ được chọn (applyAction) và chuẩn bị salon_id đa tiệm.
  */
 
 import { BaseRepository } from "./base.repository.js";
 import { storageRepo, STORAGE_KEYS } from "./storage.repository.js";
+import { getServiceCategoryIds } from "../utils/service-categories.js";
+import { isRemote } from "../core/config.js";
+import { remoteApi } from "./remote.repository.js";
 
 class CategoryRepository extends BaseRepository {
   constructor() {
@@ -84,7 +87,7 @@ class CategoryRepository extends BaseRepository {
     if (!Array.isArray(rawServices)) return 0;
     return rawServices.filter((srv) => {
       if (srv.isDeleted) return false;
-      if (srv.categoryId !== categoryId) return false;
+      if (!getServiceCategoryIds(srv).includes(categoryId)) return false;
       return activeOnly ? srv.status === "active" : true;
     }).length;
   }
@@ -99,56 +102,79 @@ class CategoryRepository extends BaseRepository {
   }
 
   /**
-   * Chuyển đổi trạng thái kích hoạt danh mục (active <-> inactive)
-   * Chặn tắt danh mục nếu vẫn còn dịch vụ đang hoạt động trực thuộc
-   * @param {string} id 
-   * @returns {{ success: boolean, category?: object, reason?: string, servicesCount?: number }}
+   * Tắt / bật lại / xóa MỘT danh mục kèm các dịch vụ được chọn:
+   *  - "disable": danh mục -> inactive; dịch vụ được chọn -> inactive; dịch vụ không chọn giữ nguyên (vẫn giữ tag).
+   *  - "enable" : danh mục -> active;   dịch vụ được chọn (đang tắt) -> active.
+   *  - "delete" : dịch vụ được chọn bị xóa (đã có lịch hẹn: xóa mềm, chưa có: xóa cứng); dịch vụ không chọn được giữ lại
+   *               và gỡ tag danh mục này; danh mục bị xóa mềm.
+   * Chế độ Supabase: một lần gọi hàm server (trong một giao dịch). Chế độ demo: cùng quy tắc, một lượt trên localStorage.
+   * @param {string} id
+   * @param {"disable"|"enable"|"delete"} action
+   * @param {string[]} [serviceIds] Dịch vụ được chọn (id lạ hoặc không thuộc danh mục bị bỏ qua)
+   * @returns {Promise<{ success: boolean, reason?: string, changed?: number, deletedSoft?: number, deletedHard?: number, kept?: number }>}
    */
-  async toggleStatus(id) {
+  async applyAction(id, action, serviceIds = []) {
+    this.lastError = null;
     const cat = this.getById(id);
     if (!cat) return { success: false, reason: "not_found" };
+    if (!["disable", "enable", "delete"].includes(action)) return { success: false, reason: "invalid_action" };
+    const ids = [...new Set(Array.isArray(serviceIds) ? serviceIds : [])];
 
-    // Nếu đang active và muốn chuyển sang inactive -> Chặn nếu còn dịch vụ hoạt động
-    if (cat.status === "active") {
-      const activeServicesCount = this.getServicesCount(id, true);
-      if (activeServicesCount > 0) {
-        return {
-          success: false,
-          reason: "has_services",
-          servicesCount: activeServicesCount,
-          category: cat
-        };
+    if (isRemote()) {
+      try {
+        return { success: true, ...(await remoteApi.adminCategoryAction(id, action, ids)) };
+      } catch (err) {
+        this._fail(err);
+        return { success: false, reason: "error" };
       }
     }
 
-    const nextStatus = cat.status === "active" ? "inactive" : "active";
-    const updated = await this.update(id, { status: nextStatus });
-    return { success: !!updated, category: updated };
-  }
+    const services = storageRepo.getItem(STORAGE_KEYS.SERVICES, []) || [];
+    const appointments = storageRepo.getItem(STORAGE_KEYS.APPOINTMENTS, []) || [];
+    const picked = new Set(
+      ids.filter((sid) => services.some((s) => s && s.id === sid && !s.isDeleted && getServiceCategoryIds(s).includes(id)))
+    );
+    const isReferenced = (sid) => appointments.some((a) => Array.isArray(a.serviceIds) && a.serviceIds.includes(sid));
+    const out = { action, categoryId: id, changed: 0, deletedSoft: 0, deletedHard: 0, kept: 0 };
 
-  /**
-   * Xóa danh mục có kiểm soát toàn vẹn dữ liệu:
-   * Chặn xóa hoàn toàn nếu còn dịch vụ trực thuộc danh mục này!
-   * Bắt buộc chủ tiệm phải điều chuyển các dịch vụ sang danh mục khác trước.
-   * @param {string} id 
-   * @returns {{ success: boolean, reason?: string, servicesCount?: number }}
-   */
-  async deleteCategory(id) {
-    const servicesCount = this.getServicesCount(id, false);
-    if (servicesCount > 0) {
-      return {
-        success: false,
-        reason: "has_services",
-        servicesCount
-      };
+    let next = [];
+    if (action === "delete") {
+      services.forEach((s) => {
+        if (s && picked.has(s.id)) {
+          if (isReferenced(s.id)) {
+            out.deletedSoft++;
+            next.push({ ...s, isDeleted: true, status: "inactive" });
+          } else {
+            out.deletedHard++;
+          }
+        } else if (s && !s.isDeleted && getServiceCategoryIds(s).includes(id)) {
+          out.kept++;
+          next.push({
+            ...s,
+            categoryIds: getServiceCategoryIds(s).filter((c) => c !== id),
+            category: s.category === cat.slug ? "" : s.category
+          });
+        } else {
+          next.push(s);
+        }
+      });
+    } else {
+      const target = action === "disable" ? "inactive" : "active";
+      next = services.map((s) => {
+        if (s && picked.has(s.id) && s.status !== target) {
+          out.changed++;
+          return { ...s, status: target };
+        }
+        return s;
+      });
     }
+    storageRepo.setItem(STORAGE_KEYS.SERVICES, next);
 
-    const success = await this.delete(id);
-    return {
-      success,
-      reason: null,
-      servicesCount: 0
-    };
+    const updated = await this.update(
+      id,
+      action === "delete" ? { isDeleted: true, status: "inactive" } : { status: action === "disable" ? "inactive" : "active" }
+    );
+    return updated ? { success: true, ...out } : { success: false, reason: "error" };
   }
 }
 

@@ -8,6 +8,7 @@
 
 import { fetchStaffSelfSetup, remoteApi, toRemoteError } from "../repositories/remote.repository.js";
 import { validateImageFile, compressToWebp, staffAvatarPath, uploadMedia } from "./media.service.js";
+import { getServiceCategoryIds } from "../utils/service-categories.js";
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 100;
@@ -29,10 +30,13 @@ export function groupServicesByCategory(services = [], categories = []) {
   const groups = [...categories]
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || byName(a, b))
     .map((category) => ({ id: category.id, name: category.name, services: [] }));
-  const byId = new Map(groups.map((group) => [group.id, group]));
   const other = { id: OTHER_GROUP_ID, name: "Khác", services: [] };
 
-  [...services].sort(byName).forEach((service) => (byId.get(service.categoryId) || other).services.push(service));
+  // Dịch vụ nhiều danh mục vào nhóm của danh mục đứng đầu theo thứ tự danh mục; không khớp nhóm nào -> "Khác"
+  [...services].sort(byName).forEach((service) => {
+    const ids = getServiceCategoryIds(service);
+    (groups.find((group) => ids.includes(group.id)) || other).services.push(service);
+  });
   if (other.services.length > 0) groups.push(other);
   return groups.filter((group) => group.services.length > 0);
 }

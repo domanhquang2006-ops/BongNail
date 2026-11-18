@@ -18,6 +18,7 @@ import { toast } from "../../components/toast.js";
 import { scrollLockManager } from "../../utils/scroll-lock.js";
 import { servicePath, compressToWebp, uploadMedia, resolveImageUrl } from "../../services/media.service.js";
 import { createMediaPicker } from "../../components/media-picker.js";
+import { getServiceCategoryIds } from "../../utils/service-categories.js";
 
 const FALLBACK_THUMB = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' fill='%23F4EBE1'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='18' fill='%23C5A880'%3E✨%3C/text%3E%3C/svg%3E";
 
@@ -190,11 +191,11 @@ export class ServicesPageModule {
 
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
                 <div class="form-group">
-                  <label class="form-label required" for="service-category-input">Danh mục</label>
-                  <select id="service-category-input" class="form-control" required>
+                  <label class="form-label" id="service-category-label">Danh mục (chọn nhiều, có thể bỏ trống)</label>
+                  <div id="service-category-list" role="group" aria-labelledby="service-category-label" style="max-height: 140px; overflow-y: auto; border: 1px solid var(--color-gray-200); border-radius: 6px; padding: var(--space-2);">
                     <!-- Nạp động danh mục -->
-                  </select>
-                  <div class="form-error-msg d-none" id="error-service-category">Vui lòng chọn danh mục hợp lệ.</div>
+                  </div>
+                  <div class="form-error-msg d-none" id="error-service-category">Danh mục không hợp lệ.</div>
                 </div>
 
                 <div class="form-group">
@@ -295,7 +296,7 @@ export class ServicesPageModule {
       serviceForm: this.container.querySelector("#service-form"),
       serviceIdInput: this.container.querySelector("#service-id-input"),
       serviceNameInput: this.container.querySelector("#service-name-input"),
-      serviceCategoryInput: this.container.querySelector("#service-category-input"),
+      serviceCategoryList: this.container.querySelector("#service-category-list"),
       serviceStatusInput: this.container.querySelector("#service-status-input"),
       servicePriceInput: this.container.querySelector("#service-price-input"),
       serviceDurationInput: this.container.querySelector("#service-duration-input"),
@@ -484,7 +485,12 @@ export class ServicesPageModule {
     this.state.categories = store.categories.getAllSorted(false) || [];
   }
 
-  populateCategorySelects() {
+  populateCategorySelects(selectedIds = null) {
+    // Giữ nguyên các ô đã tick khi danh sách được nạp lại (ví dụ dữ liệu đồng bộ lúc modal đang mở)
+    const keepChecked = new Set(
+      selectedIds || Array.from(this.dom.serviceCategoryList?.querySelectorAll("input:checked") || [], (el) => el.value)
+    );
+
     // 1. Nạp danh mục vào bộ lọc danh mục
     if (this.dom.categoryFilter) {
       const currentFilter = this.state.categoryFilter;
@@ -498,29 +504,26 @@ export class ServicesPageModule {
       });
     }
 
-    // 2. Nạp danh mục vào form modal tạo/sửa dịch vụ (chỉ các danh mục đang hoạt động)
-    if (this.dom.serviceCategoryInput) {
-      const activeCats = this.state.categories.filter((c) => c.status === "active");
-      this.dom.serviceCategoryInput.innerHTML = "";
+    // 2. Nạp danh mục vào form modal tạo/sửa dịch vụ: danh mục đang bật; danh mục đang tắt chỉ hiện khi đã được tick
+    if (this.dom.serviceCategoryList) {
+      const list = this.dom.serviceCategoryList;
+      list.innerHTML = "";
+      const visible = this.state.categories.filter((c) => c.status === "active" || keepChecked.has(c.id));
 
-      if (activeCats.length === 0) {
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.textContent = "-- Tiệm chưa có danh mục hoạt động nào --";
-        opt.disabled = true;
-        opt.selected = true;
-        this.dom.serviceCategoryInput.appendChild(opt);
+      if (visible.length === 0) {
+        list.innerHTML = `<span class="text-muted" style="font-size: var(--font-size-xs);">Tiệm chưa có danh mục hoạt động nào (có thể để trống).</span>`;
       } else {
-        const defaultOpt = document.createElement("option");
-        defaultOpt.value = "";
-        defaultOpt.textContent = "-- Chọn danh mục dịch vụ --";
-        this.dom.serviceCategoryInput.appendChild(defaultOpt);
-
-        activeCats.forEach((cat) => {
-          const opt = document.createElement("option");
-          opt.value = cat.id;
-          opt.textContent = cat.name;
-          this.dom.serviceCategoryInput.appendChild(opt);
+        visible.forEach((cat) => {
+          const label = document.createElement("label");
+          label.style.cssText = "display: flex; align-items: center; gap: 8px; padding: 4px; cursor: pointer;";
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.value = cat.id;
+          input.checked = keepChecked.has(cat.id);
+          const text = document.createElement("span");
+          text.textContent = cat.status === "active" ? cat.name : `${cat.name} (đang tắt)`;
+          label.append(input, text);
+          list.appendChild(label);
         });
       }
     }
@@ -583,7 +586,7 @@ export class ServicesPageModule {
       const filterId = this.state.categoryFilter;
       const matchedCat = this.state.categories.find((c) => c.id === filterId || c.slug === filterId);
       list = list.filter((s) => {
-        if (s.categoryId === filterId) return true;
+        if (getServiceCategoryIds(s).includes(filterId)) return true;
         if (matchedCat && (s.category === matchedCat.slug || s.category === matchedCat.id)) return true;
         return false;
       });
@@ -613,15 +616,13 @@ export class ServicesPageModule {
     return list;
   }
 
-  getCategoryLabel(srv) {
-    if (!srv) return { label: "Chưa phân loại", badgeClass: "badge-pending" };
-    const catId = srv.categoryId || srv.category;
-    const cat = this.state.categories.find((c) => c.id === catId || c.slug === catId);
-    if (cat) {
-      const badgeClass = cat.status === "active" ? "badge-pending" : "badge-cancelled";
-      return { label: cat.name, badgeClass };
-    }
-    return { label: srv.category || "Chưa phân loại", badgeClass: "badge-pending" };
+  /** Huy hiệu cho từng danh mục của dịch vụ; "Chưa phân loại" nếu dịch vụ không thuộc danh mục nào */
+  getCategoryLabels(srv) {
+    const labels = getServiceCategoryIds(srv)
+      .map((id) => this.state.categories.find((c) => c.id === id))
+      .filter(Boolean)
+      .map((cat) => ({ label: cat.name, badgeClass: cat.status === "active" ? "badge-pending" : "badge-cancelled" }));
+    return labels.length > 0 ? labels : [{ label: "Chưa phân loại", badgeClass: "badge-pending" }];
   }
 
   render() {
@@ -671,7 +672,9 @@ export class ServicesPageModule {
 
     this.dom.tableBody.innerHTML = filtered
       .map((srv) => {
-        const catInfo = this.getCategoryLabel(srv);
+        const catBadges = this.getCategoryLabels(srv)
+          .map((c) => `<span class="badge ${c.badgeClass}">${escapeHtml(c.label)}</span>`)
+          .join(" ");
         const isActive = srv.status === "active";
         const statusBadge = isActive
           ? `<span class="badge badge-confirmed">Đang hoạt động</span>`
@@ -692,7 +695,7 @@ export class ServicesPageModule {
               <div class="service-meta-desc">${safeDesc}</div>
             </td>
             <td>
-              <span class="badge ${catInfo.badgeClass}">${escapeHtml(catInfo.label)}</span>
+              ${catBadges}
             </td>
             <td>
               <strong style="color: var(--color-charcoal-dark);">${formatCurrency(srv.price)}</strong>
@@ -796,10 +799,8 @@ export class ServicesPageModule {
     this.dom.modalServiceTitle.textContent = "Chỉnh sửa Dịch vụ";
     this.dom.serviceIdInput.value = srv.id;
     this.dom.serviceNameInput.value = srv.name || "";
-    const catVal = srv.categoryId || srv.category;
-    if (this.dom.serviceCategoryInput) {
-      this.dom.serviceCategoryInput.value = catVal || "";
-    }
+    // Dựng lại danh sách sau khi reset form để tick đúng các danh mục của dịch vụ
+    this.populateCategorySelects(getServiceCategoryIds(srv));
     this.dom.serviceStatusInput.value = srv.status || "active";
     this.dom.servicePriceInput.value = srv.price || "";
     this.dom.serviceDurationInput.value = srv.duration || "";
@@ -828,7 +829,7 @@ export class ServicesPageModule {
     this.dom.errorPrice?.classList.add("d-none");
     this.dom.errorDuration?.classList.add("d-none");
     this.dom.serviceNameInput?.classList.remove("is-invalid");
-    this.dom.serviceCategoryInput?.classList.remove("is-invalid");
+    this.dom.serviceCategoryList?.classList.remove("is-invalid");
     this.dom.servicePriceInput?.classList.remove("is-invalid");
     this.dom.serviceDurationInput?.classList.remove("is-invalid");
   }
@@ -836,7 +837,7 @@ export class ServicesPageModule {
   async handleSubmitService() {
     const id = this.dom.serviceIdInput.value.trim();
     const name = this.dom.serviceNameInput.value.trim();
-    const categoryId = this.dom.serviceCategoryInput.value;
+    const categoryIds = Array.from(this.dom.serviceCategoryList?.querySelectorAll("input:checked") || [], (el) => el.value);
     const status = this.dom.serviceStatusInput.value;
     const price = parseInt(this.dom.servicePriceInput.value, 10);
     const duration = parseInt(this.dom.serviceDurationInput.value, 10);
@@ -855,18 +856,18 @@ export class ServicesPageModule {
       this.dom.serviceNameInput.classList.remove("is-invalid");
     }
 
-    // Validation Category ID với toàn vẹn tham chiếu
-    const catValidation = store.services.validateCategory(categoryId);
+    // Danh mục là nhãn: được để trống; nếu có thì mỗi danh mục phải còn tồn tại
+    const catValidation = store.services.validateCategories(categoryIds);
     if (!catValidation.isValid) {
       if (this.dom.errorCategory) {
         this.dom.errorCategory.textContent = catValidation.message || "Danh mục được chọn không hợp lệ.";
         this.dom.errorCategory.classList.remove("d-none");
       }
-      this.dom.serviceCategoryInput?.classList.add("is-invalid");
+      this.dom.serviceCategoryList?.classList.add("is-invalid");
       isValid = false;
     } else {
       this.dom.errorCategory?.classList.add("d-none");
-      this.dom.serviceCategoryInput?.classList.remove("is-invalid");
+      this.dom.serviceCategoryList?.classList.remove("is-invalid");
     }
 
     if (isNaN(price) || price <= 0) {
@@ -889,9 +890,8 @@ export class ServicesPageModule {
 
     if (!isValid) return;
 
-    // Lấy thông tin category để lưu kèm slug dự phòng
-    const catObj = store.categories.getById(categoryId);
-    const categorySlug = catObj ? catObj.slug : categoryId;
+    // Slug cũ (dự phòng): lấy theo danh mục đầu tiên, rỗng nếu dịch vụ không thuộc danh mục nào
+    const categorySlug = store.categories.getById(categoryIds[0])?.slug || "";
 
     let targetServiceId = id;
 
@@ -899,7 +899,7 @@ export class ServicesPageModule {
       // Cập nhật dịch vụ hiện có
       const updated = await store.services.update(id, {
         name,
-        categoryId,
+        categoryIds,
         category: categorySlug,
         salonId: "salon_default",
         status,
@@ -922,7 +922,7 @@ export class ServicesPageModule {
       const created = await store.services.create({
         id: newId,
         name,
-        categoryId,
+        categoryIds,
         category: categorySlug,
         salonId: "salon_default",
         status,

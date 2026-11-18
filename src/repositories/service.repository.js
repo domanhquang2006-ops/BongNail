@@ -4,6 +4,7 @@
 
 import { BaseRepository } from "./base.repository.js";
 import { storageRepo, STORAGE_KEYS } from "./storage.repository.js";
+import { getServiceCategoryIds } from "../utils/service-categories.js";
 
 class ServiceRepository extends BaseRepository {
   constructor() {
@@ -18,27 +19,24 @@ class ServiceRepository extends BaseRepository {
   }
 
   /**
-   * Xác thực tính toàn vẹn tham chiếu danh mục (Referential Integrity):
-   * Danh mục phải tồn tại, đang hoạt động (active) và chưa bị xóa mềm (isDeleted: false)
-   * @param {string} categoryId 
-   * @returns {{ isValid: boolean, message?: string, category?: object }}
+   * Danh mục của dịch vụ là các nhãn (tag): được phép rỗng, được phép nhiều.
+   * Mỗi id phải tồn tại và chưa bị xóa mềm; danh mục đang tạm ngưng vẫn hợp lệ
+   * (dịch vụ được giữ lại khi danh mục bị tắt).
+   * @param {string[]} categoryIds
+   * @returns {{ isValid: boolean, valid: boolean, message?: string }}
    */
-  validateCategory(categoryId) {
-    if (!categoryId) {
-      return { isValid: false, valid: false, message: "Danh mục dịch vụ bắt buộc." };
+  validateCategories(categoryIds) {
+    if (!Array.isArray(categoryIds) || categoryIds.some((id) => typeof id !== "string" || !id)) {
+      return { isValid: false, valid: false, message: "Danh sách danh mục không hợp lệ." };
     }
     const rawCategories = storageRepo.getItem(STORAGE_KEYS.CATEGORIES, []);
-    if (!Array.isArray(rawCategories)) {
-      return { isValid: false, valid: false, message: "Không tìm thấy kho dữ liệu danh mục." };
+    const known = new Set(
+      (Array.isArray(rawCategories) ? rawCategories : []).filter((c) => c && !c.isDeleted).map((c) => c.id)
+    );
+    if (categoryIds.some((id) => !known.has(id))) {
+      return { isValid: false, valid: false, message: "Có danh mục không tồn tại hoặc đã bị xóa." };
     }
-    const cat = rawCategories.find((c) => (c.id === categoryId || c.slug === categoryId) && !c.isDeleted);
-    if (!cat) {
-      return { isValid: false, valid: false, message: "Danh mục được chọn không tồn tại hoặc đã bị xóa." };
-    }
-    if (cat.status !== "active") {
-      return { isValid: false, valid: false, message: "Danh mục này hiện đang tạm ngưng hoạt động." };
-    }
-    return { isValid: true, valid: true, category: cat };
+    return { isValid: true, valid: true };
   }
 
   /**
@@ -60,27 +58,10 @@ class ServiceRepository extends BaseRepository {
    */
   getByCategory(categoryIdOrSlug, onlyActive = false) {
     let list = this.getAll(false);
-    if (onlyActive) {
-      const rawCategories = storageRepo.getItem(STORAGE_KEYS.CATEGORIES, []);
-      const activeCatMap = new Map();
-      if (Array.isArray(rawCategories)) {
-        rawCategories.forEach((c) => {
-          if (c.status === "active" && !c.isDeleted) {
-            activeCatMap.set(c.id, true);
-            if (c.slug) activeCatMap.set(c.slug, true);
-          }
-        });
-      }
-      list = list.filter((srv) => {
-        if (srv.status !== "active" || srv.isDeleted) return false;
-        const catKey = srv.categoryId || srv.category;
-        if (catKey && activeCatMap.size > 0 && !activeCatMap.has(catKey)) return false;
-        return true;
-      });
-    }
+    if (onlyActive) list = list.filter((srv) => srv.status === "active" && !srv.isDeleted);
     if (!categoryIdOrSlug || categoryIdOrSlug === "all") return list;
     return list.filter(
-      (srv) => srv.categoryId === categoryIdOrSlug || srv.category === categoryIdOrSlug
+      (srv) => getServiceCategoryIds(srv).includes(categoryIdOrSlug) || srv.category === categoryIdOrSlug
     );
   }
 
@@ -108,37 +89,30 @@ class ServiceRepository extends BaseRepository {
   }
 
   /**
-   * Ghi đè phương thức tạo mới dịch vụ để kiểm tra toàn vẹn tham chiếu danh mục ở tầng Repository:
-   * 1. Bắt buộc phải có categoryId (không chấp nhận tạo mới bằng slug).
-   * 2. Danh mục phải tồn tại, đang hoạt động (active) và chưa bị xóa mềm (isDeleted: false).
-   * @param {object} serviceData 
+   * Ghi đè phương thức tạo mới dịch vụ: nếu có categoryIds thì mỗi danh mục phải tồn tại và chưa bị xóa.
+   * categoryIds được phép rỗng hoặc bỏ trống (dịch vụ chưa phân loại).
+   * @param {object} serviceData
    * @returns {object|null}
    */
   async create(serviceData) {
     if (!serviceData || typeof serviceData !== "object") return null;
 
-    // Yêu cầu 3 & 5: Bắt buộc có categoryId hợp lệ dạng chuỗi bắt đầu bằng "cat_"
-    const categoryId = serviceData.categoryId;
-    if (!categoryId || typeof categoryId !== "string" || !categoryId.startsWith("cat_")) {
-      console.warn("[ServiceRepository] Từ chối tạo dịch vụ: Bắt buộc phải có categoryId hợp lệ (không chấp nhận slug hoặc giá trị rỗng).");
-      return null;
-    }
-
-    const validation = this.validateCategory(categoryId);
-    if (!validation.isValid) {
-      console.warn(`[ServiceRepository] Từ chối tạo dịch vụ do danh mục không hợp lệ: ${validation.message}`);
-      return null;
+    if (serviceData.categoryIds !== undefined) {
+      const validation = this.validateCategories(serviceData.categoryIds);
+      if (!validation.isValid) {
+        console.warn(`[ServiceRepository] Từ chối tạo dịch vụ do danh mục không hợp lệ: ${validation.message}`);
+        return null;
+      }
     }
 
     return super.create(serviceData);
   }
 
   /**
-   * Ghi đè phương thức cập nhật dịch vụ:
-   * 1. Nếu cập nhật categoryId, phải kiểm tra danh mục đích hợp lệ, active và !isDeleted.
-   * 2. Nếu kích hoạt lại dịch vụ (status chuyển sang active), phải kiểm tra danh mục hiện tại vẫn còn hợp lệ.
-   * @param {string} id 
-   * @param {object} updates 
+   * Ghi đè phương thức cập nhật dịch vụ: nếu cập nhật categoryIds thì mỗi danh mục phải tồn tại và chưa bị xóa.
+   * Trạng thái dịch vụ độc lập với danh mục (bật lại dịch vụ không bị chặn bởi danh mục đang tắt).
+   * @param {string} id
+   * @param {object} updates
    * @returns {object|null}
    */
   async update(id, updates) {
@@ -147,25 +121,10 @@ class ServiceRepository extends BaseRepository {
     const currentSrv = this.getById(id);
     if (!currentSrv) return null;
 
-    // 1. Nếu thay đổi categoryId
-    if (updates.categoryId !== undefined) {
-      if (!updates.categoryId || typeof updates.categoryId !== "string" || !updates.categoryId.startsWith("cat_")) {
-        console.warn("[ServiceRepository] Từ chối cập nhật: categoryId mới không hợp lệ.");
-        return null;
-      }
-      const validation = this.validateCategory(updates.categoryId);
+    if (updates.categoryIds !== undefined) {
+      const validation = this.validateCategories(updates.categoryIds);
       if (!validation.isValid) {
-        console.warn(`[ServiceRepository] Từ chối cập nhật do danh mục đích không hợp lệ: ${validation.message}`);
-        return null;
-      }
-    }
-
-    // 2. Nếu kích hoạt lại dịch vụ (status === "active")
-    if (updates.status === "active") {
-      const targetCatId = updates.categoryId || currentSrv.categoryId;
-      const validation = this.validateCategory(targetCatId);
-      if (!validation.isValid) {
-        console.warn(`[ServiceRepository] Từ chối kích hoạt dịch vụ vì danh mục cha không còn hoạt động: ${validation.message}`);
+        console.warn(`[ServiceRepository] Từ chối cập nhật do danh mục không hợp lệ: ${validation.message}`);
         return null;
       }
     }
@@ -175,21 +134,13 @@ class ServiceRepository extends BaseRepository {
 
   /**
    * Đổi trạng thái kích hoạt/ngưng hoạt động (active <-> inactive)
-   * Chặn kích hoạt lại nếu danh mục cha đang ngưng hoạt động hoặc bị xóa
-   * @param {string} id 
+   * Trạng thái của dịch vụ độc lập với danh mục.
+   * @param {string} id
    */
   async toggleStatus(id) {
     const srv = this.getById(id);
     if (!srv) return null;
-    const nextStatus = srv.status === "active" ? "inactive" : "active";
-    if (nextStatus === "active") {
-      const validation = this.validateCategory(srv.categoryId);
-      if (!validation.isValid) {
-        console.warn(`[ServiceRepository] Không thể kích hoạt dịch vụ khi danh mục cha đang tạm ngưng hoặc bị xóa: ${validation.message}`);
-        return null;
-      }
-    }
-    return this.update(id, { status: nextStatus });
+    return this.update(id, { status: srv.status === "active" ? "inactive" : "active" });
   }
 
   /**

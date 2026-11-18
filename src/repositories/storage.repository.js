@@ -223,25 +223,25 @@ class StorageRepository {
           skincare: "cat_003"
         };
 
+        const existingCats = this.getItem(STORAGE_KEYS.CATEGORIES, []);
         const migratedServices = services.map((srv) => {
           if (!srv) return srv;
           let changed = false;
-          let categoryId = srv.categoryId;
+          let categoryIds = Array.isArray(srv.categoryIds) ? srv.categoryIds : null;
 
-          if (!categoryId && srv.category) {
-            if (legacySlugMap[srv.category]) {
-              categoryId = legacySlugMap[srv.category];
-              changed = true;
-            } else {
-              const existingCats = this.getItem(STORAGE_KEYS.CATEGORIES, []);
-              const foundCat = Array.isArray(existingCats)
-                ? existingCats.find((c) => c && (c.slug === srv.category || c.id === srv.category))
-                : null;
-              if (foundCat) {
-                categoryId = foundCat.id;
-                changed = true;
-              }
+          // Dịch vụ cũ chỉ có 1 categoryId (hoặc slug cũ) -> chuyển thành danh sách categoryIds (được phép rỗng)
+          if (!categoryIds) {
+            categoryIds = [];
+            if (srv.categoryId) {
+              categoryIds = [srv.categoryId];
+            } else if (srv.category) {
+              const foundId = legacySlugMap[srv.category]
+                || (Array.isArray(existingCats)
+                  ? existingCats.find((c) => c && (c.slug === srv.category || c.id === srv.category))?.id
+                  : null);
+              if (foundId) categoryIds = [foundId];
             }
+            changed = true;
           }
 
           const salonId = srv.salonId || "salon_default";
@@ -249,11 +249,8 @@ class StorageRepository {
 
           if (changed) {
             hasServiceChanges = true;
-            return {
-              ...srv,
-              categoryId: categoryId || "cat_001",
-              salonId
-            };
+            const { categoryId: _legacyCategoryId, ...rest } = srv;
+            return { ...rest, categoryIds, salonId };
           }
           return srv;
         });

@@ -5,7 +5,7 @@
  *   - Triển khai chuẩn vòng đời Page Module (mount / unmount).
  *   - Quản lý hủy sự kiện sạch sẽ bằng AbortController.
  *   - Quản lý khóa cuộn tập trung bằng ScrollLockManager.
- *   - Bảo tồn 100% nghiệp vụ CRUD: Thêm, sửa, sắp xếp, bật/tắt, chặn xóa khi có dịch vụ trực thuộc.
+ *   - Nghiệp vụ CRUD: Thêm, sửa, sắp xếp; tắt / bật lại / xóa danh mục qua hộp thoại chọn các dịch vụ đi kèm.
  *   - Trợ năng Modal A11y (Tab/Shift+Tab trap, Escape, Focus restoration).
  */
 
@@ -14,6 +14,10 @@ import { toast } from "../../components/toast.js";
 import { t, translatePage } from "../../locales/i18n.js";
 import { escapeHtml, createModalA11y } from "../../utils/helpers.js";
 import { scrollLockManager } from "../../utils/scroll-lock.js";
+import { formatCurrency } from "../../utils/formatters.js";
+import { getServiceCategoryIds } from "../../utils/service-categories.js";
+import { isRemote } from "../../core/config.js";
+import { syncNow } from "../../core/sync.service.js";
 
 function slugify(text) {
   if (!text) return "";
@@ -36,7 +40,7 @@ export class CategoriesPageModule {
       searchKeyword: "",
       statusFilter: "all",
       selectedCategoryId: null,
-      targetDeleteId: null
+      action: null // { mode, categoryId, services, selected:Set, query, statusFilter } khi hộp thoại tắt/bật/xóa đang mở
     };
 
     this.dom = {};
@@ -44,7 +48,7 @@ export class CategoriesPageModule {
     this.searchDebounce = null;
     this.container = null;
     this.categoryModalA11y = null;
-    this.deleteModalA11y = null;
+    this.actionModalA11y = null;
   }
 
   getTitle() {
@@ -83,9 +87,9 @@ export class CategoriesPageModule {
       this.categoryModalA11y.close();
       this.categoryModalA11y = null;
     }
-    if (this.deleteModalA11y) {
-      this.deleteModalA11y.close();
-      this.deleteModalA11y = null;
+    if (this.actionModalA11y) {
+      this.actionModalA11y.close();
+      this.actionModalA11y = null;
     }
 
     // 2. Mở khóa cuộn an toàn
@@ -243,24 +247,38 @@ export class CategoriesPageModule {
         </div>
       </div>
 
-      <!-- Modal Xác Nhận Xóa Danh Mục -->
-      <div class="modal-overlay d-none" id="modal-delete-category" role="dialog" aria-modal="true" aria-labelledby="modal-delete-category-title">
-        <div class="modal-container" style="max-width: 480px;">
+      <!-- Modal Tắt / Bật lại / Xóa Danh Mục (chọn các dịch vụ đi kèm) -->
+      <div class="modal-overlay d-none" id="modal-category-action" role="dialog" aria-modal="true" aria-labelledby="modal-category-action-title">
+        <div class="modal-container" style="max-width: 720px;">
           <div class="modal-header">
-            <h3 class="modal-title" id="modal-delete-category-title" style="color: var(--color-error);">Xác nhận Xóa Danh Mục</h3>
-            <button type="button" class="modal-close-btn" id="btn-close-delete-category" aria-label="Đóng">&times;</button>
+            <h3 class="modal-title" id="modal-category-action-title">Danh mục</h3>
+            <button type="button" class="modal-close-btn" id="btn-close-category-action" aria-label="Đóng">&times;</button>
           </div>
           <div class="modal-body">
-            <p id="delete-category-msg" style="line-height: var(--line-height-relaxed); color: var(--color-charcoal);">
-              Bạn có chắc chắn muốn xóa danh mục này không?
-            </p>
-            <div id="delete-category-services-alert" class="d-none" style="margin-top: var(--space-3); padding: var(--space-3); background-color: #FEF2F2; border-left: 4px solid var(--color-error); font-size: var(--font-size-xs); color: #991B1B;">
-              🚨 <strong>Chặn thao tác (Toàn vẹn dữ liệu):</strong> Danh mục này hiện đang có <strong id="delete-services-count">0</strong> dịch vụ trực thuộc! Bạn phải chuyển toàn bộ các dịch vụ này sang danh mục khác trước khi thực hiện xóa.
+            <p id="category-action-intro" style="line-height: var(--line-height-relaxed); color: var(--color-charcoal); margin-bottom: var(--space-3);"></p>
+            <div style="display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2);">
+              <input type="text" id="category-action-search" class="form-control" style="flex: 1 1 180px; min-width: 0;" placeholder="Tìm dịch vụ..." aria-label="Tìm dịch vụ trong danh mục">
+              <select id="category-action-filter" class="filter-select" aria-label="Lọc theo trạng thái dịch vụ">
+                <option value="all">Tất cả</option>
+                <option value="active">Đang bật</option>
+                <option value="inactive">Đang tắt</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline" id="btn-category-action-select-all">Chọn tất cả (đang lọc)</button>
+              <button type="button" class="btn btn-sm btn-outline" id="btn-category-action-clear">Bỏ chọn</button>
+            </div>
+            <div id="category-action-counter" role="status" style="font-size: var(--font-size-xs); color: var(--color-gray-600); margin-bottom: var(--space-2);"></div>
+            <div id="category-action-list" style="max-height: 320px; overflow-y: auto; border: 1px solid var(--color-gray-200); border-radius: 6px;"></div>
+            <p id="category-action-summary" role="status" style="margin-top: var(--space-3); font-weight: var(--font-weight-semibold); color: var(--color-charcoal-dark);"></p>
+            <div id="category-action-confirm-wrap" class="d-none" style="margin-top: var(--space-2);">
+              <label style="display: flex; gap: 8px; align-items: flex-start; font-size: var(--font-size-xs); color: #991B1B; cursor: pointer;">
+                <input type="checkbox" id="category-action-confirm-check">
+                <span>Tôi hiểu việc xóa dịch vụ không thể hoàn tác.</span>
+              </label>
             </div>
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-outline" id="btn-cancel-delete-category">Hủy bỏ</button>
-            <button type="button" class="btn btn-danger" id="btn-confirm-delete-category">Xác nhận Xóa</button>
+            <button type="button" class="btn btn-outline" id="btn-cancel-category-action">Hủy bỏ</button>
+            <button type="button" class="btn btn-primary" id="btn-confirm-category-action">Xác nhận</button>
           </div>
         </div>
       </div>
@@ -301,20 +319,28 @@ export class CategoriesPageModule {
       errorSlugDuplicate: this.container.querySelector("#error-category-slug-duplicate"),
       errorOrder: this.container.querySelector("#error-category-order"),
 
-      // Modal Delete
-      modalDeleteCategory: this.container.querySelector("#modal-delete-category"),
-      deleteCategoryMsg: this.container.querySelector("#delete-category-msg"),
-      deleteServicesAlert: this.container.querySelector("#delete-category-services-alert"),
-      deleteServicesCount: this.container.querySelector("#delete-services-count"),
-      btnCloseDeleteCategory: this.container.querySelector("#btn-close-delete-category"),
-      btnCancelDeleteCategory: this.container.querySelector("#btn-cancel-delete-category"),
-      btnConfirmDeleteCategory: this.container.querySelector("#btn-confirm-delete-category")
+      // Modal Tắt / Bật lại / Xóa
+      modalAction: this.container.querySelector("#modal-category-action"),
+      actionTitle: this.container.querySelector("#modal-category-action-title"),
+      actionIntro: this.container.querySelector("#category-action-intro"),
+      actionSearch: this.container.querySelector("#category-action-search"),
+      actionFilter: this.container.querySelector("#category-action-filter"),
+      btnActionSelectAll: this.container.querySelector("#btn-category-action-select-all"),
+      btnActionClear: this.container.querySelector("#btn-category-action-clear"),
+      actionCounter: this.container.querySelector("#category-action-counter"),
+      actionList: this.container.querySelector("#category-action-list"),
+      actionSummary: this.container.querySelector("#category-action-summary"),
+      actionConfirmWrap: this.container.querySelector("#category-action-confirm-wrap"),
+      actionConfirmCheck: this.container.querySelector("#category-action-confirm-check"),
+      btnCloseAction: this.container.querySelector("#btn-close-category-action"),
+      btnCancelAction: this.container.querySelector("#btn-cancel-category-action"),
+      btnConfirmAction: this.container.querySelector("#btn-confirm-category-action")
     };
   }
 
   _setupA11y() {
     this.categoryModalA11y = createModalA11y(this.dom.modalCategory, () => this.closeCategoryModal());
-    this.deleteModalA11y = createModalA11y(this.dom.modalDeleteCategory, () => this.closeDeleteModal());
+    this.actionModalA11y = createModalA11y(this.dom.modalAction, () => this.closeActionModal());
   }
 
   _bindEvents(signal) {
@@ -373,19 +399,51 @@ export class CategoriesPageModule {
       }
     }, { signal });
 
-    // 7. Đóng Modal Delete
-    this.dom.btnCloseDeleteCategory?.addEventListener("click", () => this.closeDeleteModal(), { signal });
-    this.dom.btnCancelDeleteCategory?.addEventListener("click", () => this.closeDeleteModal(), { signal });
-    this.dom.modalDeleteCategory?.addEventListener("click", (e) => {
-      if (e.target === this.dom.modalDeleteCategory) this.closeDeleteModal();
+    // 7. Đóng Modal Tắt / Bật lại / Xóa
+    this.dom.btnCloseAction?.addEventListener("click", () => this.closeActionModal(), { signal });
+    this.dom.btnCancelAction?.addEventListener("click", () => this.closeActionModal(), { signal });
+    this.dom.modalAction?.addEventListener("click", (e) => {
+      if (e.target === this.dom.modalAction) this.closeActionModal();
     }, { signal });
 
-    // 8. Xác nhận xóa
-    this.dom.btnConfirmDeleteCategory?.addEventListener("click", async () => {
+    // 7b. Chọn dịch vụ đi kèm: tìm kiếm, lọc, chọn tất cả (đang lọc), bỏ chọn, tick từng dòng
+    this.dom.actionSearch?.addEventListener("input", (e) => {
+      if (!this.state.action) return;
+      this.state.action.query = slugify(e.target.value);
+      this.renderActionList();
+    }, { signal });
+    this.dom.actionFilter?.addEventListener("change", (e) => {
+      if (!this.state.action) return;
+      this.state.action.statusFilter = e.target.value;
+      this.renderActionList();
+    }, { signal });
+    this.dom.btnActionSelectAll?.addEventListener("click", () => {
+      const a = this.state.action;
+      if (!a) return;
+      this._visibleActionServices().forEach((s) => a.selected.add(s.id));
+      this.renderActionList();
+    }, { signal });
+    this.dom.btnActionClear?.addEventListener("click", () => {
+      if (!this.state.action) return;
+      this.state.action.selected.clear();
+      this.renderActionList();
+    }, { signal });
+    this.dom.actionList?.addEventListener("change", (e) => {
+      const a = this.state.action;
+      const input = e.target;
+      if (!a || !(input instanceof HTMLInputElement) || input.type !== "checkbox") return;
+      if (input.checked) a.selected.add(input.value);
+      else a.selected.delete(input.value);
+      this.refreshActionFooter();
+    }, { signal });
+    this.dom.actionConfirmCheck?.addEventListener("change", () => this.refreshActionFooter(), { signal });
+
+    // 8. Xác nhận tắt / bật lại / xóa
+    this.dom.btnConfirmAction?.addEventListener("click", async () => {
       if (this.isSaving) return;
       this.isSaving = true;
       try {
-        await this.handleConfirmDelete();
+        await this.handleConfirmAction();
       } finally {
         this.isSaving = false;
       }
@@ -397,8 +455,8 @@ export class CategoriesPageModule {
         if (this.dom.modalCategory && !this.dom.modalCategory.classList.contains("d-none")) {
           this.closeCategoryModal();
         }
-        if (this.dom.modalDeleteCategory && !this.dom.modalDeleteCategory.classList.contains("d-none")) {
-          this.closeDeleteModal();
+        if (this.dom.modalAction && !this.dom.modalAction.classList.contains("d-none")) {
+          this.closeActionModal();
         }
       }
     }, { signal });
@@ -589,36 +647,20 @@ export class CategoriesPageModule {
       });
     });
 
-    // Bật / Tắt trạng thái
+    // Tắt / Bật lại danh mục: mở hộp thoại chọn các dịch vụ đi kèm
     this.dom.tableBody.querySelectorAll(".btn-toggle-category").forEach((btn) => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => {
         const id = btn.dataset.id;
-        const result = await store.categories.toggleStatus(id);
-
-        if (result.success) {
-          const updated = result.category;
-          const statusText = updated.status === "active" ? "Đã kích hoạt hoạt động" : "Đã chuyển sang tạm ngưng";
-          toast.success(`Danh mục "${updated.name}": ${statusText}`);
-          this.loadData();
-          this.renderStats();
-          this.render();
-        } else {
-          if (result.reason === "has_services") {
-            toast.error(
-              `Không thể tạm ngưng: Danh mục còn ${result.servicesCount} dịch vụ đang bật! Bạn phải chuyển hoặc tạm ngưng các dịch vụ này trước.`
-            );
-          } else {
-            toast.error(store.categories.lastError?.message || "Không thể thay đổi trạng thái danh mục.");
-          }
-        }
+        const cat = store.categories.getById(id);
+        this.openActionModal(cat?.status === "active" ? "disable" : "enable", id, btn);
       });
     });
 
-    // Xóa danh mục
+    // Xóa danh mục: mở hộp thoại chọn các dịch vụ xóa kèm
     this.dom.tableBody.querySelectorAll(".btn-delete-category").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.id;
-        this.openDeleteModal(id, btn);
+        this.openActionModal("delete", id, btn);
       });
     });
   }
@@ -769,61 +811,161 @@ export class CategoriesPageModule {
     this.render();
   }
 
-  openDeleteModal(id, opener) {
+  /**
+   * Mở hộp thoại tắt / bật lại / xóa danh mục kèm các dịch vụ được chọn.
+   * @param {"disable"|"enable"|"delete"} mode
+   */
+  openActionModal(mode, id, opener) {
     const cat = store.categories.getById(id);
     if (!cat) return;
 
-    this.state.targetDeleteId = id;
+    // Chụp danh sách dịch vụ của danh mục tại thời điểm mở. "Bật lại" chỉ liệt kê dịch vụ đang tắt.
+    const services = store.services
+      .getAll(false)
+      .filter((s) => getServiceCategoryIds(s).includes(id) && (mode !== "enable" || s.status !== "active"))
+      .map((s) => ({
+        id: s.id,
+        name: s.name || "Dịch vụ",
+        key: slugify(s.name || ""),
+        price: s.price,
+        status: s.status === "active" ? "active" : "inactive",
+        others: getServiceCategoryIds(s)
+          .filter((c) => c !== id)
+          .map((c) => store.categories.getById(c)?.name)
+          .filter(Boolean)
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+
+    this.state.action = { mode, categoryId: id, services, selected: new Set(), query: "", statusFilter: "all" };
+
     const safeName = escapeHtml(cat.name || "Danh mục");
-    const servicesCount = store.categories.getServicesCount(id, false);
+    const titles = { disable: "Tắt danh mục", enable: "Bật lại danh mục", delete: "Xóa danh mục" };
+    const intros = {
+      disable: `Tắt danh mục <strong>${safeName}</strong>. Tick những dịch vụ cần tắt cùng danh mục. Dịch vụ không tick giữ nguyên trạng thái và vẫn hiển thị cho khách ở tab "Tất cả".`,
+      enable: `Bật lại danh mục <strong>${safeName}</strong>. Tick những dịch vụ đang tắt cần bật lại cùng danh mục.`,
+      delete: `Xóa danh mục <strong>${safeName}</strong>. Tick những dịch vụ cần xóa cùng danh mục (đã có lịch hẹn thì chỉ ẩn đi, chưa có thì xóa hẳn). Dịch vụ không tick được giữ lại và gỡ khỏi danh mục này.`
+    };
+    this.dom.actionTitle.textContent = titles[mode];
+    this.dom.actionTitle.style.color = mode === "delete" ? "var(--color-error)" : "";
+    this.dom.actionIntro.innerHTML = intros[mode];
+    this.dom.actionSearch.value = "";
+    this.dom.actionFilter.value = "all";
+    this.dom.actionConfirmCheck.checked = false;
+    this.dom.btnConfirmAction.className = mode === "delete" ? "btn btn-danger" : "btn btn-primary";
 
-    this.dom.deleteCategoryMsg.innerHTML = `Bạn có chắc chắn muốn xóa danh mục <strong>${safeName}</strong>?`;
+    this.renderActionList();
+    this.dom.modalAction.classList.remove("d-none");
+    scrollLockManager.acquire("admin-category-action-modal");
+    this.actionModalA11y?.open(opener);
+  }
 
-    if (servicesCount > 0) {
-      this.dom.deleteServicesCount.textContent = servicesCount;
-      this.dom.deleteServicesAlert.classList.remove("d-none");
-      this.dom.btnConfirmDeleteCategory.disabled = true;
-      this.dom.btnConfirmDeleteCategory.style.opacity = "0.5";
-      this.dom.btnConfirmDeleteCategory.style.cursor = "not-allowed";
-      this.dom.btnConfirmDeleteCategory.title = "Không thể xóa: Danh mục còn dịch vụ trực thuộc!";
+  closeActionModal() {
+    if (!this.dom.modalAction) return;
+    this.actionModalA11y?.close();
+    this.dom.modalAction.classList.add("d-none");
+    scrollLockManager.release("admin-category-action-modal");
+    this.state.action = null;
+  }
+
+  /** Dịch vụ đang hiển thị trong hộp thoại theo ô tìm kiếm và bộ lọc trạng thái */
+  _visibleActionServices() {
+    const a = this.state.action;
+    if (!a) return [];
+    return a.services.filter(
+      (s) => (a.statusFilter === "all" || s.status === a.statusFilter) && (!a.query || s.key.includes(a.query))
+    );
+  }
+
+  /** Dựng lại bảng dịch vụ (tối đa vài nghìn dòng) rồi cập nhật bộ đếm, dòng tóm tắt và nút xác nhận */
+  renderActionList() {
+    const a = this.state.action;
+    if (!a || !this.dom.actionList) return;
+    const rows = this._visibleActionServices();
+
+    if (a.services.length === 0) {
+      this.dom.actionList.innerHTML = `<div style="padding: var(--space-4); color: var(--color-gray-500); font-size: var(--font-size-sm);">${
+        a.mode === "enable" ? "Không có dịch vụ nào đang tắt trong danh mục này." : "Danh mục này chưa có dịch vụ nào."
+      }</div>`;
+    } else if (rows.length === 0) {
+      this.dom.actionList.innerHTML = `<div style="padding: var(--space-4); color: var(--color-gray-500); font-size: var(--font-size-sm);">Không có dịch vụ nào khớp bộ lọc.</div>`;
     } else {
-      this.dom.deleteServicesAlert.classList.add("d-none");
-      this.dom.btnConfirmDeleteCategory.disabled = false;
-      this.dom.btnConfirmDeleteCategory.style.opacity = "1";
-      this.dom.btnConfirmDeleteCategory.style.cursor = "pointer";
-      this.dom.btnConfirmDeleteCategory.title = "";
+      this.dom.actionList.innerHTML = rows
+        .map((s) => {
+          const others = s.others.length ? ` · Còn thuộc: ${escapeHtml(s.others.join(", "))}` : "";
+          const badge =
+            s.status === "active"
+              ? `<span class="badge badge-confirmed">Đang bật</span>`
+              : `<span class="badge badge-cancelled">Đang tắt</span>`;
+          return `
+            <label style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--color-gray-100); cursor: pointer;">
+              <input type="checkbox" value="${escapeHtml(s.id)}" ${a.selected.has(s.id) ? "checked" : ""}>
+              <span style="flex: 1; min-width: 0;">
+                <strong style="color: var(--color-charcoal-dark);">${escapeHtml(s.name)}</strong><br>
+                <small style="color: var(--color-gray-500);">${escapeHtml(formatCurrency(s.price))}${others}</small>
+              </span>
+              ${badge}
+            </label>`;
+        })
+        .join("");
     }
-
-    this.dom.modalDeleteCategory.classList.remove("d-none");
-    scrollLockManager.acquire("admin-category-delete-modal");
-    this.deleteModalA11y?.open(opener);
+    this.refreshActionFooter();
   }
 
-  closeDeleteModal() {
-    this.deleteModalA11y?.close();
-    this.dom.modalDeleteCategory.classList.add("d-none");
-    scrollLockManager.release("admin-category-delete-modal");
-    this.state.targetDeleteId = null;
+  /** Cập nhật bộ đếm, dòng tóm tắt, ô xác nhận xóa và nhãn/trạng thái của nút xác nhận */
+  refreshActionFooter() {
+    const a = this.state.action;
+    if (!a) return;
+    const total = a.services.length;
+    const n = a.selected.size;
+    const rest = a.services.filter((s) => !a.selected.has(s.id));
+    this.dom.actionCounter.textContent = `Đã chọn ${n} / ${total} dịch vụ (đang hiển thị ${this._visibleActionServices().length})`;
+
+    let summary = "";
+    let label = "Xác nhận";
+    if (a.mode === "disable") {
+      summary = `Sẽ tắt danh mục, tắt ${n} dịch vụ, giữ nguyên ${rest.length} dịch vụ.`;
+      label = "Tắt danh mục";
+    } else if (a.mode === "enable") {
+      summary = `Sẽ bật lại danh mục và bật ${n} dịch vụ.`;
+      label = "Bật lại danh mục";
+    } else {
+      summary = `Sẽ xóa danh mục, xóa ${n} dịch vụ, giữ lại ${rest.length} dịch vụ (gỡ khỏi danh mục này).`;
+      label = n > 0 ? `Xóa danh mục và ${n} dịch vụ` : "Xóa danh mục";
+    }
+    this.dom.actionSummary.textContent = summary;
+    this.dom.btnConfirmAction.textContent = label;
+
+    const needConfirm = a.mode === "delete" && n > 0;
+    this.dom.actionConfirmWrap.classList.toggle("d-none", !needConfirm);
+    if (!needConfirm) this.dom.actionConfirmCheck.checked = false;
+    this.dom.btnConfirmAction.disabled = needConfirm && !this.dom.actionConfirmCheck.checked;
   }
 
-  async handleConfirmDelete() {
-    if (!this.state.targetDeleteId) return;
+  async handleConfirmAction() {
+    const a = this.state.action;
+    if (!a) return;
+    const cat = store.categories.getById(a.categoryId);
+    const name = cat ? cat.name : "Danh mục";
 
-    const cat = store.categories.getById(this.state.targetDeleteId);
-    const safeName = cat ? cat.name : "Danh mục";
-    const result = await store.categories.deleteCategory(this.state.targetDeleteId);
+    this.dom.btnConfirmAction.disabled = true;
+    this.dom.btnConfirmAction.textContent = "Đang xử lý...";
+    const result = await store.categories.applyAction(a.categoryId, a.mode, [...a.selected]);
+    if (result.success && isRemote()) await syncNow(); // làm mới danh mục + dịch vụ từ server
 
+    if (!this.state.action) return; // hộp thoại đã bị đóng trong lúc chờ (đổi trang)
     if (result.success) {
-      toast.success(`Đã xóa danh mục "${safeName}".`);
+      const messages = {
+        disable: `Đã tắt danh mục "${name}" và ${result.changed} dịch vụ.`,
+        enable: `Đã bật lại danh mục "${name}" và ${result.changed} dịch vụ.`,
+        delete: `Đã xóa danh mục "${name}": xóa ${(result.deletedHard || 0) + (result.deletedSoft || 0)} dịch vụ, giữ lại ${result.kept} dịch vụ.`
+      };
+      toast.success(messages[a.mode]);
+      this.closeActionModal();
     } else {
-      if (result.reason === "has_services") {
-        toast.error(`Không thể xóa: Danh mục còn ${result.servicesCount} dịch vụ trực thuộc! Vui lòng chuyển các dịch vụ này trước.`);
-      } else {
-        toast.error(store.categories.lastError?.message || "Không thể xóa danh mục.");
-      }
+      toast.error(store.categories.lastError?.message || "Không thể thực hiện thao tác với danh mục.");
+      this.refreshActionFooter(); // giữ hộp thoại mở để thử lại
     }
 
-    this.closeDeleteModal();
     this.loadData();
     this.renderStats();
     this.render();

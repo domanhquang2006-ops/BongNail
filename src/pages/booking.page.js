@@ -26,6 +26,7 @@ import { AccountUI } from "./account.ui.js";
 import { voucherService, computeDiscount, stateForOrder, describeVoucher } from "../services/voucher.service.js";
 import { GATE_STEPS, getNextBookingStep } from "../services/booking-gate.js";
 import { ratingService } from "../services/rating.service.js";
+import { getServiceCategoryIds } from "../utils/service-categories.js";
 import { createRatingSummary } from "../components/star-rating.js";
 import { openVoucherWallet } from "./voucher-wallet.ui.js";
 import { openSupportModal } from "../components/support-modal.js";
@@ -726,7 +727,7 @@ export class BookingPageController {
       .getByCategory(this.state.activeCategory, true)
       .filter((srv) => {
         if (!query) return true;
-        const categoryName = store.categories.getById(srv.categoryId)?.name || "";
+        const categoryName = getServiceCategoryIds(srv).map((id) => store.categories.getById(id)?.name || "").join(" ");
         return normalizeSearch(`${srv.name} ${srv.description || ""} ${categoryName}`).includes(query);
       });
 
@@ -744,7 +745,9 @@ export class BookingPageController {
       const safeName = escapeHtml(srv.name || "Dịch vụ");
       const safeDesc = escapeHtml(srv.description || "");
       const imageUrl = escapeHtml(resolveImageUrl(srv.image));
-      const categoryName = escapeHtml(store.categories.getById(srv.categoryId)?.name || srv.category || "");
+      const categoryName = escapeHtml(
+        getServiceCategoryIds(srv).map((id) => store.categories.getById(id)?.name).filter(Boolean).join(", ")
+      );
 
       const card = document.createElement("article");
       card.className = `service-card ${isSelected ? "is-selected" : ""}`;

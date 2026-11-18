@@ -94,7 +94,7 @@ const ENTITIES = {
   [STORAGE_KEYS.SERVICES]: {
     table: "services",
     fields: {
-      id: "id", salonId: "salon_id", categoryId: "category_id", name: "name", category: "category",
+      id: "id", salonId: "salon_id", categoryIds: "category_ids", name: "name", category: "category",
       description: "description", price: "price", duration: "duration", image: "image", status: "status",
       isDeleted: "is_deleted", createdAt: "created_at", updatedAt: "updated_at"
     }
@@ -404,7 +404,7 @@ export async function fetchStaffSelfSetup(staffId) {
   const supabase = getSupabase();
   const [staffRow, serviceRows, categoryRows] = await Promise.all([
     run(supabase.from("staff").select(STAFF_PUBLIC_COLUMNS).eq("id", staffId).eq("is_deleted", false).maybeSingle()),
-    run(supabase.from("services").select("id,name,category_id,price,duration,status,is_deleted").eq("status", "active").eq("is_deleted", false)),
+    run(supabase.from("services").select("id,name,category_ids,price,duration,status,is_deleted").eq("status", "active").eq("is_deleted", false)),
     run(supabase.from("categories").select("id,name,sort_order,status,is_deleted").eq("status", "active").eq("is_deleted", false))
   ]);
   return {
@@ -622,6 +622,9 @@ export const remoteApi = {
   // Phân vai trò (chỉ admin): gắn tài khoản có sẵn với hồ sơ thợ (role "staff") hoặc thu hồi (role "customer")
   adminSetRole: (email, role, staffId = null) =>
     rpc("admin_set_role", { p_email: email, p_role: role, p_staff_id: staffId }),
+  // Tắt / bật lại / xóa MỘT danh mục kèm các dịch vụ được chọn, trong một giao dịch (chỉ admin)
+  adminCategoryAction: (categoryId, action, serviceIds) =>
+    rpc("admin_category_action", { p_category_id: categoryId, p_action: action, p_service_ids: serviceIds }),
   // Thợ chỉ được chuyển lịch ĐƯỢC GIAO sang checked_in / completed
   staffSetAppointmentStatus: (appointmentId, status) =>
     rpc("staff_set_appointment_status", { p_appointment_id: appointmentId, p_status: status }),

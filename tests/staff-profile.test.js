@@ -43,9 +43,9 @@ const CATEGORIES = [
   { id: "cat_empty", name: "Danh mục rỗng", order: 3 }
 ];
 const SERVICES = [
-  { id: "srv_2", name: "Làm móng gel", categoryId: "cat_b", price: 320000, duration: 75 },
-  { id: "srv_1", name: "Gội đầu dưỡng sinh", categoryId: "cat_a", price: 250000, duration: 60 },
-  { id: "srv_3", name: "Dịch vụ lạc nhóm", categoryId: "cat_gone", price: 100000, duration: 30 }
+  { id: "srv_2", name: "Làm móng gel", categoryIds: ["cat_b"], price: 320000, duration: 75 },
+  { id: "srv_1", name: "Gội đầu dưỡng sinh", categoryIds: ["cat_a"], price: 250000, duration: 60 },
+  { id: "srv_3", name: "Dịch vụ lạc nhóm", categoryIds: ["cat_gone"], price: 100000, duration: 30 }
 ];
 const staffRow = (over = {}) => ({ id: "stf_new", fullName: "Thợ Mới", status: "inactive", assignedServiceIds: [], ...over });
 const setup = (staff = staffRow()) => ({ staff, services: SERVICES, categories: CATEGORIES });
@@ -61,6 +61,19 @@ describe("groupServicesByCategory", () => {
     expect(groups.map((g) => g.name)).toEqual(["Gội đầu", "Làm móng", "Khác"]);
     expect(groups[0].services.map((s) => s.id)).toEqual(["srv_1"]);
     expect(groups[2].services.map((s) => s.id)).toEqual(["srv_3"]);
+  });
+
+  it("dịch vụ nhiều danh mục vào nhóm đứng đầu theo thứ tự danh mục; không có danh mục vào 'Khác'", () => {
+    const services = [
+      { id: "srv_multi", name: "Combo", categoryIds: ["cat_b", "cat_a"] },
+      { id: "srv_none", name: "Không danh mục", categoryIds: [] },
+      { id: "srv_old", name: "Bản ghi cũ", categoryId: "cat_b" }
+    ];
+    const groups = groupServicesByCategory(services, CATEGORIES);
+    expect(groups.map((g) => g.name)).toEqual(["Gội đầu", "Làm móng", "Khác"]);
+    expect(groups[0].services.map((s) => s.id)).toEqual(["srv_multi"]);
+    expect(groups[1].services.map((s) => s.id)).toEqual(["srv_old"]);
+    expect(groups[2].services.map((s) => s.id)).toEqual(["srv_none"]);
   });
 
   it("không có dịch vụ thì không có nhóm nào", () => {

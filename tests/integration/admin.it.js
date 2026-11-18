@@ -65,7 +65,7 @@ describe("ADMIN — CRUD danh mục / dịch vụ / thợ / khách", () => {
   });
 
   it("dịch vụ: tạo (kiểm tra danh mục), sửa giá, tắt/bật, xóa cứng khi chưa có lịch", async () => {
-    const created = await store.services.create({ id: srvId, salonId: "salon_default", categoryId: catId, category: `it-${stamp}`, name: "Dịch vụ IT", price: 100000, duration: 30, status: "active", description: "" });
+    const created = await store.services.create({ id: srvId, salonId: "salon_default", categoryIds: [catId], category: `it-${stamp}`, name: "Dịch vụ IT", price: 100000, duration: 30, status: "active", description: "" });
     expect(created?.price).toBe(100000);
 
     expect((await store.services.update(srvId, { price: 120000 })).price).toBe(120000);
@@ -73,7 +73,7 @@ describe("ADMIN — CRUD danh mục / dịch vụ / thợ / khách", () => {
     expect((await store.services.toggleStatus(srvId)).status).toBe("active");
 
     // danh mục không tồn tại bị repo chặn trước khi gọi server
-    expect(await store.services.create({ id: `${srvId}_x`, categoryId: "cat_khong_co", name: "X", price: 1000, duration: 10, status: "active" })).toBeNull();
+    expect(await store.services.create({ id: `${srvId}_x`, categoryIds: ["cat_khong_co"], name: "X", price: 1000, duration: 10, status: "active" })).toBeNull();
   });
 
   it("nhân viên: mảng kỹ năng, ngày nghỉ, ca làm lưu và đọc lại đúng", async () => {
@@ -110,8 +110,58 @@ describe("ADMIN — CRUD danh mục / dịch vụ / thợ / khách", () => {
   it("dọn dữ liệu test: xóa thợ/dịch vụ/danh mục/khách tạo ở trên", async () => {
     expect((await store.staff.deleteStaff(stfId)).success).toBe(true);
     expect((await store.services.deleteService(srvId)).success).toBe(true);
-    expect((await store.categories.deleteCategory(catId)).success).toBe(true);
+    expect((await store.categories.applyAction(catId, "delete", [])).success).toBe(true);
     expect((await store.customers.deleteCustomer(cusId)).success).toBe(true);
+  });
+});
+
+describe("ADMIN — danh mục kèm dịch vụ được chọn (hàm server, một giao dịch)", () => {
+  const catA = `cat_ia_${stamp}`;
+  const catB = `cat_ib_${stamp}`;
+  const [s1, s2, s3] = ["1", "2", "3"].map((n) => `srv_ia${n}_${stamp}`);
+  const row = async (table, id) => (await getSupabase().from(table).select("*").eq("id", id).maybeSingle()).data;
+
+  it("chuẩn bị: 2 danh mục; s1 chỉ thuộc A, s2 thuộc A và B, s3 chỉ thuộc A", async () => {
+    for (const [id, n] of [[catA, "A"], [catB, "B"]]) {
+      expect(await store.categories.create({ id, salonId: "salon_default", name: `IT ${n}`, slug: `ia-${n.toLowerCase()}-${stamp}`, order: 30, status: "active", description: "x" })).toBeTruthy();
+    }
+    const mk = (id, categoryIds) => store.services.create({ id, salonId: "salon_default", categoryIds, category: "", name: `IT ${id}`, price: 100000, duration: 30, status: "active", description: "" });
+    expect(await mk(s1, [catA])).toBeTruthy();
+    expect(await mk(s2, [catA, catB])).toBeTruthy();
+    expect(await mk(s3, [catA])).toBeTruthy();
+  });
+
+  it("tắt: chỉ dịch vụ được chọn bị tắt, id lạ bị bỏ qua, dịch vụ không chọn giữ nguyên", async () => {
+    const r = await store.categories.applyAction(catA, "disable", [s1, "srv_khong_co"]);
+    expect(r).toMatchObject({ success: true, action: "disable", changed: 1 });
+    expect((await row("categories", catA)).status).toBe("inactive");
+    expect((await row("services", s1)).status).toBe("inactive");
+    expect((await row("services", s2)).status).toBe("active");
+    expect((await row("services", s2)).category_ids).toEqual([catA, catB]);
+  });
+
+  it("bật lại: danh mục và dịch vụ được chọn bật lại", async () => {
+    const r = await store.categories.applyAction(catA, "enable", [s1]);
+    expect(r).toMatchObject({ success: true, changed: 1 });
+    expect((await row("categories", catA)).status).toBe("active");
+    expect((await row("services", s1)).status).toBe("active");
+  });
+
+  it("xóa: dịch vụ chọn bị xóa cứng (chưa có lịch hẹn), không chọn thì gỡ tag; danh mục bị xóa mềm", async () => {
+    const r = await store.categories.applyAction(catA, "delete", [s1]);
+    expect(r).toMatchObject({ success: true, deletedHard: 1, deletedSoft: 0, kept: 2 });
+    expect(await row("services", s1)).toBeNull();
+    expect((await row("services", s2)).category_ids).toEqual([catB]);
+    expect((await row("services", s3)).category_ids).toEqual([]);
+    expect(await row("categories", catA)).toMatchObject({ is_deleted: true, status: "inactive" });
+    // danh mục đã xóa thì không thao tác tiếp được
+    expect((await store.categories.applyAction(catA, "disable", [])).success).toBe(false);
+  });
+
+  it("dọn dữ liệu test", async () => {
+    expect((await store.services.deleteService(s2)).success).toBe(true);
+    expect((await store.services.deleteService(s3)).success).toBe(true);
+    expect((await store.categories.applyAction(catB, "delete", [])).success).toBe(true);
   });
 });
 

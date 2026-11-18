@@ -22,6 +22,7 @@ import { emitEvent, SALON_EVENTS } from "../core/events.js";
 import { remoteApi, fetchMyAppointments, toRemoteError } from "../repositories/remote.repository.js";
 import { syncNow } from "../core/sync.service.js";
 import { getAccount } from "./account.service.js";
+import { getServiceCategoryIds } from "../utils/service-categories.js";
 
 class BookingService {
   /**
@@ -183,7 +184,7 @@ class BookingService {
       serviceIds: bookingData.serviceIds,
       servicesSnapshot: services.map((s) => ({
         id: s.id,
-        categoryId: s.categoryId || "",
+        categoryIds: getServiceCategoryIds(s),
         name: s.name,
         price: s.price,
         duration: s.duration,

@@ -47,7 +47,7 @@
     {
       "id": "srv_001",
       "salonId": "salon_default",
-      "categoryId": "cat_001",
+      "categoryIds": ["cat_001"],
       "name": "Gội đầu dưỡng sinh thảo dược chuyên sâu",
       "category": "hair_spa",
       "description": "Massage bấm huyệt đầu, cổ, vai gáy, ngâm tóc thảo dược thiên nhiên và sấy tạo kiểu",
@@ -61,7 +61,7 @@
     {
       "id": "srv_002",
       "salonId": "salon_default",
-      "categoryId": "cat_002",
+      "categoryIds": ["cat_002"],
       "name": "Làm móng Gel Hàn Quốc cao cấp",
       "category": "nail",
       "description": "Cắt da, tạo form móng chuẩn Hàn, sơn gel 3 lớp dưỡng móng bền đẹp",
@@ -75,7 +75,7 @@
     {
       "id": "srv_003",
       "salonId": "salon_default",
-      "categoryId": "cat_003",
+      "categoryIds": ["cat_003"],
       "name": "Chăm sóc da mặt căng bóng Bio-Light",
       "category": "skincare",
       "description": "Làm sạch sâu đa tầng, điện di tinh chất collagen và chiếu ánh sáng sinh học",
@@ -89,7 +89,7 @@
     {
       "id": "srv_004",
       "salonId": "salon_default",
-      "categoryId": "cat_001",
+      "categoryIds": ["cat_001"],
       "name": "Massage trị liệu cổ vai gáy tinh dầu quế",
       "category": "hair_spa",
       "description": "Giải tỏa căng cứng cơ, bấm huyệt lưu thông khí huyết kết hợp chườm thảo dược",
@@ -103,7 +103,7 @@
     {
       "id": "srv_005",
       "salonId": "salon_default",
-      "categoryId": "cat_002",
+      "categoryIds": ["cat_002"],
       "name": "Vẽ móng nghệ thuật Design Ombre",
       "category": "nail",
       "description": "Phối màu Ombre tinh tế, đính đá phụ kiện phong cách tiểu thư sang trọng",
@@ -117,7 +117,7 @@
     {
       "id": "srv_006",
       "salonId": "salon_default",
-      "categoryId": "cat_003",
+      "categoryIds": ["cat_003"],
       "name": "Thải độc da than hoạt tính Carbon",
       "category": "skincare",
       "description": "Hút sạch bã nhờn, se khít lỗ chân lông và phục hồi hàng rào bảo vệ da",
