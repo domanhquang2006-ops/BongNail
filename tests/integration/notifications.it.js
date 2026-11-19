@@ -324,8 +324,9 @@ describe("THÔNG BÁO — nhắc lịch đến hạn (emit_due_reminders)", () =
   const resetThrottle = () => rest("reminder_state?id=eq.1", { method: "PATCH", body: { last_run: "1970-01-01T00:00:00Z" } });
   const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
   let apt;
+  let suiteStartId = 0; // mốc thông báo ngay trước khi bộ này tạo dữ liệu: không nhặt thông báo của lần chạy trước
 
-  /** Đặt một lịch rồi dời sang "30 phút nữa" (giờ salon) và xác nhận. Trả null nếu quá muộn trong ngày (không dời được trong cùng ngày). */
+  /** Đặt một lịch rồi dờisang "30 phút nữa" (giờ salon) và xác nhận. Trả null nếu quá muộn trong ngày (không dời được trong cùng ngày). */
   async function bookStartingSoon() {
     const soon = getSalonNow(new Date(Date.now() + 30 * 60000));
     if (soon.minutes + 45 >= 24 * 60) return null;
@@ -342,12 +343,13 @@ describe("THÔNG BÁO — nhắc lịch đến hạn (emit_due_reminders)", () =
   beforeAll(async () => {
     await rest("reminder_log?kind=in.(h1,today_c,today_s,today_a)", { method: "DELETE" });
     await resetThrottle();
+    suiteStartId = await lastId();
     apt = await bookStartingSoon();
   });
 
   it("còn 30 phút: khách và thợ nhận nhắc 1 giờ kèm giờ bắt đầu; admin không nhận", async () => {
     if (!apt) return;
-    const since = (await lastId()) - 1000; // lấy cả thông báo vừa tạo ở bước xác nhận
+    const since = suiteStartId; // lấy cả thông báo vừa tạo ở bước xác nhận
     const made = await rpc("emit_due_reminders", {});
     expect(made.status, JSON.stringify(made.json)).toBe(200);
     expect(typeof made.json).toBe("number"); // số nhắc vừa tạo; có thể là 0 nếu pg_cron (chạy mỗi phút) đã tạo trước, nên kiểm bằng thông báo bên dưới
@@ -374,7 +376,7 @@ describe("THÔNG BÁO — nhắc lịch đến hạn (emit_due_reminders)", () =
     expect(blocked.json).toBe(0); // vừa chạy ở bước trước (chưa quá 20 giây)
 
     await resetThrottle();
-    const since = (await lastId()) - 1000;
+    const since = suiteStartId;
     const before = (await notesFor(CUSTOMER_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id).length;
     await rpc("emit_due_reminders", {});
     const after = (await notesFor(CUSTOMER_KEY, since)).filter((n) => n.kind === "reminder_1h" && n.data.appointmentId === apt.id).length;
@@ -383,10 +385,10 @@ describe("THÔNG BÁO — nhắc lịch đến hạn (emit_due_reminders)", () =
 
   it("hôm nay: thợ và admin nhận một bản tóm tắt; khách không nhận vì lịch đặt trong ngày (đã có thông báo giữ chỗ)", async () => {
     if (!apt || getSalonNow().minutes < 7 * 60) return; // bản tóm tắt chỉ phát từ 07:00 giờ salon
-    const since = (await lastId()) - 1000;
+    const since = suiteStartId;
     await resetThrottle();
     await rpc("emit_due_reminders", {});
-    const staffToday = (await notesFor(STAFF_KEY, since)).filter((n) => n.kind === "booking_today");
+    const staffToday= (await notesFor(STAFF_KEY, since)).filter((n) => n.kind === "booking_today");
     expect(staffToday).toHaveLength(1);
     expect(staffToday[0].data.count).toBeGreaterThanOrEqual(1);
     const adminToday = (await notesFor(ADMIN_KEY, since)).filter((n) => n.kind === "booking_today");

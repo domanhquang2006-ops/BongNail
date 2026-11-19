@@ -755,7 +755,7 @@ export class ServicesPageModule {
           this.loadData();
           this.render();
         } else {
-          toast.error(store.services.lastError?.message || "Không thể thay đổi trạng thái dịch vụ (kiểm tra danh mục cha còn hoạt động).");
+          toast.error(store.services.lastError?.message || "Không thể thay đổi trạng thái dịch vụ.");
         }
       });
     });
